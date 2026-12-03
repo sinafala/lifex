@@ -13,6 +13,7 @@ pub mod geweke;
 pub mod mcmc;
 pub mod nmath;
 pub mod options;
+pub mod projection;
 pub mod rng;
 pub mod rrng;
 pub mod samplers;

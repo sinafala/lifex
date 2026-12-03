@@ -305,6 +305,20 @@ for (code in smeta$regions$country_code) {
         name = rep(c(paste0("Triangle.c_", 1:4), "k.c", "z.c"), nrow(cm)), value = as.vector(t(cm)))
 }
 write_fixture(do.call(rbind, rep_rows), fx("replay_synth.csv"))
+# bayesLife's prediction from that chain: burn-in 100, nr.traj 40 (thinned to 50 draws), seed 9,
+# to 1988; two countries' data end before 1958, so their missing years are projected too
+pred <- e0.predict(mcmc.set = get.e0.mcmc(rsim), end.year = 1988, burnin = 100, nr.traj = 40,
+                   seed = 9, predict.jmale = FALSE, replace.output = TRUE, verbose = FALSE)
+pr <- do.call(rbind, lapply(smeta$regions$country_code, function(code) {
+    tr <- get.e0.trajectories(pred, code)
+    data.frame(country_code = code, year = rep(as.integer(rownames(tr)), ncol(tr)),
+               traj = rep(seq_len(ncol(tr)), each = nrow(tr)), value = as.vector(tr))
+}))
+write_fixture(pr, fx("predict_synth.csv"))
+rec <- pred$e0.matrix.reconstructed
+write_fixture(data.frame(country_code = rep(as.integer(colnames(rec)), each = nrow(rec)),
+                         year = rep(as.integer(rownames(rec)), ncol(rec)), value = as.vector(rec)),
+              fx("predict_synth_reconstructed.csv"))
 unlink(rsim, recursive = TRUE)
 
 # ---------------------------------------------------------------------------------------------

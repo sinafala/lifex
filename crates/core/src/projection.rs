@@ -1,0 +1,253 @@
+//! Projection of female e0: bayesLife 5.3-1's `generate.e0.trajectory` and
+//! `run.e0.projection.for.all.countries` (annual model), with the draws chosen as
+//! `e0.prediction.setup` and `create.thinned.e0.mcmc` choose them.
+//!
+//! By default lifex reproduces bayesLife: a trajectory's error has no lower bound, and a
+//! trajectory that leaves the spread table (e0 below 0) stops the prediction, as in R
+//! (bayesLife issue #9, <https://github.com/PPgp/bayesLife/issues/9>).  [`LowerBound`] is MDMx's
+//! fix (its BL-16): an error that would take e0 below the bound is redrawn, up to `max_tries`
+//! draws in all, and e0 is set to the bound if every draw fails.
+
+use crate::dl::{DlPars, g_dl};
+use crate::samplers::{RandomSource, rnorm};
+use crate::spread;
+use thiserror::Error;
+
+#[derive(Debug, Error, Clone, PartialEq)]
+pub enum ProjectionError {
+    /// bayesLife's failure: the spread look-up has no value at this level (bayesLife #9).
+    #[error(
+        "country {code}: a trajectory reached e0 {value}, outside the spread table \
+         (bayesLife stops here; see bayesLife issue #9 and the LowerBound option)"
+    )]
+    OutsideSpreadTable { code: i64, value: f64 },
+    #[error("no posterior draws left after burn-in")]
+    NoDraws,
+    #[error("present year {0} is not a year of the data")]
+    PresentYear(i32),
+}
+
+/// MDMx's lower bound on female e0 trajectories (its patch BL-16, a fix of bayesLife issue #9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LowerBound {
+    pub lower: f64,
+    pub max_tries: usize,
+}
+
+/// How often the lower bound acted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BoundCounts {
+    /// trajectory-years whose error was redrawn
+    pub redraws: u64,
+    /// trajectory-years set to the bound
+    pub clamped: u64,
+}
+
+/// `generate.e0.trajectory(x, l.start, kap, n.proj, p1, p2)`: `n_proj` annual steps from
+/// `l_start`, each the previous level plus its expected gain plus a normal error with sd
+/// `kap * s(level)`, evaluated in bayesLife's order, `(previous + gain) + error`.
+#[allow(clippy::too_many_arguments)]
+pub fn generate_e0_trajectory<S: RandomSource + ?Sized>(
+    x: &DlPars,
+    l_start: f64,
+    kap: f64,
+    n_proj: usize,
+    p1: f64,
+    p2: f64,
+    bound: Option<LowerBound>,
+    rng: &mut S,
+    counts: &mut BoundCounts,
+) -> Result<Vec<f64>, f64> {
+    let mut proj = Vec::with_capacity(n_proj);
+    let mut prev = l_start;
+    for _ in 0..n_proj {
+        let s = spread::lookup(prev).ok_or(prev)?;
+        let step = prev + g_dl(x, prev, p1, p2);
+        let sd = kap * s;
+        let mut v = step + rnorm(rng, 0.0, sd);
+        if let Some(b) = bound {
+            let mut tries = 1;
+            while v < b.lower && tries < b.max_tries {
+                v = step + rnorm(rng, 0.0, sd);
+                tries += 1;
+            }
+            if tries > 1 {
+                counts.redraws += 1;
+            }
+            if v < b.lower {
+                v = b.lower;
+                counts.clamped += 1;
+            }
+        }
+        proj.push(v);
+        prev = v;
+    }
+    Ok(proj)
+}
+
+/// One chain's stored draws, in storage order, as bayesLife keeps them: the starting state is
+/// draw 1, then every `thin`-th iteration.
+pub struct ChainDraws<'a> {
+    pub thin: u64,
+    /// omega of each stored draw
+    pub omega: &'a [f64],
+    /// `countries[c][d]`: country c's parameters in stored draw d
+    pub countries: Vec<&'a [DlPars]>,
+}
+
+/// bayesTFR's `get.thinned.burnin`: the number of stored draws that a burn-in of `burnin`
+/// iterations removes.
+pub fn thinned_burnin(thin: u64, burnin: u64) -> usize {
+    if burnin == 0 {
+        return 0;
+    }
+    if thin == 1 {
+        return burnin as usize;
+    }
+    1 + if burnin >= thin {
+        r_seq_by(thin as f64, burnin as f64, thin as f64).len()
+    } else {
+        0
+    }
+}
+
+/// R's `seq(from, to, by = by)` for `by > 0`.
+pub fn r_seq_by(from: f64, to: f64, by: f64) -> Vec<f64> {
+    let del = to - from;
+    if del == 0.0 && to == 0.0 {
+        return vec![to];
+    }
+    let dd = del.abs() / to.abs().max(from.abs());
+    if dd < 100.0 * f64::EPSILON {
+        return vec![from];
+    }
+    let n = (del / by + 1e-10) as i64;
+    (0..=n).map(|i| (from + i as f64 * by).min(to)).collect()
+}
+
+/// The draws a prediction uses (`e0.prediction.setup` and `create.thinned.e0.mcmc`): after a
+/// burn-in of `burnin` iterations in each chain, the chains' stored draws are put end to end;
+/// `nr_traj` (default the smaller of 2,000 and their number) sets a thinning
+/// `thin = floor(stored / nr_traj * mcthin)`, and when that is coarser than the chains' own the
+/// draws at `unique(round(seq(1, stored, by = thin / mcthin)))` are kept.  Returns, for each kept
+/// draw, (chain, stored draw index).
+pub fn select_draws(
+    chains: &[ChainDraws],
+    burnin: u64,
+    nr_traj: Option<usize>,
+) -> Result<Vec<(usize, usize)>, ProjectionError> {
+    let mut all = Vec::new();
+    for (c, ch) in chains.iter().enumerate() {
+        let tb = thinned_burnin(ch.thin, burnin);
+        for d in tb..ch.omega.len() {
+            all.push((c, d));
+        }
+    }
+    let stored = all.len();
+    if stored == 0 {
+        return Err(ProjectionError::NoDraws);
+    }
+    let mcthin = chains.iter().map(|c| c.thin).max().unwrap_or(1) as f64;
+    let nr_traj = nr_traj.map_or(stored.min(2000), |n| n.min(stored));
+    let thin = ((stored as f64) / (nr_traj as f64) * mcthin).floor();
+    if thin == 0.0 {
+        return Err(ProjectionError::NoDraws);
+    }
+    if thin > mcthin {
+        let mut idx: Vec<usize> = r_seq_by(1.0, stored as f64, thin / mcthin)
+            .into_iter()
+            .map(|v| v.round_ties_even() as usize)
+            .collect();
+        idx.dedup();
+        Ok(idx.into_iter().map(|i| all[i - 1]).collect())
+    } else {
+        Ok(all)
+    }
+}
+
+/// R's `quantile(x, p)` (type 7) of values without NaN.
+pub fn quantile7(x: &[f64], p: f64) -> f64 {
+    let mut v: Vec<f64> = x.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
+    let n = v.len();
+    let index = 1.0 + ((n as f64) - 1.0).max(0.0) * p;
+    let lo = index.floor() as usize;
+    let hi = index.ceil() as usize;
+    let mut q = v[lo - 1];
+    if index > lo as f64 && v[hi - 1] != q {
+        let h = index - lo as f64;
+        q = (1.0 - h) * q + h * v[hi - 1];
+    }
+    q
+}
+
+/// One country's female e0 trajectories: `years` (the present year, then each projected year)
+/// by trajectory, as bayesLife saves them (`traj_country<code>.rda`).
+#[derive(Clone, Debug)]
+pub struct CountryTrajectories {
+    pub code: i64,
+    pub years: Vec<i32>,
+    /// `traj[t][j]`: year t, trajectory j
+    pub traj: Vec<Vec<f64>>,
+    /// The medians that fill the years between the last observation and the present year
+    /// (`e0.matrix.reconstructed`), with their years.
+    pub reconstructed: Vec<(i32, f64)>,
+}
+
+/// `run.e0.projection.for.all.countries` for the annual model (`ignore.last.observed = FALSE`):
+/// each country's trajectories from its last observed e0 to `end_year`, one per selected draw,
+/// with the years between its last observation and the present year projected too and then
+/// summarised by their medians.  The countries, the draws and the years are visited in
+/// bayesLife's order, so that with R's generators the trajectories are R's.
+#[allow(clippy::too_many_arguments)]
+pub fn project_female<S: RandomSource + ?Sized>(
+    prepared: &crate::data::Prepared,
+    chains: &[ChainDraws],
+    draws: &[(usize, usize)],
+    end_year: i32,
+    p1: f64,
+    p2: f64,
+    bound: Option<LowerBound>,
+    rng: &mut S,
+    counts: &mut BoundCounts,
+) -> Result<Vec<CountryTrajectories>, ProjectionError> {
+    let present_year = *prepared.years.last().expect("years");
+    let le0 = prepared.years.len() - 1; // 0-based index of the present year
+    let nr_project = (end_year - present_year).max(0) as usize;
+    let mut out = Vec::with_capacity(prepared.n_countries());
+    for (c, &code) in prepared.codes.iter().enumerate() {
+        let all_e0 = &prepared.e0[c];
+        let tc_end = *prepared.observed[c].last().expect("observed years");
+        let t_end = tc_end.min(le0);
+        let nmissing = le0 - t_end;
+        let this_nr = nr_project + nmissing;
+        let start = all_e0[t_end];
+        let mut traj: Vec<Vec<f64>> = vec![Vec::with_capacity(draws.len()); this_nr + 1];
+        for &(ch, d) in draws {
+            let x = chains[ch].countries[c][d];
+            let kap = chains[ch].omega[d];
+            let path = generate_e0_trajectory(&x, start, kap, this_nr, p1, p2, bound, rng, counts)
+                .map_err(|value| ProjectionError::OutsideSpreadTable { code, value })?;
+            traj[0].push(start);
+            for (t, v) in path.into_iter().enumerate() {
+                traj[t + 1].push(v);
+            }
+        }
+        let mut reconstructed = Vec::new();
+        if nmissing > 0 {
+            for k in 1..=nmissing {
+                reconstructed.push((prepared.years[t_end + k], quantile7(&traj[k], 0.5)));
+            }
+            traj.drain(0..nmissing);
+            let med = quantile7(&traj[0], 0.5);
+            traj[0].iter_mut().for_each(|v| *v = med);
+        }
+        out.push(CountryTrajectories {
+            code,
+            years: (present_year..=present_year + nr_project as i32).collect(),
+            traj,
+            reconstructed,
+        });
+    }
+    Ok(out)
+}
