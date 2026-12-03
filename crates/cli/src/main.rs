@@ -159,6 +159,9 @@ enum Cmd {
         /// R's gap-model estimates (bench/r_gap_estimates.R); without it lifex estimates them.
         #[arg(long)]
         gap_estimates: Option<PathBuf>,
+        /// Threads (the chains are forecast in parallel; the results do not change).
+        #[arg(long, default_value_t = 3)]
+        threads: usize,
         #[arg(long)]
         out: PathBuf,
     },
@@ -405,6 +408,7 @@ fn forecast_from_r(
     settings: &Path,
     r_sim: &Path,
     gap_estimates: Option<&Path>,
+    threads: usize,
     out: &Path,
 ) -> Res<()> {
     use lifex_core::data::{align, prepare_with_extra};
@@ -460,21 +464,31 @@ fn forecast_from_r(
         max_tries: s.e0_max_tries,
     });
     let t0 = std::time::Instant::now();
-    let mut chains = Vec::with_capacity(s.nr_chains);
-    for ch in 1..=s.nr_chains {
-        let (world, countries) = lifex_io::read_r_chain(&r_sim.join(format!("mc{ch}")), &p.codes)?;
-        let omega: Vec<f64> = world.iter().map(|w| w[12]).collect();
-        let cd = ChainDraws {
-            thin: s.thin,
-            omega: &omega,
-            countries: countries.iter().map(|v| v.as_slice()).collect(),
-        };
-        let mut rng = RRng::set_seed(s.seed + ch as i32);
-        chains.push(forecast_chain(
-            &p, &male_m, &cd, s.burnin, s.end_year, bound, &est, &gap, opts.dl_p1, opts.dl_p2,
-            &mut rng,
-        )?);
-    }
+    let read: Vec<lifex_io::RChain> = (1..=s.nr_chains)
+        .map(|ch| lifex_io::read_r_chain(&r_sim.join(format!("mc{ch}")), &p.codes))
+        .collect::<Result<_, _>>()?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()?;
+    // each chain has its own R stream (set.seed(seed + chain)), so threads change nothing
+    let chains = pool.install(|| {
+        read.par_iter()
+            .enumerate()
+            .map(|(i, (world, countries))| {
+                let omega: Vec<f64> = world.iter().map(|w| w[12]).collect();
+                let cd = ChainDraws {
+                    thin: s.thin,
+                    omega: &omega,
+                    countries: countries.iter().map(|v| v.as_slice()).collect(),
+                };
+                let mut rng = RRng::set_seed(s.seed + i as i32 + 1);
+                forecast_chain(
+                    &p, &male_m, &cd, s.burnin, s.end_year, bound, &est, &gap, opts.dl_p1,
+                    opts.dl_p2, &mut rng,
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()
+    })?;
     let (rows, low) = summarise(&chains, s.origin, s.end_year);
     std::fs::create_dir_all(out)?;
     let mut f = File::create(out.join("forecasts.csv"))?;
@@ -715,6 +729,7 @@ fn run(cli: Cli) -> Res<()> {
             settings,
             r_sim,
             gap_estimates,
+            threads,
             out,
         } => forecast_from_r(
             &e0,
@@ -722,6 +737,7 @@ fn run(cli: Cli) -> Res<()> {
             &settings,
             &r_sim,
             gap_estimates.as_deref(),
+            threads,
             &out,
         ),
         Cmd::Geweke {
