@@ -13,7 +13,17 @@ fn case(t: &common::Table, name: &str) -> Vec<f64> {
         .collect()
 }
 
+/// R's reference draws come from Apple Silicon, where the replay is meant to run and must match
+/// bit for bit; elsewhere the system's `exp` and `log` (in the gamma draws) may differ from
+/// macOS's in the last bit.
+const ELSEWHERE: f64 = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+    0.0
+} else {
+    1e-14
+};
+
 fn check(name: &str, ours: &[f64], r: &[f64], tol: f64) {
+    let tol = tol.max(ELSEWHERE);
     assert_eq!(ours.len(), r.len(), "{name}: lengths");
     let mut m = MaxDiff::default();
     for (i, (a, b)) in ours.iter().zip(r).enumerate() {
