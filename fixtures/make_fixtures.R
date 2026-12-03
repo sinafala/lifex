@@ -322,6 +322,50 @@ write_fixture(data.frame(country_code = rep(as.integer(colnames(rec)), each = nr
 unlink(rsim, recursive = TRUE)
 
 # ---------------------------------------------------------------------------------------------
+# The gap model on wpp2019: e0.jmale.estimate, and e0.predict with the male prediction (seed 13,
+# all three stored draws of a three-iteration chain, to 2030).  The estimation does not use the
+# chain; the prediction draws the female trajectories and then the male ones from one stream.
+gsim <- tempfile()
+gm <- run.e0.mcmc(sex = "F", nr.chains = 1, iter = 3, thin = 1, output.dir = gsim, annual = TRUE,
+                  wpp.year = 2019, start.year = 1950, present.year = 2020, seed = 21,
+                  parallel = FALSE, verbose = FALSE)
+est <- e0.jmale.estimate(gm)
+e0m <- bayesLife:::get.wpp.e0.data.for.countries(gm$meta, sex = "M")$e0.matrix
+minput <- data.frame(country_code = gm$meta$regions$country_code,
+                     name = as.character(gm$meta$regions$country_name), include_code = 2L,
+                     check.names = FALSE)
+for (j in seq_len(nrow(e0m))) minput[[rownames(e0m)[j]]] <- e0m[j, ]
+write_fixture(minput, fx("wpp2019_e0M_annual.csv"))
+write_fixture(data.frame(name = c(paste0("eq1.", names(est$eq1$coefficients)), "eq1.sigma", "eq1.dof",
+                                  "eq2.Gprev", "eq2.sigma"),
+                         value = c(est$eq1$coefficients, est$eq1$sigma, est$eq1$dof,
+                                   est$eq2$coefficients[["Gprev"]], est$eq2$sigma)),
+              fx("gap_wpp2019_estimates.csv"))
+rd <- function(f) as.matrix(read.table(file.path(gsim, "mc1", f)))
+gch <- list(data.frame(draw = 1:3, country_code = NA_integer_, name = "omega", value = rd("omega.txt")[, 1]))
+for (code in gm$meta$regions$country_code) {
+    cm <- cbind(rd(paste0("Triangle.c_country", code, ".txt")), rd(paste0("k.c_country", code, ".txt")),
+                rd(paste0("z.c_country", code, ".txt")))
+    gch[[length(gch) + 1]] <- data.frame(draw = rep(1:3, each = 6), country_code = code,
+        name = rep(c(paste0("Triangle.c_", 1:4), "k.c", "z.c"), 3), value = as.vector(t(cm)))
+}
+write_fixture(do.call(rbind, gch), fx("gap_wpp2019_chain.csv"))
+gpred <- e0.predict(gm, end.year = 2030, burnin = 0, nr.traj = 3, seed = 13, predict.jmale = TRUE,
+                    replace.output = TRUE, verbose = FALSE)
+gtr <- list()
+for (sex in c("F", "M")) {
+    pp <- if (sex == "F") gpred else get.e0.jmale.prediction(gpred)
+    for (code in gm$meta$regions$country_code) {
+        tr <- get.e0.trajectories(pp, code)
+        gtr[[length(gtr) + 1]] <- data.frame(sex = sex, country_code = code,
+            year = rep(as.integer(rownames(tr)), ncol(tr)), traj = rep(seq_len(ncol(tr)), each = nrow(tr)),
+            value = as.vector(tr))
+    }
+}
+write_fixture(do.call(rbind, gtr), fx("gap_wpp2019_traj.csv"))
+unlink(gsim, recursive = TRUE)
+
+# ---------------------------------------------------------------------------------------------
 # R's generators (RNGkind Mersenne-Twister, Inversion), for lifex's replay mode
 stopifnot(identical(RNGkind()[1:2], c("Mersenne-Twister", "Inversion")))
 rr <- list()

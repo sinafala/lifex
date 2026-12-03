@@ -44,6 +44,8 @@ pub enum DataError {
     TooFewObservations(i64),
     #[error("no country has include_code 1 or 2")]
     NoCountries,
+    #[error("country {0} is not in the table")]
+    MissingCountry(i64),
     #[error("country {code}, year {year}: e0 {value} is outside the spread table")]
     OutsideSpreadTable { code: i64, year: i32, value: f64 },
 }
@@ -202,4 +204,30 @@ pub fn prepare(
         bounds,
         psi_shape: (n_obs as f64 - 1.0) / 2.0,
     })
+}
+
+/// Another e0 table (male e0, for the gap model) on a run's countries and years, as bayesLife's
+/// `get.wpp.e0.data.for.countries` builds it: the run's countries in its order, its years,
+/// entries after `last.observed` missing.
+pub fn align(table: &E0Table, prepared: &Prepared) -> Result<Vec<Vec<f64>>, DataError> {
+    let present = *prepared.years.last().expect("years");
+    let mut out = Vec::with_capacity(prepared.codes.len());
+    for &code in &prepared.codes {
+        let i = table
+            .codes
+            .iter()
+            .position(|&c| c == code)
+            .ok_or(DataError::MissingCountry(code))?;
+        let last = table.last_observed[i].unwrap_or(present as f64);
+        let row = prepared
+            .years
+            .iter()
+            .map(|&y| match table.years.iter().position(|&ty| ty == y) {
+                Some(j) if (y as f64) <= last => table.values[i][j],
+                _ => f64::NAN,
+            })
+            .collect();
+        out.push(row);
+    }
+    Ok(out)
 }

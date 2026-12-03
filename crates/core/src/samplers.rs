@@ -154,6 +154,19 @@ pub fn rgamma<S: RandomSource + ?Sized>(
     Ok(v)
 }
 
+/// R's `rt(1, df)`: a normal draw divided by `sqrt(rchisq(df) / df)`, the chi-squared draw being
+/// `rgamma(df / 2, scale = 2)`; a normal draw when `df` is infinite.
+pub fn rt<S: RandomSource + ?Sized>(rng: &mut S, df: f64) -> f64 {
+    if df.is_nan() || df <= 0.0 {
+        return f64::NAN;
+    }
+    if !df.is_finite() {
+        return rng.std_normal();
+    }
+    let num = rng.std_normal();
+    num / (rng.gamma_scale(df / 2.0, 2.0) / df).sqrt()
+}
+
 /// bayesLife's `slice.sampling(x0, fun, width, low, up, maxit = 50)`, a slightly modified version
 /// of Radford Neal's R code (17 March 2008): one update of `x0` for the log-density `logf`
 /// restricted to `[low, up]`.

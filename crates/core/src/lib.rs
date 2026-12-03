@@ -9,6 +9,7 @@
 pub mod data;
 pub mod diagnostics;
 pub mod dl;
+pub mod gap;
 pub mod geweke;
 pub mod mcmc;
 pub mod nmath;

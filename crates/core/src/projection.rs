@@ -251,3 +251,25 @@ pub fn project_female<S: RandomSource + ?Sized>(
     }
     Ok(out)
 }
+
+/// bayesLife's `e0.matrix.reconstructed`: each country's e0 by year, with the projected medians
+/// in the years between its last observation and the present year.
+pub fn reconstructed_matrix(
+    prepared: &crate::data::Prepared,
+    trajectories: &[CountryTrajectories],
+) -> Vec<Vec<f64>> {
+    prepared
+        .e0
+        .iter()
+        .zip(trajectories)
+        .map(|(row, t)| {
+            let mut r = row.clone();
+            for &(year, v) in &t.reconstructed {
+                if let Some(i) = prepared.years.iter().position(|&y| y == year) {
+                    r[i] = v;
+                }
+            }
+            r
+        })
+        .collect()
+}
