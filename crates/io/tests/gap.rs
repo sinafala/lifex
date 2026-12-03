@@ -3,9 +3,7 @@
 //! trajectories of `e0.predict(seed = 13, predict.jmale = TRUE)`, draw by draw.
 
 use lifex_core::data::{align, prepare};
-use lifex_core::dl::DlPars;
-use lifex_core::gap::{GapData, GapEstimates, GapOptions, MaleInputs, estimate, predict_male};
-use lifex_core::mcmc::COUNTRY_NAMES;
+use lifex_core::gap::{GapData, GapOptions, estimate};
 use lifex_core::options::Options;
 use lifex_io::{parse_r_number, read_e0_table};
 use std::collections::HashMap;
@@ -91,6 +89,9 @@ fn gap_estimates_match_e0_jmale_estimate() {
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 #[test]
 fn male_prediction_replays_e0_jmale_predict() {
+    use lifex_core::dl::DlPars;
+    use lifex_core::gap::{GapEstimates, MaleInputs, predict_male};
+    use lifex_core::mcmc::COUNTRY_NAMES;
     use lifex_core::projection::{BoundCounts, ChainDraws, project_female, select_draws};
     use lifex_core::rrng::RRng;
     let opts = Options::annual();
