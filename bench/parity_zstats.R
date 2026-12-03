@@ -9,10 +9,11 @@
 # repository: chains of an HMD run are derived from HMD data).  The table it writes holds the
 # z-statistics and summaries of the parameters, not data.
 #
-# Usage:  Rscript --vanilla bench/parity_zstats.R <reference chains> <lifex chains folder> \
-#             <outdir> <burn-in iterations> [<thin>]
-# The reference is an R simulation folder (mc1, mc2, ...) or another lifex chains folder (for the
-# lifex-against-lifex yardstick); "r_" in the output names the reference.
+# Usage:  Rscript --vanilla bench/parity_zstats.R <reference chains> <compared chains> \
+#             <outdir> <burn-in iterations> [<thin>] [<country codes, comma-separated>]
+# Each side is an R simulation folder (mc1, mc2, ...) or a lifex chains folder, so the same script
+# gives the yardsticks (R against R with another seed, lifex against lifex); "r_" in the output
+# names the reference and "lifex_" the compared chains.  Without a lifex side, give the codes.
 
 suppressPackageStartupMessages({ library(coda); library(data.table) })
 args <- commandArgs(trailingOnly = TRUE)
@@ -24,44 +25,44 @@ world_names <- c(paste0("Triangle_", 1:4), "k", "z", paste0("lambda_", 1:4), "la
                  "lambda.z", "omega")
 country_names <- c(paste0("Triangle.c_", 1:4), "k.c", "z.c")
 
-lxw <- fread(file.path(lx, "world.csv"))
-lxc <- fread(file.path(lx, "countries.csv"))
-chains <- sort(unique(lxw$chain))
-codes <- unique(lxc$country_code)
-
+# Either side may be an R simulation folder (mc1, mc2, ...) or a lifex chains folder.
+is_lifex <- function(src) file.exists(file.path(src, "world.csv"))
 # R's stored draw k (1-based) is iteration 1 for k = 1, else (k - 1) * thin
 r_iters <- function(n) c(1, (seq_len(n - 1)) * thin)
-read_r <- function(ch, file, ncol) {
-    m <- as.matrix(fread(file.path(rsim, paste0("mc", ch), file), header = FALSE))
+read_r <- function(src, ch, file, ncol) {
+    m <- as.matrix(fread(file.path(src, paste0("mc", ch), file), header = FALSE))
     stopifnot(ncol(m) == ncol)
-    keep <- r_iters(nrow(m)) > burnin
-    m[keep, , drop = FALSE]
+    m[r_iters(nrow(m)) > burnin, , drop = FALSE]
 }
-ref_is_lifex <- file.exists(file.path(rsim, "world.csv"))
-if (ref_is_lifex) {
-    refw <- fread(file.path(rsim, "world.csv")); refc <- fread(file.path(rsim, "countries.csv"))
+source_of <- function(src) {
+    if (is_lifex(src)) {
+        w <- fread(file.path(src, "world.csv")); cc <- fread(file.path(src, "countries.csv"))
+        list(chains = sort(unique(w$chain)), codes = unique(cc$country_code),
+             world = function(ch) as.matrix(w[chain == ch & iter > burnin, ..world_names]),
+             country = function(ch, code)
+                 as.matrix(cc[chain == ch & country_code == code & iter > burnin, ..country_names]))
+    } else {
+        list(chains = sort(as.integer(sub("mc", "", list.files(src, pattern = "^mc[0-9]+$")))),
+             codes = NULL,
+             world = function(ch) cbind(read_r(src, ch, "Triangle.txt", 4), read_r(src, ch, "k.txt", 1),
+                                        read_r(src, ch, "z.txt", 1), read_r(src, ch, "lambda.txt", 4),
+                                        read_r(src, ch, "lambda.k.txt", 1),
+                                        read_r(src, ch, "lambda.z.txt", 1), read_r(src, ch, "omega.txt", 1)),
+             country = function(ch, code)
+                 cbind(read_r(src, ch, paste0("Triangle.c_country", code, ".txt"), 4),
+                       read_r(src, ch, paste0("k.c_country", code, ".txt"), 1),
+                       read_r(src, ch, paste0("z.c_country", code, ".txt"), 1)))
+    }
 }
-r_world <- lapply(chains, function(ch) {
-    if (ref_is_lifex) return(as.matrix(refw[chain == ch & iter > burnin, ..world_names]))
-    cbind(read_r(ch, "Triangle.txt", 4), read_r(ch, "k.txt", 1), read_r(ch, "z.txt", 1),
-          read_r(ch, "lambda.txt", 4), read_r(ch, "lambda.k.txt", 1), read_r(ch, "lambda.z.txt", 1),
-          read_r(ch, "omega.txt", 1))
-})
-lx_world <- lapply(chains, function(ch) {
-    d <- lxw[chain == ch & iter > burnin]
-    as.matrix(d[, ..world_names])
-})
-r_country <- function(code) lapply(chains, function(ch) {
-    if (ref_is_lifex)
-        return(as.matrix(refc[chain == ch & country_code == code & iter > burnin, ..country_names]))
-    cbind(read_r(ch, paste0("Triangle.c_country", code, ".txt"), 4),
-          read_r(ch, paste0("k.c_country", code, ".txt"), 1),
-          read_r(ch, paste0("z.c_country", code, ".txt"), 1))
-})
-lx_country <- function(code) lapply(chains, function(ch) {
-    d <- lxc[chain == ch & country_code == code & iter > burnin]
-    as.matrix(d[, ..country_names])
-})
+ref <- source_of(rsim); cmp <- source_of(lx)
+chains <- intersect(ref$chains, cmp$chains)
+codes <- if (length(args) >= 6) as.integer(strsplit(args[6], ",")[[1]]) else
+    if (!is.null(cmp$codes)) cmp$codes else ref$codes
+if (is.null(codes)) stop("give the country codes, or a lifex chains folder (it lists the countries of the run)")
+r_world <- lapply(chains, ref$world)
+lx_world <- lapply(chains, cmp$world)
+r_country <- function(code) lapply(chains, function(ch) ref$country(ch, code))
+lx_country <- function(code) lapply(chains, function(ch) cmp$country(ch, code))
 
 summ <- function(lst, j) {
     x <- lapply(lst, function(m) m[, j])
