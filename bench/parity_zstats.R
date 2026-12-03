@@ -9,8 +9,10 @@
 # repository: chains of an HMD run are derived from HMD data).  The table it writes holds the
 # z-statistics and summaries of the parameters, not data.
 #
-# Usage:  Rscript --vanilla bench/parity_zstats.R <R simulation folder> <lifex chains folder> \
+# Usage:  Rscript --vanilla bench/parity_zstats.R <reference chains> <lifex chains folder> \
 #             <outdir> <burn-in iterations> [<thin>]
+# The reference is an R simulation folder (mc1, mc2, ...) or another lifex chains folder (for the
+# lifex-against-lifex yardstick); "r_" in the output names the reference.
 
 suppressPackageStartupMessages({ library(coda); library(data.table) })
 args <- commandArgs(trailingOnly = TRUE)
@@ -35,7 +37,12 @@ read_r <- function(ch, file, ncol) {
     keep <- r_iters(nrow(m)) > burnin
     m[keep, , drop = FALSE]
 }
+ref_is_lifex <- file.exists(file.path(rsim, "world.csv"))
+if (ref_is_lifex) {
+    refw <- fread(file.path(rsim, "world.csv")); refc <- fread(file.path(rsim, "countries.csv"))
+}
 r_world <- lapply(chains, function(ch) {
+    if (ref_is_lifex) return(as.matrix(refw[chain == ch & iter > burnin, ..world_names]))
     cbind(read_r(ch, "Triangle.txt", 4), read_r(ch, "k.txt", 1), read_r(ch, "z.txt", 1),
           read_r(ch, "lambda.txt", 4), read_r(ch, "lambda.k.txt", 1), read_r(ch, "lambda.z.txt", 1),
           read_r(ch, "omega.txt", 1))
@@ -45,6 +52,8 @@ lx_world <- lapply(chains, function(ch) {
     as.matrix(d[, ..world_names])
 })
 r_country <- function(code) lapply(chains, function(ch) {
+    if (ref_is_lifex)
+        return(as.matrix(refc[chain == ch & country_code == code & iter > burnin, ..country_names]))
     cbind(read_r(ch, paste0("Triangle.c_country", code, ".txt"), 4),
           read_r(ch, paste0("k.c_country", code, ".txt"), 1),
           read_r(ch, paste0("z.c_country", code, ".txt"), 1))
