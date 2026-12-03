@@ -173,13 +173,13 @@ pub fn read_r_chain_start(dir: &Path, codes: &[i64]) -> Result<State, IoError> {
     Ok(State { world, countries })
 }
 
+/// An R chain's draws: the world parameters of each draw, and each country's parameters by draw.
+pub type RChain = (Vec<[f64; 13]>, Vec<Vec<[f64; 6]>>);
+
 /// Every stored draw of an R bayesLife chain folder (`mc1`, ...): the world parameters in the
 /// order of `WORLD_NAMES` and each country's parameters, for the countries `codes`.  R writes 15
 /// significant digits.
-pub fn read_r_chain(
-    dir: &Path,
-    codes: &[i64],
-) -> Result<(Vec<[f64; 13]>, Vec<Vec<[f64; 6]>>), IoError> {
+pub fn read_r_chain(dir: &Path, codes: &[i64]) -> Result<RChain, IoError> {
     let rows = |name: &str, n: usize| -> Result<Vec<Vec<f64>>, IoError> {
         let p = dir.join(name);
         let text = std::fs::read_to_string(&p).map_err(file_err(&p))?;
