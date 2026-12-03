@@ -63,6 +63,19 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Compare lifex's preparation with bayesLife's (as dumped by bench/r_dump_prepared.R),
+    /// bit for bit.
+    CheckPrepared {
+        #[arg(long)]
+        e0: PathBuf,
+        #[arg(long)]
+        start: i32,
+        #[arg(long)]
+        present: i32,
+        /// bayesLife's prepared data: country_code, year, e0, dct, loess.
+        #[arg(long)]
+        r_dldata: PathBuf,
+    },
     /// Run MCMC chains of the annual female e0 model.
     Mcmc {
         #[arg(long)]
@@ -166,6 +179,66 @@ fn write_prepared(p: &Prepared, out: &Path) -> Res<()> {
     Ok(())
 }
 
+/// Compares the prepared data with bayesLife's, country by country, bit for bit.
+fn check_prepared(p: &Prepared, r_dldata: &Path) -> Res<()> {
+    use std::collections::BTreeMap;
+    let mut rdr = csv::Reader::from_path(r_dldata)?;
+    // country -> (years, e0, dct, loess)
+    type Rows = (Vec<i32>, Vec<f64>, Vec<f64>, Vec<f64>);
+    let mut r: BTreeMap<i64, Rows> = BTreeMap::new();
+    for rec in rdr.records() {
+        let rec = rec?;
+        let f = |i: usize| lifex_io::parse_r_number(&rec[i]);
+        let code = f(0)? as i64;
+        let e = r.entry(code).or_default();
+        e.0.push(f(1)? as i32);
+        e.1.push(f(2)?);
+        e.2.push(f(3)?);
+        e.3.push(f(4)?);
+    }
+    let (mut gains, mut identical, mut countries) = (0usize, 0usize, 0usize);
+    let mut problems = Vec::new();
+    for (j, code) in p.codes.iter().enumerate() {
+        let d = &p.data[j];
+        let Some(rr) = r.get(code) else {
+            problems.push(format!("country {code}: not in bayesLife's data"));
+            continue;
+        };
+        countries += 1;
+        if rr.0 != d.years {
+            problems.push(format!("country {code}: other years of gains"));
+            continue;
+        }
+        for t in 0..d.len() {
+            gains += 1;
+            let same = rr.1[t].to_bits() == d.e0[t].to_bits()
+                && rr.2[t].to_bits() == d.dct[t].to_bits()
+                && rr.3[t].to_bits() == d.loess[t].to_bits();
+            if same {
+                identical += 1;
+            } else if problems.len() < 20 {
+                problems.push(format!(
+                    "country {code}, year {}: values differ",
+                    d.years[t]
+                ));
+            }
+        }
+    }
+    let only_r: Vec<i64> = r.keys().filter(|c| !p.codes.contains(c)).copied().collect();
+    println!(
+        "{countries} countries and {gains} gains compared: {identical} bit-identical; \
+         bayesLife's countries not in lifex's run: {only_r:?}"
+    );
+    for pr in &problems {
+        println!("  {pr}");
+    }
+    if problems.is_empty() && identical == gains {
+        Ok(())
+    } else {
+        Err("the prepared data differ".into())
+    }
+}
+
 fn run(cli: Cli) -> Res<()> {
     match cli.cmd {
         Cmd::Prepare {
@@ -185,6 +258,12 @@ fn run(cli: Cli) -> Res<()> {
             );
             Ok(())
         }
+        Cmd::CheckPrepared {
+            e0,
+            start,
+            present,
+            r_dldata,
+        } => check_prepared(&load(&e0, start, present)?, &r_dldata),
         Cmd::Mcmc {
             e0,
             start,

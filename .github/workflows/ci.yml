@@ -26,3 +26,5 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      - name: Agreement with R on this system (exact tests, printed)
+        run: cargo test -p lifex-core --test exact -- --nocapture --test-threads 1

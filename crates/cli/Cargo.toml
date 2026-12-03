@@ -17,5 +17,6 @@ path = "src/main.rs"
 lifex-core.workspace = true
 lifex-io.workspace = true
 clap.workspace = true
+csv.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
