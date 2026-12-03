@@ -58,7 +58,9 @@ pub fn interval(breaks: &[f64], value: f64) -> Option<usize> {
     Some(j)
 }
 
-/// `loess.lookup(value)`: the spread s(e0) at a level, `None` outside the table.
+/// `loess.lookup(value)`: the spread s(e0) at a level, `None` outside the table.  bayesLife finds
+/// the interval with `cut()`, which sorts the 1,551 break points at every call (bayesLife issue
+/// #16, <https://github.com/PPgp/bayesLife/issues/16>); a binary search gives the same interval.
 pub fn lookup(value: f64) -> Option<f64> {
     let t = table();
     interval(&t.x, value).map(|i| t.y[i - 1])

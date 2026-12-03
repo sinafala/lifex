@@ -1,0 +1,35 @@
+# The issues reported to bayesLife, bayesTFR and MortCast, and what lifex does
+
+MDMx reported these issues to the packages' maintainers. By default lifex reproduces the
+packages as published (bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0), so that the faithful mode
+stays the reference for parity with R. Where MDMx fixed or worked around an issue, lifex offers the
+fix as a named option. Neither changes anything else.
+
+| Issue | What it is | lifex by default (as R) | lifex's option (MDMx's fix) | Status in lifex |
+|---|---|---|---|---|
+| [bayesLife #8](https://github.com/PPgp/bayesLife/issues/8) | Annual model: λ_k is (almost) never updated with many countries; world k nearly stops | The same independence Metropolis–Hastings step (`mcmc::step_lambda_k`); the replay reproduces R's stuck stretches draw for draw | none yet (a slice step for k and λ_k is planned as a separate, clearly named sampler) | ported |
+| [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | e0 trajectories that fall below 0 end the whole prediction | No lower bound; a trajectory that leaves the spread table stops the prediction with an error | `projection::LowerBound` (MDMx's BL-16: redraw below the bound, up to `max_tries`, then the bound) | ported |
+| [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | Gap model: the 1953 covariate year fails before 1953, can make equation 1 singular, differs between estimation and prediction | Covariate year 1953; an error if the data do not include it | `gap::GapOptions::ref_year` (MDMx's BL-5) | ported |
+| [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | Gap model fails without female e0 above 75; equation 2's σ is NaN without female e0 above 83 | An error when equation 1 is singular; σ₂ NaN | `GapOptions::min_n_e0d75` (MDMx's BL-6) and `GapOptions::eq2_sigma_fallback` (bayesLife's annual value 0.3429213) | ported |
+| [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | `run.e0.mcmc.extra`: every chain's added countries take their world parameters from chain 1 only | — | — | not yet ported (Phase 2) |
+| [bayesLife #13](https://github.com/PPgp/bayesLife/issues/13) | Parallel runs with the same seed pick the same socket port and fail | Not applicable: lifex runs chains in threads | — | not applicable |
+| [bayesLife #14](https://github.com/PPgp/bayesLife/issues/14) | The saved random-number state is never restored; `continue.e0.mcmc` and `run.e0.mcmc.extra` take no seed | — | lifex's streams are seeded per chain and per country and can be checkpointed | design |
+| [bayesLife #15](https://github.com/PPgp/bayesLife/issues/15) | `start.year` drops earlier data without a message; `output.dir`'s parent is not created; `replace.output` deletes the chains | `start.year` windows the data as bayesTFR does | — | ported (the windowing) |
+| [bayesLife #16](https://github.com/PPgp/bayesLife/issues/16) | `loess.lookup` sorts the 1,551 break points at every call | The same intervals as `cut()`, found by binary search (identical results, tested on 5,107 values) | — | ported |
+| [bayesLife #17](https://github.com/PPgp/bayesLife/issues/17) | Gap model fitted on data up to the 1950s–1970s widens without bound (for information) | The model as published | — | ported |
+| [bayesTFR #15](https://github.com/PPgp/bayesTFR/issues/15) | Raftery–Lewis diagnostic fails when a parameter is constant in some chains, and on short chains | — | — | not yet ported (lifex has Gelman–Rubin and the effective sample size, as coda computes them) |
+| [bayesTFR #16](https://github.com/PPgp/bayesTFR/issues/16) | The saved random-number state is never restored | See bayesLife #14 | | design |
+| [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | Documentation: a_x's default averages over every input year; `mortcast()` meets the target e0 in its own life table | — | — | MortCast not yet ported |
+| [MortCast #7](https://github.com/PPgp/MortCast/issues/7) | `mortcast()`: an unreachable target e0 gives schedules stuck at a ceiling with no warning | — | — | MortCast not yet ported |
+| [MortCast #8](https://github.com/PPgp/MortCast/issues/8) | `life.table()`: `abridged = TRUE` by default gives a wrong e0 for single-year rates | — | — | MortCast not yet ported |
+| [MortCast #9](https://github.com/PPgp/MortCast/issues/9) | `leecarter.estimate()`: a zero or missing rate stops with an uninformative error | — | — | MortCast not yet ported |
+
+Two further behaviours of bayesLife that lifex reproduces and records, found while porting:
+
+* `rnorm.trunc` and `rgamma.ltrunc` test their counter after the loop, so when the tenth draw is
+  the first inside the bounds R still replaces it by the bound (and warns). lifex keeps the rule
+  and counts each occurrence (`samplers::Events`).
+* The world-level steps normalise the countries' truncated normals over their bounds only, while
+  the country steps also keep D1 + D2 + D3 + D4 within [30, 86]; the prior that bayesLife's sampler
+  actually uses for the world parameters is therefore the stated prior times K^C (see
+  `docs/phase-1.md`, Geweke's test).

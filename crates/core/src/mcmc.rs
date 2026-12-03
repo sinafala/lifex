@@ -621,7 +621,9 @@ pub fn step_lambda<S: RandomSource + ?Sized>(
 }
 
 /// lambda_k: an independence Metropolis-Hastings step with the conjugate gamma proposal,
-/// accepted with the ratio of the countries' truncation constants.
+/// accepted with the ratio of the countries' truncation constants.  With many countries it is
+/// rarely accepted and sticks for long stretches at small lambda_k (bayesLife issue #8,
+/// <https://github.com/PPgp/bayesLife/issues/8>); lifex reproduces it.
 pub fn step_lambda_k<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
