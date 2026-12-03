@@ -1,0 +1,21 @@
+[package]
+name = "lifex-cli"
+description = "The lifex command-line program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lifex"
+path = "src/main.rs"
+
+[dependencies]
+lifex-core.workspace = true
+lifex-io.workspace = true
+clap.workspace = true
+rayon.workspace = true
+thiserror.workspace = true

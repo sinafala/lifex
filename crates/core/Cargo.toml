@@ -1,0 +1,22 @@
+[package]
+name = "lifex-core"
+description = "The computational core of lifex: bayesLife 5.3-1's annual e0 model (no input or output)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rand.workspace = true
+rand_chacha.workspace = true
+rand_distr.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+approx.workspace = true
+csv.workspace = true
+serde.workspace = true

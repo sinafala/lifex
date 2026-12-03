@@ -1,0 +1,19 @@
+[package]
+name = "lifex-io"
+description = "Input and output for lifex: e0 files in bayesLife's layout, chains, fixtures"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lifex-core.workspace = true
+csv.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+approx.workspace = true

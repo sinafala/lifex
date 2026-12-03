@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/io", "crates/cli"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+repository = "https://github.com/sinafala/lifex"
+authors = ["Samuel J. Clark"]
+publish = false
+
+[workspace.dependencies]
+lifex-core = { path = "crates/core" }
+lifex-io = { path = "crates/io" }
+rand = { version = "0.9", default-features = false, features = ["std"] }
+rand_chacha = "0.9"
+rand_distr = "0.5"
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+csv = "1.3"
+clap = { version = "4.5", features = ["derive"] }
+thiserror = "2"
+approx = "0.5"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+debug = 1
+
+# Tests run the samplers for many iterations; optimise them.
+[profile.test]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

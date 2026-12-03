@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+.DS_Store
+# Local benchmark and parity outputs never enter git (they may hold HMD-derived values).
+/bench/out/
+/local/
