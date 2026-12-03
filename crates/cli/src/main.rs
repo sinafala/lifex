@@ -9,6 +9,7 @@
 //! ```
 
 mod job;
+mod mortcast_cmd;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use lifex_core::data::{Prepared, prepare};
@@ -189,6 +190,9 @@ enum Cmd {
         #[arg(long)]
         out: PathBuf,
     },
+    /// MortCast 2.8-0's schedules for an MDMx work folder (rates.csv, e0.csv -> mx.csv), as
+    /// R/mortcast_schedules.R makes them.
+    Mortcast(mortcast_cmd::MortcastArgs),
     /// Geweke's joint-distribution test of the sweep on synthetic data.
     Geweke {
         #[arg(long, default_value_t = 400_000)]
@@ -575,6 +579,7 @@ fn forecast_from_r(
 
 fn run(cli: Cli) -> Res<()> {
     match cli.cmd {
+        Cmd::Mortcast(a) => mortcast_cmd::run(a),
         Cmd::Prepare {
             e0,
             start,

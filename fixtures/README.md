@@ -27,6 +27,28 @@ Rscript --vanilla fixtures/make_fixtures.R
   bayesLife 5.3-1 (GPL-3).
 * **Synthetic data** (`synth_*.csv`, `synthetic_dldata.csv` and the parameter grids): made by
   `make_fixtures.R` with fixed seeds.
+* **wpp2019's death rates and e0 projections** (`mortcast_*.csv`, the cases named `wpp_*` and
+  `p_wpp_*`): the abridged rates `mxM`, `mxF` (1950-2020) and the projected e0 `e0Fproj`,
+  `e0Mproj` of Brazil, Japan, Mali, South Africa and the Russian Federation, from the same
+  wpp2019 package and under the same licence (CC BY 3.0 IGO); used unchanged, and the files hold
+  what MortCast computes from them.
+* **MortCast's model life tables** (`mortcast_*.csv`, the cases named `mlt*`): the data sets
+  `MLTlookup` (abridged) and `MLT1Ylookup` (single years, ages 0-130) of MortCast 2.8-0 (GPL >= 2),
+  which MortCast documents as Coale-Demeny and United Nations model life tables (Coale, Demeny
+  and Vaughn 1983; United Nations, Extended Model Life Tables), in versions provided by Sara
+  Hertog of the United Nations Population Division in October 2021.  A few schedules are used
+  unchanged.
+* **Synthetic schedules** (`mortcast_*.csv`, the cases `synth*`, `rising`, `issue7`): made by
+  `make_fixtures_mortcast.R` from fixed formulas (Makeham, Gompertz, a childhood term, rising
+  young-adult and infant mortality for negative b_x, the example of MortCast issue #7) with a
+  fixed seed.
+
+The MortCast fixtures are written by their own script, `make_fixtures_mortcast.R` (MortCast
+2.8-0, wpp2019 1.1-1; session in `sessionInfo_mortcast.txt`):
+
+```
+Rscript --vanilla fixtures/make_fixtures_mortcast.R
+```
 
 No data from the Human Mortality Database, from MDMx's data folders or from UNAIDS are used.
 
@@ -48,3 +70,11 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `wpp2019_summary.csv` | Counts: countries, years, observations, the shape of ω's full conditional |
 | `synth_e0.csv`, `synth_locations.csv` | A synthetic e0 file with gaps, outliers, include codes 0–2, a `last.observed` column, run on a window inside its years (1905–1958) |
 | `synth_dldata.csv`, `synth_observed.csv`, `synth_summary.csv` | What bayesLife prepares from it |
+| `mortcast_lt.csv` | `life.table()` (C `LifeTable`): every column, single-year and abridged, both a0 rules, three sexes, one table truncated at `open.age` |
+| `mortcast_finish_bx.csv` | `.finish.bx()` on hand-made b_x with zeros and negative values |
+| `mortcast_inputs.csv` | The rate matrices of the Lee-Carter cases (case, sex, age, period, mx) |
+| `mortcast_lc_age.csv`, `mortcast_lc_period.csv` | `lileecarter.estimate()` with `ax.index` the last period and all periods: a_x, each sex's b_x, the coherent and ultimate b_x, k_t |
+| `mortcast_rotate.csv` | `rotate.leecarter()` on a grid of e0 covering every regime and both edges |
+| `mortcast_targets.csv` | The projections' targets and settings, `.kranges()`, and the e0 each schedule reaches in MortCast's life table |
+| `mortcast_pred.csv`, `mortcast_pred_lt.csv` | `mortcast(keep.lt = TRUE)`: the rates, and for seven cases `Lx`, `lx` and `sr` |
+| `mortcast_errors.csv` | R's errors for a zero, a missing and a negative rate (MortCast issue #9) |

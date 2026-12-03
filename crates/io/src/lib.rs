@@ -8,6 +8,9 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
+mod mortcast;
+pub use mortcast::*;
+
 #[derive(Debug, Error)]
 pub enum IoError {
     #[error("{path}: {source}")]
