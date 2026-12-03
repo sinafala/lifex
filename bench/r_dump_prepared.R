@@ -6,14 +6,28 @@
 # values).
 #
 # Usage:  Rscript --vanilla bench/r_dump_prepared.R <simulation folder> <outdir>
+#   or    Rscript --vanilla bench/r_dump_prepared.R --file <e0 file> <locations file> <start> \
+#             <present> <outdir>
+# The second form builds the meta from an e0 file as run.e0.mcmc(annual = TRUE,
+# use.wpp.data = FALSE) does, without running the MCMC.
 
 suppressPackageStartupMessages(library(bayesLife))
 args <- commandArgs(trailingOnly = TRUE)
-sim <- args[1]; out <- args[2]
+if (args[1] == "--file") {
+    out <- args[6]
+    meta <- bayesLife:::e0.mcmc.meta.ini(sex = "F", nr.chains = 1, start.year = as.integer(args[4]),
+                                         present.year = as.integer(args[5]), wpp.year = 2019,
+                                         annual.simulation = TRUE, my.e0.file = args[2],
+                                         my.locations.file = args[3], use.wpp.data = FALSE,
+                                         mcmc.options = e0mcmc.options(annual = TRUE),
+                                         constant.variance = FALSE, output.dir = tempfile())
+} else {
+    out <- args[2]
+    e <- new.env()
+    load(file.path(args[1], "bayesLife.mcmc.meta.rda"), envir = e)
+    meta <- e$bayesLife.mcmc.meta
+}
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
-e <- new.env()
-load(file.path(sim, "bayesLife.mcmc.meta.rda"), envir = e)
-meta <- e$bayesLife.mcmc.meta
 C <- meta$nr.countries
 codes <- meta$regions$country_code
 DL <- bayesLife:::get.DLdata.for.estimation(meta, 1:C)

@@ -9,7 +9,10 @@ public test set and can be used anywhere.
 |---|---|
 | `r_time_mcmc.R` | Times R's MCMC (`run.e0.mcmc(annual = TRUE)`, one chain, `parallel = FALSE`, thin 20) at a given number of iterations, on wpp2019 or on an e0 file; the set-up cancels by differencing two run lengths |
 | `time_lifex.sh` | Times lifex's MCMC at the same iterations, with both kernels, one thread and four |
-| `r_dump_prepared.R` | Dumps the prepared data of an R simulation (its `bayesLife.mcmc.meta.rda`) at full precision, for `lifex check-prepared` |
+| `r_dump_prepared.R` | Dumps bayesLife's prepared data at full precision, for `lifex check-prepared`: from an R simulation's `bayesLife.mcmc.meta.rda`, or built from an e0 file without the MCMC |
+| `check_prepared_all.sh` | Runs that comparison on every run of an MDMx batch folder |
+| `r_rerun_mcmc.R` | Reruns R's MCMC with another seed (the R-against-R yardstick) |
+| `parity_chains.R` | The spread of chain means within and between engines, and R-hat over all chains |
 | `parity_zstats.R` | Compares lifex's chains with R's stored chains: means, sds and quantiles of every world and country parameter, by z-statistics with Monte Carlo standard errors from coda's effective sample sizes |
 
 ## Typical use (from the repository root)
