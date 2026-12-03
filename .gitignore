@@ -4,3 +4,6 @@
 # Local benchmark and parity outputs never enter git (they may hold HMD-derived values).
 /bench/out/
 /local/
+# snowFT writes these into the working directory when R runs chains in parallel
+.clustersize
+.proc
