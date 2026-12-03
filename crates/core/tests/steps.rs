@@ -595,3 +595,86 @@ fn lambda_steps_keep_their_conditionals() {
         check(which, out, |x| grid.cdf_at(x));
     }
 }
+
+/// The k block where bayesLife's lambda_k step sticks: 36 countries whose k are spread over
+/// their bounds and a small lambda_k, so that the countries' truncation constants (to the power
+/// -36) dominate the conditionals of k and lambda_k.  Both steps must still keep them.
+#[test]
+fn k_block_steps_in_the_sticky_region_with_36_countries() {
+    let (base, state0) = synthetic_model();
+    let o = &base.opts;
+    let mut r = rng(70);
+    // 36 countries; only their k matter for these two conditionals
+    let data: Vec<CountryData> = (0..36)
+        .map(|c| base.data[c % base.n_countries()].clone())
+        .collect();
+    let model = Model::from_data(data, o);
+    let mut state = state0.clone();
+    state.countries = (0..36)
+        .map(|c| {
+            let mut p = state0.countries[c % state0.countries.len()];
+            p[4] = 0.05 + 1.9 * unif(&mut r);
+            p
+        })
+        .collect();
+    state.world.k = 0.6;
+    state.world.lambda_k = 0.32;
+    let (cl, cu) = (o.k_c.prior_low[0], o.k_c.prior_up[0]);
+
+    // lambda_k given k and the countries' k
+    let k = state.world.k;
+    let tau = o.tau[4];
+    let logf = |l: f64| {
+        if l <= 0.0 {
+            return f64::NEG_INFINITY;
+        }
+        let sd = 1.0 / l.sqrt();
+        log_gamma_prior(l, o.nu, tau * tau)
+            + state
+                .countries
+                .iter()
+                .map(|p| log_tn(p[4], k, sd, cl, cu))
+                .sum::<f64>()
+    };
+    let grid = Grid::auto(logf, 1e-9, 1e4, 200_001);
+    let mut st = state.clone();
+    let mut moved = 0;
+    let mut out = Vec::with_capacity(N);
+    for _ in 0..N {
+        let x0 = grid.sample(unif(&mut r));
+        st.world.lambda_k = x0;
+        step_lambda_k(&model, &mut st, &mut r).unwrap();
+        moved += (st.world.lambda_k != x0) as usize;
+        out.push(st.world.lambda_k);
+    }
+    eprintln!(
+        "lambda.k, 36 countries: accepted {:.2} %",
+        100.0 * moved as f64 / N as f64
+    );
+    check("lambda.k, 36 countries, sticky region", out, |x| {
+        grid.cdf_at(x)
+    });
+
+    // k given lambda_k and the countries' k
+    let sd = 1.0 / state.world.lambda_k.sqrt();
+    let logf = |x: f64| {
+        log_tn(x, o.a[4], o.delta[4], o.k.prior_low, o.k.prior_up)
+            + state
+                .countries
+                .iter()
+                .map(|p| log_tn(p[4], x, sd, cl, cu))
+                .sum::<f64>()
+    };
+    let grid = Grid::new(logf, o.k.prior_low, o.k.prior_up, 200_001);
+    let mut st = state.clone();
+    let mut ev = Events::default();
+    let mut out = Vec::with_capacity(N);
+    for _ in 0..N {
+        st.world.k = grid.sample(unif(&mut r));
+        step_world_k(&model, &mut st, &mut r, &mut ev).unwrap();
+        out.push(st.world.k);
+    }
+    check("world k, 36 countries, sticky region", out, |x| {
+        grid.cdf_at(x)
+    });
+}

@@ -20,7 +20,7 @@ chains and parameter values stay on the machine that ran them.
 | `lifex-io` | | e0 files in bayesLife's layout; R's stored starting values; chains as CSV |
 | `lifex-cli` | | `lifex prepare`, `check-prepared`, `mcmc`, `geweke` |
 
-33 tests (and one long report test, run with `--ignored`), run by CI on macOS, Linux and Windows.
+34 tests (and one long report test, run with `--ignored`), run by CI on macOS, Linux and Windows.
 
 ## Exact tests against R (scoping plan, section 6.1)
 
@@ -97,10 +97,16 @@ lengths. lifex: the sweeps of `lifex mcmc`.
 
 | Data | Iterations | R | lifex fast, 1 thread | lifex exact, 1 thread | lifex fast, 4 threads |
 |---|---|---|---|---|---|
-| wpp2019, 180 countries, 12,235 gains | 600 | 61.8 ms | 2.36 ms (26x) | 10.98 ms (5.6x) | 0.81 ms (76x) |
+| wpp2019 (bundled), 180 countries, 12,235 gains | 600 | 61.8 ms | 2.36 ms (26x) | 10.98 ms (5.6x) | 0.81 ms (76x) |
 | HMD job `full-2015`, 36 populations, 3,371 gains | 3,000 | 13.03 ms | 0.604 ms (21.6x) | 2.57 ms (5.1x) | 0.228 ms (57x) |
+| HMD job `win-2015`, 36 populations, 1,708 gains | 3,000 | 11.55 ms | 0.359 ms (32x) | 1.78 ms (6.5x) | 0.151 ms (77x) |
+| WPP job `full-2010` (MDMx's WPP book), 170 countries, 10,175 gains | 600 | 58.9 ms | 2.05 ms (29x) | 10.43 ms (5.6x) | 0.71 ms (83x) |
 
-Per country and iteration: R 344 and 362 us; lifex fast 13.1 and 16.8 us. Longer lifex runs
+The stop rule's gate (the MCMC at least 5x faster than R on `full-2015` at equal iterations) is
+passed by the fast kernel on one thread (21.6x); the exact kernel, which follows bayesLife's C
+code operation by operation, is about as fast as bayesLife's own C arithmetic (5.1x overall).
+
+Per country and iteration (wpp2019, `full-2015`): R 344 and 362 us; lifex fast 13.1 and 16.8 us. Longer lifex runs
 (6,000 and 30,000 iterations) give the same costs within 2 %. R's full `full-2015` run (three
 chains of 160,000 iterations in parallel, on the M4 under batch load) spent 2,008 s in the MCMC;
 lifex's three chains of 160,000 iterations took 99 s of wall time on three threads.
@@ -117,4 +123,45 @@ sqrt(MCSE_R^2 + MCSE_lifex^2), with Monte Carlo standard errors from coda's effe
 sizes. The same comparison of lifex with itself (another seed, the same starting values) is the
 yardstick of how far a correct sampler differs from itself.
 
-See the results section below (`bench/parity_zstats.R`, `bench/parity_chains.R`).
+Run-to-run yardsticks: R's rerun with another seed and its own random starts
+(`bench/r_rerun_mcmc.R`, 2,188 s of MCMC on the M1), and a second lifex run with another seed.
+
+| Comparison | World, max \|z\| (k, lambda_k left out) | z of k's mean | z of lambda_k's mean | Country z of the means: sd | Country z (864): share \|z\| > 3 |
+|---|---|---|---|---|---|
+| R vs R (another seed) | 1.53 | -0.15 | 0.10 | 0.81 | 0.12 % |
+| lifex A vs lifex B | 2.68 | 4.02 | 3.98 | 1.63 | 2.89 % |
+| R vs lifex A | 1.82 | 3.29 | 3.06 | 1.35 | 1.16 % |
+| R vs lifex B | 2.12 | -0.35 | -1.12 | 0.97 | 0.23 % |
+| R (another seed) vs lifex A | 1.97 | 3.31 | 2.69 | 1.20 | 0.46 % |
+| R (another seed) vs lifex B | 3.14 | -0.17 | -1.03 | 1.12 | 0.35 % |
+
+Section 6.5's criteria (world \|z\| <= 4 apart from k and lambda_k; at most 1 % of the country z
+beyond 3) are met by every comparison except those with lifex's run A. Run A's chain 2 spent a
+long stretch in the region of small lambda_k where bayesLife's independence Metropolis-Hastings
+step for lambda_k is almost never accepted (the countries' truncation constants, to the power -C,
+dominate). Its k block was then far from the other runs', and the countries' k, z and D4 moved
+with it; per-parameter effective sample sizes do not see so slow a mode, so the z-statistics of
+everything coupled to it are inflated, against R and against lifex's own run B alike.
+
+The k block across runs (six R chains in two runs; 24 lifex chains in eight runs, all from R's
+starting values): the chain means of k and lambda_k do not differ significantly between the
+engines (Welch p = 0.28 and 0.38; F test of their spreads p = 0.29 and 0.19). Leaving the shared
+starting value of chain 2 (at the bottom of bayesLife's starting range for lambda_k) took R 8,240
+iterations and lifex 400 to 83,320, R's value being the median of lifex's eight. After burn-in,
+lifex's chains spent more of their draws in the sticky region than R's in this sample (12 % of
+draws against 3.5 %), which is not significant with six R chains and is the open question of this
+milestone. The k and lambda_k steps keep their exact conditionals in that region with 36 countries
+(a step test, KS p = 0.83 and 0.56; the lambda_k step accepts 3.3 % of proposals there), so a
+difference, if real, is in how the chains move between regions, which only more R chains (or the
+replay of section 6.4) can measure.
+
+The draws behind these numbers stay on the machine that ran them.
+
+## Next
+
+* More R chains for the yardstick on the k block (R reruns of `full-2015` and other origins with
+  other seeds, on the M4), and the replay mode of section 6.4 if the question stays open.
+* Phase 2: continuation and MDMx's convergence loop, the extra populations
+  (`run.e0.mcmc.extra`), projection with the lower bound, the gap model, MortCast, coda-compatible
+  diagnostics, the CLI writing MDMx's files, parity on all 48 HMD runs and some WPP runs.
+* Parquet output; a pure-Rust `libm` for the same bits on every system.
