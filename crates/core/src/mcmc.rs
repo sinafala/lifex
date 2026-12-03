@@ -710,7 +710,7 @@ pub struct Draws {
 }
 
 impl Draws {
-    fn push(&mut self, iter: u64, state: &State) {
+    pub fn push(&mut self, iter: u64, state: &State) {
         self.iters.push(iter);
         self.world.push(state.world.to_array());
         self.countries.extend_from_slice(&state.countries);
@@ -731,6 +731,73 @@ pub struct ChainOutput {
     pub events: Events,
     /// Seconds spent in the sweeps.
     pub seconds: f64,
+}
+
+/// A chain that can be extended, as `continue.e0.mcmc` extends bayesLife's: its state, random
+/// streams and stored draws persist between calls of [`ChainRunner::advance`].
+pub struct ChainRunner {
+    pub state: State,
+    pub rng: ChainRng,
+    pub work: Vec<FastWork>,
+    pub draws: Draws,
+    pub events: Events,
+    /// the last finished iteration (1 = the starting state)
+    pub iter: u64,
+    pub thin: u64,
+    pub cfg: SweepConfig,
+    pub seconds: f64,
+}
+
+impl ChainRunner {
+    /// A chain at its starting state (stored as draw 1, iteration 1).
+    pub fn new(
+        model: &Model,
+        init: State,
+        thin: u64,
+        seed: u64,
+        chain: usize,
+        cfg: SweepConfig,
+    ) -> Self {
+        let c = model.n_countries();
+        let mut draws = Draws {
+            n_countries: c,
+            ..Default::default()
+        };
+        draws.push(1, &init);
+        ChainRunner {
+            state: init,
+            rng: ChainRng::new(seed, chain, c),
+            work: vec![FastWork::default(); c],
+            draws,
+            events: Events::default(),
+            iter: 1,
+            thin,
+            cfg,
+            seconds: 0.0,
+        }
+    }
+
+    /// `n` more iterations, storing every `thin`-th and the last.
+    pub fn advance(&mut self, model: &Model, n: u64) -> Result<(), SamplerError> {
+        let t0 = std::time::Instant::now();
+        let end = self.iter + n;
+        for it in self.iter + 1..=end {
+            sweep(
+                model,
+                &mut self.state,
+                &mut self.rng,
+                &mut self.work,
+                self.cfg,
+                &mut self.events,
+            )?;
+            if it % self.thin == 0 || it == end {
+                self.draws.push(it, &self.state);
+            }
+        }
+        self.iter = end;
+        self.seconds += t0.elapsed().as_secs_f64();
+        Ok(())
+    }
 }
 
 /// Runs a chain from `init` for iterations 2..=`niter` (bayesLife counts the starting state as

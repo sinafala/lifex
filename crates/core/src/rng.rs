@@ -20,6 +20,10 @@ pub enum Slot {
     Init,
     /// the updates of one country (0-based index in the run)
     Country(usize),
+    /// the populations added after the world fit (`run.e0.mcmc.extra`)
+    Extra,
+    /// a prediction
+    Predict,
 }
 
 /// A stream for `slot` of chain `chain` (0-based), from the run's seed.  Streams of different
@@ -29,6 +33,8 @@ pub fn stream(seed: u64, chain: usize, slot: Slot) -> Stream {
     let s: u64 = match slot {
         Slot::World => 0,
         Slot::Init => 1,
+        Slot::Extra => (1 << 39) + 1,
+        Slot::Predict => (1 << 39) + 2,
         Slot::Country(c) => 2 + c as u64,
     };
     assert!(

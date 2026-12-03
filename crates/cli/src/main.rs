@@ -8,6 +8,8 @@
 //! lifex geweke  --draws N --seed S [--sum-limits bayeslife|wide] [--prior joint|per-country]
 //! ```
 
+mod job;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use lifex_core::data::{Prepared, prepare};
 use lifex_core::geweke::{GewekeConfig, PriorMode};
@@ -160,6 +162,25 @@ enum Cmd {
         #[arg(long)]
         gap_estimates: Option<PathBuf>,
         /// Threads (the chains are forecast in parallel; the results do not change).
+        #[arg(long, default_value_t = 3)]
+        threads: usize,
+        /// Only the world fit's populations (for R simulations without the added ones).
+        #[arg(long)]
+        main_only: bool,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// One of MDMx's bayesLife runs done by lifex alone (chains, MDMx's convergence loop, the
+    /// added populations, the gap model and the forecast), writing MDMx's files.
+    RunJob {
+        /// The female e0 file (the job's female.csv, or the female.tsv bayesLife read).
+        #[arg(long)]
+        e0: PathBuf,
+        #[arg(long)]
+        male: PathBuf,
+        /// The job's settings.json.
+        #[arg(long)]
+        settings: PathBuf,
         #[arg(long, default_value_t = 3)]
         threads: usize,
         #[arg(long)]
@@ -402,6 +423,7 @@ fn read_estimates(path: &Path) -> Res<lifex_core::gap::GapEstimates> {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn forecast_from_r(
     e0: &Path,
     male: &Path,
@@ -409,6 +431,7 @@ fn forecast_from_r(
     r_sim: &Path,
     gap_estimates: Option<&Path>,
     threads: usize,
+    main_only: bool,
     out: &Path,
 ) -> Res<()> {
     use lifex_core::data::{align, prepare_with_extra};
@@ -419,7 +442,11 @@ fn forecast_from_r(
     let s: JobSettings = serde_json::from_str(&std::fs::read_to_string(settings)?)?;
     let opts = Options::annual();
     let table = lifex_io::read_e0_table(e0)?;
-    let p = prepare_with_extra(&table, s.start_year, s.origin, &opts, &s.extra)?;
+    let p = if main_only {
+        lifex_core::data::prepare(&table, s.start_year, s.origin, &opts)?
+    } else {
+        prepare_with_extra(&table, s.start_year, s.origin, &opts, &s.extra)?
+    };
     let male_m = align(&lifex_io::read_e0_table(male)?, &p)?;
     // MDMx's gap model: its patches (BL-5, BL-6) only for origins before 1953, with the
     // earliest year in which every population of the file is observed; equation 2's sigma
@@ -730,6 +757,7 @@ fn run(cli: Cli) -> Res<()> {
             r_sim,
             gap_estimates,
             threads,
+            main_only,
             out,
         } => forecast_from_r(
             &e0,
@@ -738,8 +766,16 @@ fn run(cli: Cli) -> Res<()> {
             &r_sim,
             gap_estimates.as_deref(),
             threads,
+            main_only,
             &out,
         ),
+        Cmd::RunJob {
+            e0,
+            male,
+            settings,
+            threads,
+            out,
+        } => job::run_job(&e0, &male, &settings, threads, &out),
         Cmd::Geweke {
             draws,
             seed,
