@@ -157,10 +157,34 @@ replay of section 6.4) can measure.
 
 The draws behind these numbers stay on the machine that ran them.
 
+## Replay against R (section 6.4): the k-block question settled
+
+lifex's replay mode draws from R's own generators (`crates/core/src/rrng.rs`: the
+Mersenne-Twister with `set.seed`'s scrambling, inversion normals, `exp_rand`, `rgamma`), in
+bayesLife's order of draws, so that one chain can be compared with R's sequential chain
+(`run.e0.mcmc(nr.chains = 1, parallel = FALSE, seed = ...)`) draw by draw. Against R, 12,338 draws
+of the generators are bit-identical; that needed the fused multiply-adds that clang uses when it
+compiles R on Apple Silicon (in `qnorm`, `exp_rand`, `rgamma` and the `runif` and `rnorm`
+wrappers).
+
+| Data | Iterations (draws compared) | Agreement with R's chain |
+|---|---|---|
+| wpp2019, 180 countries | 300 (every draw) | every parameter of every draw within 5.1e-15 (R writes 15 digits) |
+| the synthetic file, 6 countries (a CI test on Apple Silicon) | 200 (every draw), both kernels | within 4.9e-15 |
+| HMD job `full-2015`, lambda_k started at R's chain-2 start, in the sticky region | 40,000 (every draw), both kernels | within 5.2e-15 |
+
+In that last run R's chain stays at its starting lambda_k for 24,645 iterations, accepts one
+proposal and stays at the new value to the end, with world k moving in 61 % of the iterations;
+lifex reproduces the iteration of the escape and the value reached. So lifex's sampler is R's
+transition kernel, draw for draw, through the region where the lambda_k step sticks, and R's own
+chains stay there as long as lifex's did (24,645 iterations here, against 8,240 in R's stored
+chain 2 and up to 83,300 in lifex's): the difference in time at low lambda_k between the samples of
+chains above was chance in heavy-tailed sojourns, not a difference between the engines. With the
+fast kernel the replay also agrees through 40,000 iterations: its rounding differences never
+changed a decision there.
+
 ## Next
 
-* More R chains for the yardstick on the k block (R reruns of `full-2015` and other origins with
-  other seeds, on the M4), and the replay mode of section 6.4 if the question stays open.
 * Phase 2: continuation and MDMx's convergence loop, the extra populations
   (`run.e0.mcmc.extra`), projection with the lower bound, the gap model, MortCast, coda-compatible
   diagnostics, the CLI writing MDMx's files, parity on all 48 HMD runs and some WPP runs.
