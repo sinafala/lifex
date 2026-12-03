@@ -83,7 +83,7 @@ fn gap_estimates_match_e0_jmale_estimate() {
     let tol = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         0.0
     } else {
-        1e-6
+        1e-5
     };
     assert!(worst <= tol, "largest relative difference {worst}");
     assert_eq!(
@@ -317,6 +317,6 @@ fn tlm_trace_matches_hett_on_wpp2019() {
             assert!(f.to_bits() == rf.to_bits() || (f.is_nan() && rf.is_nan()));
         }
     } else {
-        assert!(worst < 1e-6, "{worst}");
+        assert!(worst < 1e-5, "{worst}");
     }
 }

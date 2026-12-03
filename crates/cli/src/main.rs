@@ -459,7 +459,7 @@ fn forecast_from_r(
 ) -> Res<()> {
     use lifex_core::data::{align, prepare_with_extra};
     use lifex_core::forecast::{forecast_chain, summarise};
-    use lifex_core::gap::{GapData, GapOptions, estimate};
+    use lifex_core::gap::{GapData, estimate};
     use lifex_core::projection::{ChainDraws, LowerBound};
     use lifex_core::rrng::RRng;
     let s: JobSettings = serde_json::from_str(&std::fs::read_to_string(settings)?)?;
@@ -471,25 +471,7 @@ fn forecast_from_r(
         prepare_with_extra(&table, s.start_year, s.origin, &opts, &s.extra)?
     };
     let male_m = align(&lifex_io::read_e0_table(male)?, &p)?;
-    // MDMx's gap model: its patches (BL-5, BL-6) only for origins before 1953, with the
-    // earliest year in which every population of the file is observed; equation 2's sigma
-    // substituted when it cannot be estimated
-    let mut gap = GapOptions {
-        eq2_sigma_fallback: Some(0.3429213),
-        ..Default::default()
-    };
-    if s.origin < 1953 {
-        let first_obs = table
-            .values
-            .iter()
-            .map(|v| table.years[v.iter().position(|x| !x.is_nan()).unwrap_or(0)])
-            .max()
-            .unwrap_or(1953);
-        gap = GapOptions {
-            eq2_sigma_fallback: Some(0.3429213),
-            ..GapOptions::mdmx(first_obs)
-        };
-    }
+    let gap = job::mdmx_gap_options(&table);
     let est = match gap_estimates {
         Some(f) => read_estimates(f)?,
         None => {
