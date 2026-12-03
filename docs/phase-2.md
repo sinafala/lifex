@@ -50,7 +50,22 @@ HMD runs are unaffected (their include-code-0 rows are exactly the populations a
 R's generators and seeds; `bench/forecast_parity_all.sh` compares every run with R's file
 (R's gap estimates from `bench/r_gap_estimates.R`).
 
-See the results table, added when the batch completes.
+All 48 of MDMx's HMD runs (origins 1900-2015 every five years, the full history and the last 50
+years; R's chains copied read-only from the M4 and this Mac):
+
+| | Result |
+|---|---|
+| Runs | 48 of 48 (24 full history, 24 last 50 years), including the origins before 1953 with MDMx's gap-model patches |
+| Quantiles (female, male, both sexes; every population, year and quantile) | 753,000, every one equal to R's `forecasts.csv` to its 15 digits (largest relative difference 2.0e-15) |
+| Low tail (`lowtail.csv`) | identical in every run |
+| The lower bound's redraws and clamps in the final forecasts (`redraws.csv`) | identical in every run (411 redraws in all, no clamp) |
+
+This checks, on real runs, the data preparation of the added populations, the choice of draws,
+the female projection with MDMx's lower bound, the male projection (with R's gap estimates),
+the pooling and MDMx's quantiles: the whole forecast once the chains exist.
+
+One run first failed: a chain file cut by an interrupted copy from the M4. Copied again and
+checked against the M4's checksums, it matches R exactly too.
 
 ## lifex alone: `lifex run-job`
 
