@@ -167,6 +167,9 @@ enum Cmd {
         /// Only the world fit's populations (for R simulations without the added ones).
         #[arg(long)]
         main_only: bool,
+        /// Another base seed for the trajectories (default: the run's, as R used it).
+        #[arg(long)]
+        seed: Option<i32>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -432,6 +435,7 @@ fn forecast_from_r(
     gap_estimates: Option<&Path>,
     threads: usize,
     main_only: bool,
+    seed: Option<i32>,
     out: &Path,
 ) -> Res<()> {
     use lifex_core::data::{align, prepare_with_extra};
@@ -508,7 +512,7 @@ fn forecast_from_r(
                     omega: &omega,
                     countries: countries.iter().map(|v| v.as_slice()).collect(),
                 };
-                let mut rng = RRng::set_seed(s.seed + i as i32 + 1);
+                let mut rng = RRng::set_seed(seed.unwrap_or(s.seed) + i as i32 + 1);
                 forecast_chain(
                     &p, &male_m, &cd, s.burnin, s.end_year, bound, &est, &gap, opts.dl_p1,
                     opts.dl_p2, &mut rng,
@@ -758,6 +762,7 @@ fn run(cli: Cli) -> Res<()> {
             gap_estimates,
             threads,
             main_only,
+            seed,
             out,
         } => forecast_from_r(
             &e0,
@@ -767,6 +772,7 @@ fn run(cli: Cli) -> Res<()> {
             gap_estimates.as_deref(),
             threads,
             main_only,
+            seed,
             &out,
         ),
         Cmd::RunJob {
