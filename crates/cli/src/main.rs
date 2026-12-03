@@ -140,6 +140,28 @@ enum Cmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// MDMx's final forecast recomputed from R bayesLife's stored chains, with R's generators
+    /// and seeds (seed + chain): female e0 from every stored draw after burn-in, male e0 through
+    /// the gap model, pooled; writes MDMx's forecasts.csv, lowtail.csv, gap.csv and redraws.csv.
+    ForecastFromR {
+        /// The female e0 file bayesLife read (the run's female.tsv).
+        #[arg(long)]
+        e0: PathBuf,
+        /// The male e0 file bayesLife read (male.tsv).
+        #[arg(long)]
+        male: PathBuf,
+        /// The run's settings.json.
+        #[arg(long)]
+        settings: PathBuf,
+        /// R's simulation folder (mc1, mc2, ...).
+        #[arg(long)]
+        r_sim: PathBuf,
+        /// R's gap-model estimates (bench/r_gap_estimates.R); without it lifex estimates them.
+        #[arg(long)]
+        gap_estimates: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Geweke's joint-distribution test of the sweep on synthetic data.
     Geweke {
         #[arg(long, default_value_t = 400_000)]
@@ -328,6 +350,184 @@ fn compare_replay(d: &lifex_core::mcmc::Draws, dir: &Path, codes: &[i64], tol: f
     Ok(())
 }
 
+/// The settings of an MDMx bayesLife run (`settings.json`) that the forecast needs.
+#[derive(serde::Deserialize)]
+struct JobSettings {
+    nr_chains: usize,
+    thin: u64,
+    burnin: u64,
+    seed: i32,
+    origin: i32,
+    end_year: i32,
+    start_year: i32,
+    #[serde(default)]
+    extra: Vec<i64>,
+    e0_lower: f64,
+    e0_max_tries: usize,
+}
+
+fn read_estimates(path: &Path) -> Res<lifex_core::gap::GapEstimates> {
+    let mut rdr = csv::Reader::from_path(path)?;
+    let mut m = std::collections::HashMap::new();
+    for r in rdr.records() {
+        let r = r?;
+        m.insert(r[0].to_string(), lifex_io::parse_r_number(&r[1])?);
+    }
+    let g = |k: &str| -> Res<f64> {
+        m.get(k)
+            .copied()
+            .ok_or_else(|| format!("{k} missing").into())
+    };
+    Ok(lifex_core::gap::GapEstimates {
+        eq1_coef: [
+            g("eq1.(Intercept)")?,
+            g("eq1.e0.1953")?,
+            g("eq1.Gprev")?,
+            g("eq1.e0")?,
+            m.get("eq1.e0d75").copied().unwrap_or(0.0),
+        ],
+        eq1_sigma: g("eq1.sigma")?,
+        eq1_dof: g("eq1.dof")?,
+        eq2_gprev: g("eq2.Gprev")?,
+        eq2_sigma: g("eq2.sigma")?,
+        eq2_dof: None,
+        n_eq1: 0,
+        n_eq2: 0,
+        e0d75_dropped: !m.contains_key("eq1.e0d75"),
+        eq2_sigma_substituted: false,
+        tlm_iterations: 0,
+    })
+}
+
+fn forecast_from_r(
+    e0: &Path,
+    male: &Path,
+    settings: &Path,
+    r_sim: &Path,
+    gap_estimates: Option<&Path>,
+    out: &Path,
+) -> Res<()> {
+    use lifex_core::data::{align, prepare_with_extra};
+    use lifex_core::forecast::{forecast_chain, summarise};
+    use lifex_core::gap::{GapData, GapOptions, estimate};
+    use lifex_core::projection::{ChainDraws, LowerBound};
+    use lifex_core::rrng::RRng;
+    let s: JobSettings = serde_json::from_str(&std::fs::read_to_string(settings)?)?;
+    let opts = Options::annual();
+    let table = lifex_io::read_e0_table(e0)?;
+    let p = prepare_with_extra(&table, s.start_year, s.origin, &opts, &s.extra)?;
+    let male_m = align(&lifex_io::read_e0_table(male)?, &p)?;
+    // MDMx's gap model: its patches (BL-5, BL-6) only for origins before 1953, with the
+    // earliest year in which every population of the file is observed; equation 2's sigma
+    // substituted when it cannot be estimated
+    let mut gap = GapOptions {
+        eq2_sigma_fallback: Some(0.3429213),
+        ..Default::default()
+    };
+    if s.origin < 1953 {
+        let first_obs = table
+            .values
+            .iter()
+            .map(|v| table.years[v.iter().position(|x| !x.is_nan()).unwrap_or(0)])
+            .max()
+            .unwrap_or(1953);
+        gap = GapOptions {
+            eq2_sigma_fallback: Some(0.3429213),
+            ..GapOptions::mdmx(first_obs)
+        };
+    }
+    let est = match gap_estimates {
+        Some(f) => read_estimates(f)?,
+        None => {
+            let ne = p.n_estimation;
+            estimate(
+                &GapData {
+                    years: &p.years,
+                    female: p.e0[..ne].iter().map(|v| v.as_slice()).collect(),
+                    male: male_m[..ne].iter().map(|v| v.as_slice()).collect(),
+                },
+                &gap,
+            )?
+        }
+    };
+    let mut est = est;
+    if !est.eq2_sigma.is_finite() {
+        est.eq2_sigma = 0.3429213;
+        est.eq2_sigma_substituted = true;
+    }
+    let bound = Some(LowerBound {
+        lower: s.e0_lower,
+        max_tries: s.e0_max_tries,
+    });
+    let t0 = std::time::Instant::now();
+    let mut chains = Vec::with_capacity(s.nr_chains);
+    for ch in 1..=s.nr_chains {
+        let (world, countries) = lifex_io::read_r_chain(&r_sim.join(format!("mc{ch}")), &p.codes)?;
+        let omega: Vec<f64> = world.iter().map(|w| w[12]).collect();
+        let cd = ChainDraws {
+            thin: s.thin,
+            omega: &omega,
+            countries: countries.iter().map(|v| v.as_slice()).collect(),
+        };
+        let mut rng = RRng::set_seed(s.seed + ch as i32);
+        chains.push(forecast_chain(
+            &p, &male_m, &cd, s.burnin, s.end_year, bound, &est, &gap, opts.dl_p1, opts.dl_p2,
+            &mut rng,
+        )?);
+    }
+    let (rows, low) = summarise(&chains, s.origin, s.end_year);
+    std::fs::create_dir_all(out)?;
+    let mut f = File::create(out.join("forecasts.csv"))?;
+    writeln!(f, "country_code,sex,year,median,q10,q90,q025,q975")?;
+    for r in &rows {
+        let q: Vec<String> = r.q.iter().map(|v| format!("{v:e}")).collect();
+        writeln!(f, "{},{},{},{}", r.code, r.sex, r.year, q.join(","))?;
+    }
+    let mut f = File::create(out.join("lowtail.csv"))?;
+    writeln!(f, "country_code,n_traj,below20_any,below20_end")?;
+    for l in &low {
+        writeln!(
+            f,
+            "{},{},{:e},{:e}",
+            l.code, l.n_traj, l.below20_any, l.below20_end
+        )?;
+    }
+    let mut f = File::create(out.join("gap.csv"))?;
+    writeln!(f, "equation,sigma,substituted,ref_year")?;
+    let ry = if s.origin < 1953 { gap.ref_year } else { 1953 };
+    writeln!(f, "eq1,{:e},FALSE,{ry}", est.eq1_sigma)?;
+    writeln!(
+        f,
+        "eq2,{:e},{},{ry}",
+        est.eq2_sigma,
+        if est.eq2_sigma_substituted {
+            "TRUE"
+        } else {
+            "FALSE"
+        }
+    )?;
+    let mut f = File::create(out.join("redraws.csv"))?;
+    writeln!(f, "step,chain,redraws,clamped")?;
+    for (i, c) in chains.iter().enumerate() {
+        writeln!(
+            f,
+            "final,{},{},{}",
+            i + 1,
+            c.counts.redraws,
+            c.counts.clamped
+        )?;
+    }
+    eprintln!(
+        "forecast from R's chains: {} populations, {} chains, {} trajectories per chain, {:.1} s; written to {}",
+        p.n_countries(),
+        s.nr_chains,
+        low.first().map_or(0, |l| l.n_traj / s.nr_chains),
+        t0.elapsed().as_secs_f64(),
+        out.display()
+    );
+    Ok(())
+}
+
 fn run(cli: Cli) -> Res<()> {
     match cli.cmd {
         Cmd::Prepare {
@@ -509,6 +709,21 @@ fn run(cli: Cli) -> Res<()> {
             }
             Ok(())
         }
+        Cmd::ForecastFromR {
+            e0,
+            male,
+            settings,
+            r_sim,
+            gap_estimates,
+            out,
+        } => forecast_from_r(
+            &e0,
+            &male,
+            &settings,
+            &r_sim,
+            gap_estimates.as_deref(),
+            &out,
+        ),
         Cmd::Geweke {
             draws,
             seed,

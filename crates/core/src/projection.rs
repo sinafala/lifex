@@ -125,6 +125,15 @@ pub fn r_seq_by(from: f64, to: f64, by: f64) -> Vec<f64> {
     (0..=n).map(|i| (from + i as f64 * by).min(to)).collect()
 }
 
+/// bayesTFR's `get.stored.mcmc.length`: the stored draws left in all chains after a burn-in of
+/// `burnin` iterations.
+pub fn stored_after_burnin(chains: &[ChainDraws], burnin: u64) -> usize {
+    chains
+        .iter()
+        .map(|c| c.omega.len().saturating_sub(thinned_burnin(c.thin, burnin)))
+        .sum()
+}
+
 /// The draws a prediction uses (`e0.prediction.setup` and `create.thinned.e0.mcmc`): after a
 /// burn-in of `burnin` iterations in each chain, the chains' stored draws are put end to end;
 /// `nr_traj` (default the smaller of 2,000 and their number) sets a thinning

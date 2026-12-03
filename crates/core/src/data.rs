@@ -231,3 +231,43 @@ pub fn align(table: &E0Table, prepared: &Prepared) -> Result<Vec<Vec<f64>>, Data
     }
     Ok(out)
 }
+
+/// The data of a run with the extra populations that `run.e0.mcmc.extra` adds after the world
+/// fit: the run's countries, then the `extra` codes in file order, each prepared by the same
+/// rules (their include codes in the file do not matter).
+pub fn prepare_with_extra(
+    table: &E0Table,
+    start_year: i32,
+    present_year: i32,
+    opts: &Options,
+    extra: &[i64],
+) -> Result<Prepared, DataError> {
+    let mut main = prepare(table, start_year, present_year, opts)?;
+    if extra.is_empty() {
+        return Ok(main);
+    }
+    let mut sub = E0Table {
+        years: table.years.clone(),
+        ..Default::default()
+    };
+    for (i, code) in table.codes.iter().enumerate() {
+        if extra.contains(code) && !main.codes.contains(code) {
+            sub.codes.push(*code);
+            sub.names.push(table.names[i].clone());
+            sub.include_codes.push(2);
+            sub.last_observed.push(table.last_observed[i]);
+            sub.values.push(table.values[i].clone());
+        }
+    }
+    if sub.codes.is_empty() {
+        return Ok(main);
+    }
+    let ex = prepare(&sub, start_year, present_year, opts)?;
+    main.codes.extend(ex.codes);
+    main.names.extend(ex.names);
+    main.e0.extend(ex.e0);
+    main.observed.extend(ex.observed);
+    main.data.extend(ex.data);
+    main.bounds.extend(ex.bounds);
+    Ok(main)
+}
