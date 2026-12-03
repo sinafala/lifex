@@ -16,12 +16,11 @@ attached base packages:
 [1] stats     graphics  grDevices utils     datasets  methods   base     
 
 other attached packages:
-[1] wpp2019_1.1-1   bayesLife_5.3-1 bayesTFR_7.4-5 
+[1] coda_0.19-4.1   wpp2019_1.1-1   bayesLife_5.3-1 bayesTFR_7.4-5 
 
 loaded via a namespace (and not attached):
  [1] Formula_1.2-5       hett_0.3-3          lattice_0.22-9     
- [4] coda_0.19-4.1       abind_1.4-8         lifecycle_1.0.5    
- [7] mvtnorm_1.3-5       cli_3.6.5           grid_4.5.3         
-[10] data.table_1.18.6.1 compiler_4.5.3      car_3.1-5          
-[13] tools_4.5.3         carData_3.0-6       rlang_1.1.7        
-[16] MASS_7.3-65        
+ [4] abind_1.4-8         lifecycle_1.0.5     mvtnorm_1.3-5      
+ [7] cli_3.6.5           grid_4.5.3          data.table_1.18.6.1
+[10] compiler_4.5.3      car_3.1-5           tools_4.5.3        
+[13] carData_3.0-6       rlang_1.1.7         MASS_7.3-65        

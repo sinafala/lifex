@@ -326,5 +326,34 @@ qp <- c(1e-300, 1e-100, 1e-20, 1e-15, 1e-11, 1e-5, 0.01, 0.074, 0.075, 0.076, 0.
 add("qnorm", qnorm(qp)); add("qnorm_p", qp)
 write_fixture(do.call(rbind, rr), fx("r_rng.csv"))
 
+# ---------------------------------------------------------------------------------------------
+# coda's diagnostics on simulated chains: gelman.diag (autoburnin = FALSE, the point estimate),
+# effectiveSize and spectrum0.ar's order
+suppressPackageStartupMessages(library(coda))
+set.seed(201)
+ar1 <- function(n, phi, mu) as.numeric(arima.sim(list(ar = phi), n)) + mu
+sets <- list(
+    ar1_agree = lapply(1:3, function(c) ar1(500, 0.9, 1)),
+    ar1_disagree = lapply(1:3, function(c) ar1(500, 0.95, c * 0.5)),
+    ar2_long = lapply(1:3, function(c) as.numeric(arima.sim(list(ar = c(0.5, 0.3)), 2000)) * 7 + 100),
+    white_short = lapply(1:4, function(c) rnorm(30, 0, 1e-3)),
+    with_constant = list(ar1(300, 0.5, 2), rep(2.5, 300), ar1(300, 0.5, 2.1))
+)
+ser <- list(); res <- list()
+for (nm in names(sets)) {
+    ch <- sets[[nm]]
+    for (c in seq_along(ch)) {
+        ser[[length(ser) + 1]] <- data.frame(set = nm, chain = c, i = seq_along(ch[[c]]), value = ch[[c]])
+        res[[length(res) + 1]] <- data.frame(set = nm, chain = c, what = c("ess", "order"),
+                                             value = c(effectiveSize(mcmc(ch[[c]])), spectrum0.ar(ch[[c]])$order))
+    }
+    if (nm != "with_constant")
+        res[[length(res) + 1]] <- data.frame(set = nm, chain = NA, what = c("psrf", "ess_total"),
+            value = c(gelman.diag(mcmc.list(lapply(ch, mcmc)), autoburnin = FALSE)$psrf[1, 1],
+                      effectiveSize(mcmc.list(lapply(ch, mcmc)))))
+}
+write_fixture(do.call(rbind, ser), fx("diag_series.csv"))
+write_fixture(do.call(rbind, res), fx("diag_results.csv"))
+
 writeLines(capture.output(sessionInfo()), fx("sessionInfo.txt"))
 cat("done\n")

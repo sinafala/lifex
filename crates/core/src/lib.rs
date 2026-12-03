@@ -7,6 +7,7 @@
 //! input or output.
 
 pub mod data;
+pub mod diagnostics;
 pub mod dl;
 pub mod geweke;
 pub mod mcmc;
