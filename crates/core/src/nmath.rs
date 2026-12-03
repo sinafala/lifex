@@ -304,6 +304,169 @@ fn poisson_raw(k: f64, lam: f64) -> f64 {
     (k * lam.ln() - lam - ln_gamma(k + 1.0)).exp()
 }
 
+/// R's `lgammafn` (`src/nmath/lgamma.c`, `lgammafn_sign` without the sign): log |Gamma(x)|,
+/// computed as R computes it, so that the value equals R's `lgamma(x)` bit for bit on Apple
+/// Silicon (clang fuses `M_LN_SQRT_2PI + (x - 0.5) * log(x)` into one multiply-add; so does
+/// lifex).  hett's `dof.profile`, which bayesLife's gap model maximises, is built on it.
+pub fn lgammafn(x: f64) -> f64 {
+    const XMAX: f64 = 2.532_737_276_080_075_8e305;
+    const M_LN_SQRT_2PI: f64 = 0.918_938_533_204_672_741_780_329_736_406;
+    const M_LN_SQRT_PID2: f64 = 0.225_791_352_644_727_432_363_097_614_947;
+    if x.is_nan() {
+        return x;
+    }
+    if x <= 0.0 && x == x.trunc() {
+        return f64::INFINITY;
+    }
+    let y = x.abs();
+    if y < 1e-306 {
+        return -y.ln();
+    }
+    if y <= 10.0 {
+        return gammafn_small(x).abs().ln();
+    }
+    if y > XMAX {
+        return f64::INFINITY;
+    }
+    if x > 0.0 {
+        if x > 1e17 {
+            return x * (x.ln() - 1.0);
+        } else if x > 4_934_720.0 {
+            return (x - 0.5).mul_add(x.ln(), M_LN_SQRT_2PI) - x;
+        }
+        return (x - 0.5).mul_add(x.ln(), M_LN_SQRT_2PI) - x + lgammacor(x);
+    }
+    let sinpiy = sinpi(y).abs();
+    if sinpiy == 0.0 {
+        return f64::NAN;
+    }
+    (x - 0.5).mul_add(y.ln(), M_LN_SQRT_PID2) - x - sinpiy.ln() - lgammacor(y)
+}
+
+/// R's `gammafn` for |x| <= 10 (`src/nmath/gamma.c`): the Chebyshev series for Gamma(1 + y),
+/// y in [0, 1), and the recursion.  NaN at 0 and the negative integers, as R.
+pub fn gammafn_small(x: f64) -> f64 {
+    const GAMCS: [f64; 22] = [
+        0.857_119_559_098_933_142_192_006_239_994_2e-2,
+        0.441_538_132_484_100_675_719_131_577_165_2e-2,
+        0.568_504_368_159_936_337_863_266_458_878_9e-1,
+        -0.421_983_539_641_856_050_101_250_018_662_4e-2,
+        0.132_680_818_121_246_022_058_400_679_635_2e-2,
+        -0.189_302_452_979_888_043_252_394_702_388_6e-3,
+        0.360_692_532_744_124_525_657_808_221_722_5e-4,
+        -0.605_676_190_446_086_421_848_554_829_036_5e-5,
+        0.105_582_954_630_228_334_473_182_350_909_3e-5,
+        -0.181_196_736_554_238_404_829_185_589_116_6e-6,
+        0.311_772_496_471_532_227_779_025_459_316_9e-7,
+        -0.535_421_963_901_968_714_087_408_102_434_7e-8,
+        0.919_327_551_985_958_894_688_778_682_594_0e-9,
+        -0.157_794_128_028_833_976_176_742_327_395_3e-9,
+        0.270_798_062_293_495_454_326_654_043_308_9e-10,
+        -0.464_681_865_382_573_014_408_166_105_893_3e-11,
+        0.797_335_019_200_741_965_646_076_717_535_9e-12,
+        -0.136_807_820_983_091_602_579_949_917_230_9e-12,
+        0.234_731_948_656_380_065_723_347_177_168_8e-13,
+        -0.402_743_261_494_906_693_276_657_053_469_9e-14,
+        0.691_005_174_737_210_091_213_833_697_525_7e-15,
+        -0.118_558_450_022_199_290_705_238_712_619_2e-15,
+    ];
+    const XSML: f64 = 2.247_436_222_559_854_5e-308;
+    if x.is_nan() {
+        return x;
+    }
+    if x == 0.0 || (x < 0.0 && x == x.round()) {
+        return f64::NAN;
+    }
+    debug_assert!(x.abs() <= 10.0);
+    let mut n = x as i32;
+    if x < 0.0 {
+        n -= 1;
+    }
+    let y = x - f64::from(n);
+    n -= 1;
+    let mut value = chebyshev_eval(y.mul_add(2.0, -1.0), &GAMCS) + 0.9375;
+    if n == 0 {
+        return value;
+    }
+    if n < 0 {
+        if y < XSML {
+            return if x > 0.0 {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            };
+        }
+        for i in 0..(-n) {
+            value /= x + f64::from(i);
+        }
+        value
+    } else {
+        for i in 1..=n {
+            value *= y + f64::from(i);
+        }
+        value
+    }
+}
+
+/// R's `lgammacor` (`src/nmath/lgammacor.c`) for x >= 10: log Gamma(x) minus its Stirling
+/// approximation.
+fn lgammacor(x: f64) -> f64 {
+    const ALGMCS: [f64; 5] = [
+        0.166_638_948_045_186_324_720_572_965_082_2e0,
+        -0.138_494_817_606_756_384_073_298_605_913_5e-4,
+        0.981_082_564_692_472_942_615_717_154_748_7e-8,
+        -0.180_912_947_557_249_419_426_330_626_671_9e-10,
+        0.622_109_804_189_260_522_712_601_554_341_6e-13,
+    ];
+    const XBIG: f64 = 94_906_265.624_251_56;
+    if x < 10.0 {
+        return f64::NAN;
+    }
+    if x < XBIG {
+        let tmp = 10.0 / x;
+        return chebyshev_eval((tmp * tmp).mul_add(2.0, -1.0), &ALGMCS) / x;
+    }
+    1.0 / (x * 12.0)
+}
+
+/// R's `chebyshev_eval` (`src/nmath/chebyshev.c`), with clang's fused `twox * b1 - b2`.
+fn chebyshev_eval(x: f64, a: &[f64]) -> f64 {
+    if !(-1.1..=1.1).contains(&x) {
+        return f64::NAN;
+    }
+    let twox = x * 2.0;
+    let (mut b0, mut b1, mut b2) = (0.0f64, 0.0f64, 0.0f64);
+    for i in 1..=a.len() {
+        b2 = b1;
+        b1 = b0;
+        b0 = twox.mul_add(b1, -b2) + a[a.len() - i];
+    }
+    (b0 - b2) * 0.5
+}
+
+/// R's `sinpi` (`src/nmath/cospi.c`): sin(pi x), exact at the multiples of 1/2.
+fn sinpi(x: f64) -> f64 {
+    if x.is_nan() || !x.is_finite() {
+        return f64::NAN;
+    }
+    let mut x = x % 2.0;
+    if x <= -1.0 {
+        x += 2.0;
+    } else if x > 1.0 {
+        x -= 2.0;
+    }
+    if x == 0.0 || x == 1.0 {
+        return 0.0;
+    }
+    if x == 0.5 {
+        return 1.0;
+    }
+    if x == -0.5 {
+        return -1.0;
+    }
+    (std::f64::consts::PI * x).sin()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

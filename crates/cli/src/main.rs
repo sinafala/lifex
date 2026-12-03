@@ -426,6 +426,25 @@ fn read_estimates(path: &Path) -> Res<lifex_core::gap::GapEstimates> {
     })
 }
 
+/// Writes the gap model's estimates as `read_estimates` reads them (and as
+/// `bench/r_gap_estimates.R` writes R's), every number in its shortest exact form.
+fn write_estimates(path: &Path, est: &lifex_core::gap::GapEstimates) -> Res<()> {
+    let mut f = File::create(path)?;
+    writeln!(f, "name,value")?;
+    let names = ["(Intercept)", "e0.1953", "Gprev", "e0", "e0d75"];
+    for (i, n) in names.iter().enumerate() {
+        if i == 4 && est.e0d75_dropped {
+            continue;
+        }
+        writeln!(f, "eq1.{n},{:e}", est.eq1_coef[i])?;
+    }
+    writeln!(f, "eq1.sigma,{:e}", est.eq1_sigma)?;
+    writeln!(f, "eq1.dof,{:e}", est.eq1_dof)?;
+    writeln!(f, "eq2.Gprev,{:e}", est.eq2_gprev)?;
+    writeln!(f, "eq2.sigma,{:e}", est.eq2_sigma)?;
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn forecast_from_r(
     e0: &Path,
@@ -522,6 +541,7 @@ fn forecast_from_r(
     })?;
     let (rows, low) = summarise(&chains, s.origin, s.end_year);
     std::fs::create_dir_all(out)?;
+    write_estimates(&out.join("gap_estimates.csv"), &est)?;
     let mut f = File::create(out.join("forecasts.csv"))?;
     writeln!(f, "country_code,sex,year,median,q10,q90,q025,q975")?;
     for r in &rows {

@@ -27,4 +27,6 @@ jobs:
       - name: Tests
         run: cargo test --workspace
       - name: Agreement with R on this system (exact tests, printed)
-        run: cargo test -p lifex-core --test exact -- --nocapture --test-threads 1
+        run: |
+          cargo test -p lifex-core --test exact -- --nocapture --test-threads 1
+          cargo test -p lifex-core --test gap_exact -- --nocapture --test-threads 1

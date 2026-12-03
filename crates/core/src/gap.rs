@@ -23,13 +23,15 @@
 //!   (bayesLife issue #11; MDMx uses bayesLife's own annual value, 0.3429213, from
 //!   `subnat.gap.estimates(annual = TRUE)`).
 //!
-//! hett's `tlm` re-estimates the degrees of freedom at every iteration with R's `nlm`; lifex
-//! maximises the same one-dimensional profile likelihood with its own optimiser, so the
-//! estimates agree with R's to the precision of `nlm`, not bit for bit.
+//! hett's `tlm` is ported line for line, on R's own least squares ([`crate::rlinalg`]: LINPACK
+//! `dqrls` on the reference BLAS) and R's `nlm` ([`crate::nlm`]) for the degrees of freedom, so
+//! the estimates equal R's bit for bit on Apple Silicon.
 
 use crate::diagnostics::mean_r;
-use crate::nmath::ln_gamma;
+use crate::nlm::{NlmError, NlmOptions, NlmResult, nlm};
+use crate::nmath::lgammafn;
 use crate::projection::CountryTrajectories;
+use crate::rlinalg::{LmError, LmFit, lm_fit, lm_wfit, mat_vec};
 use crate::samplers::{RandomSource, rnorm, rt};
 use thiserror::Error;
 
@@ -43,6 +45,10 @@ pub enum GapError {
     Singular(String),
     #[error("a projected gap could not be drawn within its bounds in {0} tries")]
     Resample(usize),
+    #[error("least squares: {0}")]
+    Lm(#[from] LmError),
+    #[error("nlm: {0}")]
+    Nlm(#[from] NlmError),
 }
 
 /// Settings of the gap model: bayesLife's defaults, and MDMx's fixes as options.
@@ -119,6 +125,15 @@ pub struct GapData<'a> {
 /// `e0.jmale.estimate` with bayesLife's defaults (`estDof.eq1 = TRUE`, `start.eq1 = list(dof = 2)`,
 /// `constant.gap.eq2 = TRUE`).
 pub fn estimate(data: &GapData, opts: &GapOptions) -> Result<GapEstimates, GapError> {
+    estimate_traced(data, opts, None)
+}
+
+/// [`estimate`], recording equation 1's `tlm` in `trace`.
+pub fn estimate_traced(
+    data: &GapData,
+    opts: &GapOptions,
+    trace: Option<&mut TlmTrace>,
+) -> Result<GapEstimates, GapError> {
     let nt = data.years.len();
     let first_year = opts.ref_year.max(data.years[0]);
     let fy = data
@@ -167,7 +182,7 @@ pub fn estimate(data: &GapData, opts: &GapOptions) -> Result<GapEstimates, GapEr
             v
         })
         .collect();
-    let fit = tlm(&x, &y, p, 2.0)?;
+    let fit = tlm_traced(&x, &y, p, 2.0, trace)?;
     let mut coef = [0.0; 5];
     coef[..p].copy_from_slice(&fit.beta);
     let mut eq2_sigma = mean_r(&eq2_sq).sqrt();
@@ -194,190 +209,238 @@ pub fn estimate(data: &GapData, opts: &GapOptions) -> Result<GapEstimates, GapEr
 }
 
 /// The result of hett's `tlm(G ~ ., estDof = TRUE)` with a constant scale model.
+#[derive(Clone, Debug, PartialEq)]
 pub struct TlmFit {
     pub beta: Vec<f64>,
     /// the log scale (`scale.fit$coefficients[1]`)
     pub lambda: f64,
     pub dof: f64,
     pub iter: usize,
+    /// the log-likelihood at the last iteration (minus `nlm`'s minimum)
+    pub loglik: f64,
 }
 
-/// Weighted least squares by Householder QR (R's `lm.wfit` for a full-rank design): returns the
-/// coefficients.
-fn wls(x: &[Vec<f64>], y: &[f64], w: &[f64], p: usize) -> Result<Vec<f64>, GapError> {
-    let n = y.len();
-    let mut a: Vec<Vec<f64>> = (0..p)
-        .map(|j| (0..n).map(|i| x[i][j] * w[i].sqrt()).collect())
-        .collect();
-    let mut b: Vec<f64> = (0..n).map(|i| y[i] * w[i].sqrt()).collect();
-    // a column whose remaining norm falls below 1e-7 of its own norm is collinear with the
-    // earlier ones (the tolerance of R's dqrdc2)
-    let col_norm: Vec<f64> = a
-        .iter()
-        .map(|c| c.iter().map(|v| v * v).sum::<f64>().sqrt())
-        .collect();
-    for k in 0..p {
-        let norm = a[k][k..].iter().map(|v| v * v).sum::<f64>().sqrt();
-        if norm < 1e-7 * col_norm[k] || norm == 0.0 {
-            return Err(GapError::Singular(format!(
-                "column {} is collinear with the others",
-                k + 1
-            )));
-        }
-        let alpha = if a[k][k] > 0.0 { -norm } else { norm };
-        let mut v: Vec<f64> = a[k][k..].to_vec();
-        v[0] -= alpha;
-        let vnorm2: f64 = v.iter().map(|t| t * t).sum();
-        if vnorm2 == 0.0 {
-            continue;
-        }
-        for col in a.iter_mut().skip(k) {
-            let dot: f64 = v.iter().zip(&col[k..]).map(|(a, b)| a * b).sum();
-            let f = 2.0 * dot / vnorm2;
-            for (t, vi) in v.iter().enumerate() {
-                col[k + t] -= f * vi;
-            }
-        }
-        let dot: f64 = v.iter().zip(&b[k..]).map(|(a, b)| a * b).sum();
-        let f = 2.0 * dot / vnorm2;
-        for (t, vi) in v.iter().enumerate() {
-            b[k + t] -= f * vi;
-        }
-    }
-    let mut beta = vec![0.0; p];
-    for k in (0..p).rev() {
-        let mut s = b[k];
-        for j in k + 1..p {
-            s -= a[j][k] * beta[j];
-        }
-        beta[k] = s / a[k][k];
-    }
-    Ok(beta)
+/// One iteration of `tlm` (iteration 0: the starting values).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TlmIteration {
+    pub iter: usize,
+    pub dof: f64,
+    pub loglik: f64,
+    pub beta: Vec<f64>,
+    pub lambda: f64,
+    pub nlm: Option<NlmResult>,
+    /// R's `sum(sqResid)` and `sum(sigmaI)` after the iteration's fits
+    pub sum_sq: f64,
+    pub sum_sigma: f64,
+}
+
+/// What `tlm` did, for tests against R: every iteration, every evaluation of `dof.profile`
+/// (iteration, dof, value) and the first iteration's vectors.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TlmTrace {
+    pub iterations: Vec<TlmIteration>,
+    pub evals: Vec<(usize, f64, f64)>,
+    /// (sqResid, sigmaI, orthoI, randCoef) of the first iteration, before `nlm`
+    pub first: Option<[Vec<f64>; 4]>,
 }
 
 /// R's `Gamma(link = "log")$linkinv`: `pmax(exp(eta), .Machine$double.eps)`.
 fn linkinv(eta: f64) -> f64 {
-    eta.exp().max(f64::EPSILON)
+    let v = eta.exp();
+    if v.is_nan() { v } else { v.max(f64::EPSILON) }
 }
 
-/// hett's `dof.profile` for a constant scale: minus the log-likelihood at `dof` with the scale
-/// profiled out.
-fn dof_profile(dof: f64, sq_resid: &[f64], ortho: f64) -> f64 {
-    let n = sq_resid.len() as f64;
-    let sigma = ortho * (2.0 * (dof.ln() - (dof + 1.0).ln())).exp();
-    let const_ = -n * ln_gamma(0.5) - n * ln_gamma(dof / 2.0) - (n / 2.0) * dof.ln()
-        + n * ln_gamma((dof + 1.0) / 2.0);
-    let mut s = 0.0;
-    for &r in sq_resid {
-        s += ((dof + 1.0) / 2.0) * (1.0 + (r / sigma) / dof).ln();
+/// R's `sum` of a double vector (accumulated in order; R's long double is a double on arm64).
+fn rsum(x: &[f64]) -> f64 {
+    let mut s = 0.0f64;
+    for v in x {
+        s += v;
     }
-    -(const_ - n * sigma.ln() / 2.0 - s)
+    s
 }
 
-/// The minimum of `dof_profile` over dof > 0, by golden-section search on log(dof) and then
-/// parabolic refinement (a substitute for R's `nlm`, see the module notes).
-fn minimise_dof(sq_resid: &[f64], ortho: f64, start: f64) -> (f64, f64) {
-    let f = |ld: f64| dof_profile(ld.exp(), sq_resid, ortho);
-    // bracket around the start on the log scale
-    let (mut a, mut b) = (start.ln() - 1.0, start.ln() + 1.0);
-    while f(a) < f(a + 1e-3) && a > -20.0 {
-        a -= 1.0;
+/// hett's log-likelihood `const - sum(log(sigmaI))/2 - sum(((dof + 1)/2) * log(1 + (sqResid/sigmaI)/dof))`
+/// with `const = -n lgamma(1/2) - n lgamma(dof/2) - (n/2) log(dof) + n lgamma((dof + 1)/2)`, in R's
+/// order of operations.
+fn t_loglik(dof: f64, sigma: &[f64], sq: &[f64]) -> f64 {
+    let nf = sq.len() as f64;
+    let c = -nf * lgammafn(0.5) - nf * lgammafn(dof / 2.0) - (nf / 2.0) * dof.ln()
+        + nf * lgammafn((dof + 1.0) / 2.0);
+    let half = (dof + 1.0) / 2.0;
+    let mut s_log = 0.0f64;
+    let mut s_t = 0.0f64;
+    for (s, r) in sigma.iter().zip(sq) {
+        s_log += s.ln();
+        s_t += half * (1.0 + (r / s) / dof).ln();
     }
-    while f(b) < f(b - 1e-3) && b < 30.0 {
-        b += 1.0;
-    }
-    let gr = (5f64.sqrt() - 1.0) / 2.0;
-    let (mut c, mut d) = (b - gr * (b - a), a + gr * (b - a));
-    let (mut fc, mut fd) = (f(c), f(d));
-    for _ in 0..200 {
-        if (b - a).abs() < 1e-13 {
-            break;
-        }
-        if fc < fd {
-            b = d;
-            d = c;
-            fd = fc;
-            c = b - gr * (b - a);
-            fc = f(c);
-        } else {
-            a = c;
-            c = d;
-            fc = fd;
-            d = a + gr * (b - a);
-            fd = f(d);
-        }
-    }
-    let ld = (a + b) / 2.0;
-    (ld.exp(), f(ld))
+    c - s_log / 2.0 - s_t
 }
 
-/// hett's `tlm(y ~ X, sform = ~ 1, estDof = TRUE, start = list(dof = start_dof))`.
+/// hett's `dof.profile` for the constant scale model (`Z` a column of ones): minus the
+/// log-likelihood at `dof`, with the scale profiled out.  R computes
+/// `Z %*% crossprod(solve(crossprod(Z)), t(Z)) %*% rep(2 * (log(dof) - log(dof + 1)), n)` with an
+/// n x n matrix whose entries are 1/n; every entry of the product is the same fused sum of n terms
+/// (BLAS `dgemv`), which lifex computes once.
+fn dof_profile(dof: f64, sq: &[f64], ortho: &[f64]) -> f64 {
+    let n = sq.len();
+    let s = 1.0 / n as f64;
+    let c = 2.0 * (dof.ln() - (dof + 1.0).ln());
+    let mut v = 0.0f64;
+    for _ in 0..n {
+        v = c.mul_add(s, v);
+    }
+    let ev = v.exp();
+    let sigma: Vec<f64> = ortho.iter().map(|o| o * ev).collect();
+    -t_loglik(dof, &sigma, sq)
+}
+
+fn full_rank(fit: &LmFit, p: usize, what: &str) -> Result<(), GapError> {
+    if fit.rank < p {
+        return Err(GapError::Singular(format!(
+            "{what}: rank {} < {p} (R's lm.fit would give NA coefficients)",
+            fit.rank
+        )));
+    }
+    Ok(())
+}
+
+/// hett 0.3-3's `tlm(y ~ X, sform = ~ 1, estDof = TRUE, start = list(dof = start_dof))`, line
+/// for line: least-squares starting values, then the location, scale and degrees of freedom in
+/// turn until the log-likelihood changes by at most 1e-7 (at most 50 iterations).  The fits are
+/// R's `lm.fit` and `lm.wfit` ([`crate::rlinalg`]) and the degrees of freedom R's `nlm`
+/// ([`crate::nlm`]) on `dof.profile`, so the estimates equal R's bit for bit on Apple Silicon.
 pub fn tlm(x: &[Vec<f64>], y: &[f64], p: usize, start_dof: f64) -> Result<TlmFit, GapError> {
-    const EPS: f64 = 1e-7;
+    tlm_traced(x, y, p, start_dof, None)
+}
+
+/// [`tlm`], recording every step in `trace`.
+pub fn tlm_traced(
+    x: &[Vec<f64>],
+    y: &[f64],
+    p: usize,
+    start_dof: f64,
+    mut trace: Option<&mut TlmTrace>,
+) -> Result<TlmFit, GapError> {
+    const EPSILON: f64 = 1e-7;
     const MAXIT: usize = 50;
     let n = y.len();
-    let nf = n as f64;
-    let ones = vec![1.0; n];
-    let fitted = |beta: &[f64]| -> Vec<f64> {
-        x.iter()
-            .map(|r| r.iter().zip(beta).map(|(a, b)| a * b).sum())
-            .collect()
-    };
-    // starting values: least squares, then the log of the mean squared residual
-    let mut beta = wls(x, y, &ones, p)?;
-    let mut fit = fitted(&beta);
-    let mut sq: Vec<f64> = (0..n).map(|i| (y[i] - fit[i]).powi(2)).collect();
-    let z: Vec<f64> = sq
-        .iter()
-        .map(|&s| (s + if s == 0.0 { 1.0 / 6.0 } else { 0.0 }).ln())
-        .collect();
-    let mut lambda = wls(&vec![vec![1.0]; n], &z, &ones, 1)?[0];
-    let mut sigma = linkinv(lambda);
-    let mut dof = start_dof;
-    let mut rand: Vec<f64> = sq.iter().map(|s| (dof + 1.0) / (dof + s / sigma)).collect();
-    let loglik = |dof: f64, sigma: f64, sq: &[f64]| -> f64 {
-        let c = -nf * ln_gamma(0.5) - nf * ln_gamma(dof / 2.0) - (nf / 2.0) * dof.ln()
-            + nf * ln_gamma((dof + 1.0) / 2.0);
-        let mut s = 0.0;
-        for &r in sq {
-            s += ((dof + 1.0) / 2.0) * (1.0 + (r / sigma) / dof).ln();
+    let mut xc = vec![0.0f64; n * p];
+    for (i, row) in x.iter().enumerate() {
+        for j in 0..p {
+            xc[i + j * n] = row[j];
         }
-        c - nf * sigma.ln() / 2.0 - s
-    };
-    let mut ll = loglik(dof, sigma, &sq);
+    }
+    let ones = vec![1.0f64; n];
+    // starting values
+    let init = lm_fit(&xc, n, p, y)?;
+    full_rank(&init, p, "the starting fit")?;
+    let mut fixed = init.coefficients;
+    let mut sq: Vec<f64> = init.residuals.iter().map(|r| r * r).collect();
+    let zin: Vec<f64> = sq
+        .iter()
+        .map(|&s| (s + (if s == 0.0 { 1.0 } else { 0.0 }) / 6.0).ln())
+        .collect();
+    let disp = lm_fit(&ones, n, 1, &zin)?;
+    let mut lambda = disp.coefficients[0];
+    let mut sigma: Vec<f64> = disp.fitted.iter().map(|&e| linkinv(e)).collect();
+    let mut dof = start_dof;
+    let mut rand: Vec<f64> = (0..n)
+        .map(|i| (dof + 1.0) / (dof + sq[i] / sigma[i]))
+        .collect();
+    let mut ll = t_loglik(dof, &sigma, &sq);
     let mut ll_prev = ll + 1.0;
+    // apply(crossprod(solve(crossprod(Z)), t(Z)), 1, sum): n terms of 1/n
+    let inv_n = 1.0 / n as f64;
+    let mut ortho_comp = 0.0f64;
+    for _ in 0..n {
+        ortho_comp += inv_n;
+    }
+    if let Some(t) = trace.as_deref_mut() {
+        t.iterations.push(TlmIteration {
+            iter: 0,
+            dof,
+            loglik: ll,
+            beta: fixed.clone(),
+            lambda,
+            nlm: None,
+            sum_sq: rsum(&sq),
+            sum_sigma: rsum(&sigma),
+        });
+    }
     let mut iter = 0;
-    while (ll - ll_prev).abs() > EPS && iter < MAXIT {
+    while (ll - ll_prev).abs() > EPSILON && iter < MAXIT {
         // location
         let mscale = (dof + 1.0) / (dof + 3.0);
+        let xb = mat_vec(&xc, n, &fixed);
         let mean_y: Vec<f64> = (0..n)
-            .map(|i| (y[i] - fit[i]) * (rand[i] / mscale) + fit[i])
+            .map(|i| (y[i] - xb[i]) * (rand[i] / mscale) + xb[i])
             .collect();
-        let w: Vec<f64> = vec![mscale / sigma; n];
-        beta = wls(x, &mean_y, &w, p)?;
-        fit = fitted(&beta);
-        sq = (0..n).map(|i| (y[i] - fit[i]).powi(2)).collect();
+        let w: Vec<f64> = sigma.iter().map(|s| mscale / s).collect();
+        let mf = lm_wfit(&xc, n, p, &mean_y, &w)?;
+        full_rank(&mf, p, "the location fit")?;
+        fixed = mf.coefficients;
+        let xb = mat_vec(&xc, n, &fixed);
+        sq = (0..n)
+            .map(|i| {
+                let r = y[i] - xb[i];
+                r * r
+            })
+            .collect();
         // scale
         let tscale = 1.0 - 3.0 / (dof + 3.0);
         let scale = 1.0 / tscale;
         let disp_y: Vec<f64> = (0..n)
-            .map(|i| scale * ((sq[i] * rand[i]) / sigma - 1.0) + lambda)
+            .map(|i| scale * (((sq[i] * rand[i]) / sigma[i]) - 1.0) + lambda)
             .collect();
-        lambda = wls(&vec![vec![1.0]; n], &disp_y, &vec![tscale; n], 1)?[0];
-        sigma = linkinv(lambda);
-        let ortho = sigma / (2.0 * (dof.ln() - (dof + 1.0).ln())).exp();
-        rand = sq.iter().map(|s| (dof + 1.0) / (dof + s / sigma)).collect();
+        let df = lm_wfit(&ones, n, 1, &disp_y, &vec![tscale; n])?;
+        lambda = df.coefficients[0];
+        sigma = df.fitted.iter().map(|&e| linkinv(e)).collect();
+        let e = (ortho_comp * (2.0 * (dof.ln() - (dof + 1.0).ln()))).exp();
+        let ortho: Vec<f64> = sigma.iter().map(|s| s / e).collect();
+        rand = (0..n)
+            .map(|i| (dof + 1.0) / (dof + sq[i] / sigma[i]))
+            .collect();
         ll_prev = ll;
-        let (d, fmin) = minimise_dof(&sq, ortho, dof);
-        dof = d;
-        ll = -fmin;
+        let it = iter + 1;
+        if let Some(t) = trace.as_deref_mut()
+            && iter == 0
+        {
+            t.first = Some([sq.clone(), sigma.clone(), ortho.clone(), rand.clone()]);
+        }
+        // degrees of freedom
+        let mut evals: Vec<(usize, f64, f64)> = Vec::new();
+        let record = trace.is_some();
+        let mut prof = |d: &[f64]| {
+            let v = dof_profile(d[0], &sq, &ortho);
+            if record {
+                evals.push((it, d[0], v));
+            }
+            v
+        };
+        let opt = nlm(&mut prof, &[dof], &NlmOptions::default())?;
+        dof = opt.estimate[0];
+        ll = -opt.minimum;
         iter += 1;
+        if let Some(t) = trace.as_deref_mut() {
+            t.evals.extend(evals);
+            t.iterations.push(TlmIteration {
+                iter,
+                dof,
+                loglik: ll,
+                beta: fixed.clone(),
+                lambda,
+                nlm: Some(opt),
+                sum_sq: rsum(&sq),
+                sum_sigma: rsum(&sigma),
+            });
+        }
     }
     Ok(TlmFit {
-        beta,
+        beta: fixed,
         lambda,
         dof,
         iter,
+        loglik: ll,
     })
 }
 
