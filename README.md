@@ -14,7 +14,9 @@ The aim is the same estimates as R, much faster, with reproducible random stream
 R at run time.
 
 **Status: in development.** Nothing here is ready for use in research. Until a parity report
-shows that lifex reproduces R bayesLife on real runs, R bayesLife remains the reference.
+shows that lifex reproduces R bayesLife on real runs, R bayesLife remains the reference. The
+annual female e0 model's MCMC is ported and tested; the gap model, projections and MortCast are
+not yet. What has been checked so far is recorded in `docs/phase-1.md`.
 
 **lifex is not bayesLife.** It is not part of bayesLife or MortCast, it is not endorsed by their
 authors, and its errors are its own. Please do not report problems with lifex to the authors of
