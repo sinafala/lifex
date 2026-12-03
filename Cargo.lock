@@ -53,15 +53,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "approx"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cab112f0a86d568ea0e627cc1d6be74a1e9cd55214684db5561995f6dad897c6"
-dependencies = [
- "num-traits",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -228,13 +219,11 @@ dependencies = [
 name = "lifex-core"
 version = "0.0.1"
 dependencies = [
- "approx",
  "csv",
  "rand",
  "rand_chacha",
  "rand_distr",
  "rayon",
- "serde",
  "thiserror",
 ]
 
@@ -242,9 +231,9 @@ dependencies = [
 name = "lifex-io"
 version = "0.0.1"
 dependencies = [
- "approx",
  "csv",
  "lifex-core",
+ "rayon",
  "thiserror",
 ]
 
@@ -367,16 +356,6 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
-
-[[package]]
-name = "serde"
-version = "1.0.229"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
-dependencies = [
- "serde_core",
- "serde_derive",
-]
 
 [[package]]
 name = "serde_core"

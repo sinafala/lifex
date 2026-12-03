@@ -8,6 +8,7 @@
 
 pub mod data;
 pub mod dl;
+pub mod geweke;
 pub mod mcmc;
 pub mod nmath;
 pub mod options;

@@ -107,11 +107,13 @@ licences, which are compatible with GPL-3:
   country within a chain, draws from its own ChaCha20 stream, so the results do not depend on the
   number of threads. `rand_distr` provides the exponential, normal and gamma draws.
 * **rayon:** the countries of one MCMC iteration are updated in parallel threads.
-* **serde and csv:** reading e₀ files and fixtures, and writing chains as CSV. Parquet output
-  will be added later.
+* **csv:** reading e₀ files and fixtures, and writing chains as CSV. Parquet output (and serde,
+  for a JSON manifest) will be added later.
 * **clap:** the command-line interface.
 * **thiserror:** error types, so that every failure is reported and none is silently ignored.
-* **approx:** floating-point comparisons in tests only.
+
+The tests compare floating-point values with a small helper of their own, which reports the
+largest relative difference from R and how many values are bit-identical.
 
 ## Data
 

@@ -1,4 +1,339 @@
 //! The lifex command-line program.
-fn main() {
-    println!("lifex {}", env!("CARGO_PKG_VERSION"));
+//!
+//! ```text
+//! lifex prepare --e0 FILE --start YEAR --present YEAR --out DIR
+//! lifex mcmc    --e0 FILE --start YEAR --present YEAR --iter N --thin T --chains C --seed S
+//!               [--threads K] [--parallel-countries] [--kernel fast|exact]
+//!               [--init-from-r SIMDIR] [--out DIR]
+//! lifex geweke  --draws N --seed S [--sum-limits bayeslife|wide] [--prior joint|per-country]
+//! ```
+
+use clap::{Parser, Subcommand, ValueEnum};
+use lifex_core::data::{Prepared, prepare};
+use lifex_core::geweke::{GewekeConfig, PriorMode};
+use lifex_core::mcmc::{ChainOutput, Kernel, Model, State, SweepConfig, initial_state, run_chain};
+use lifex_core::options::Options;
+use rayon::prelude::*;
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+#[derive(Parser)]
+#[command(
+    name = "lifex",
+    version,
+    about = "An independent port of bayesLife 5.3-1's annual e0 model (in development; not bayesLife)"
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum KernelArg {
+    Fast,
+    Exact,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum SumLimits {
+    /// bayesLife's [30, 86]
+    Bayeslife,
+    /// [0, 400], which never binds
+    Wide,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum PriorArg {
+    Joint,
+    PerCountry,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Prepare an e0 file as bayesLife does and write the result (gains, levels, spread).
+    Prepare {
+        #[arg(long)]
+        e0: PathBuf,
+        #[arg(long)]
+        start: i32,
+        #[arg(long)]
+        present: i32,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Run MCMC chains of the annual female e0 model.
+    Mcmc {
+        #[arg(long)]
+        e0: PathBuf,
+        #[arg(long)]
+        start: i32,
+        #[arg(long)]
+        present: i32,
+        /// Iterations per chain, counting the starting state as iteration 1 (as bayesLife does).
+        #[arg(long)]
+        iter: u64,
+        #[arg(long, default_value_t = 20)]
+        thin: u64,
+        #[arg(long, default_value_t = 3)]
+        chains: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Worker threads in all (chains run in parallel).
+        #[arg(long, default_value_t = 1)]
+        threads: usize,
+        /// Update the countries of an iteration in parallel (the draws do not change).
+        #[arg(long)]
+        parallel_countries: bool,
+        #[arg(long, value_enum, default_value_t = KernelArg::Fast)]
+        kernel: KernelArg,
+        /// Start each chain from the first stored draw of an R bayesLife simulation
+        /// (its folder, holding mc1, mc2, ...).
+        #[arg(long)]
+        init_from_r: Option<PathBuf>,
+        /// Write the chains here (world.csv, countries.csv, timing.csv, events.csv).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Geweke's joint-distribution test of the sweep on synthetic data.
+    Geweke {
+        #[arg(long, default_value_t = 400_000)]
+        draws: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, value_enum, default_value_t = SumLimits::Wide)]
+        sum_limits: SumLimits,
+        #[arg(long, value_enum, default_value_t = PriorArg::Joint)]
+        prior: PriorArg,
+        #[arg(long, value_enum, default_value_t = KernelArg::Fast)]
+        kernel: KernelArg,
+    },
+}
+
+type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("lifex: error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn load(e0: &Path, start: i32, present: i32) -> Res<Prepared> {
+    let table = lifex_io::read_e0_table(e0)?;
+    Ok(prepare(&table, start, present, &Options::annual())?)
+}
+
+fn kernel(k: KernelArg) -> Kernel {
+    match k {
+        KernelArg::Fast => Kernel::Fast,
+        KernelArg::Exact => Kernel::Exact,
+    }
+}
+
+fn kernel_name(k: KernelArg) -> &'static str {
+    match k {
+        KernelArg::Fast => "fast",
+        KernelArg::Exact => "exact",
+    }
+}
+
+fn write_prepared(p: &Prepared, out: &Path) -> Res<()> {
+    std::fs::create_dir_all(out)?;
+    let mut f = File::create(out.join("dldata.csv"))?;
+    writeln!(f, "country_code,year,e0,dct,loess")?;
+    for (j, code) in p.codes.iter().enumerate() {
+        let d = &p.data[j];
+        for t in 0..d.len() {
+            writeln!(
+                f,
+                "{code},{},{:e},{:e},{:e}",
+                d.years[t], d.e0[t], d.dct[t], d.loess[t]
+            )?;
+        }
+    }
+    let mut f = File::create(out.join("summary.csv"))?;
+    writeln!(f, "key,value")?;
+    writeln!(f, "nr_countries,{}", p.n_countries())?;
+    writeln!(f, "nr_countries_estimation,{}", p.n_estimation)?;
+    writeln!(f, "years,{}", p.years.len())?;
+    writeln!(f, "observations,{}", p.n_observations())?;
+    writeln!(f, "psi_shape,{:e}", p.psi_shape)?;
+    Ok(())
+}
+
+fn run(cli: Cli) -> Res<()> {
+    match cli.cmd {
+        Cmd::Prepare {
+            e0,
+            start,
+            present,
+            out,
+        } => {
+            let p = load(&e0, start, present)?;
+            write_prepared(&p, &out)?;
+            eprintln!(
+                "{} countries ({} in the estimation), {} years, {} gains",
+                p.n_countries(),
+                p.n_estimation,
+                p.years.len(),
+                p.n_observations()
+            );
+            Ok(())
+        }
+        Cmd::Mcmc {
+            e0,
+            start,
+            present,
+            iter,
+            thin,
+            chains,
+            seed,
+            threads,
+            parallel_countries,
+            kernel: k,
+            init_from_r,
+            out,
+        } => {
+            if iter < 2 {
+                return Err("--iter must be at least 2".into());
+            }
+            let p = load(&e0, start, present)?;
+            let model = Model::new(&p, &Options::annual());
+            let inits: Vec<State> = match &init_from_r {
+                Some(dir) => (0..chains)
+                    .map(|c| {
+                        lifex_io::read_r_chain_start(&dir.join(format!("mc{}", c + 1)), &p.codes)
+                    })
+                    .collect::<Result<_, _>>()?,
+                None => (0..chains)
+                    .map(|c| initial_state(&model, seed, c, chains))
+                    .collect(),
+            };
+            let cfg = SweepConfig {
+                kernel: kernel(k),
+                parallel: parallel_countries,
+            };
+            eprintln!(
+                "{} countries, {} gains; {chains} chains of {iter} iterations, thin {thin}, \
+                 {threads} threads{}, {} kernel",
+                p.n_countries(),
+                p.n_observations(),
+                if parallel_countries {
+                    ", countries in parallel"
+                } else {
+                    ""
+                },
+                kernel_name(k)
+            );
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()?;
+            let t0 = std::time::Instant::now();
+            let outputs: Vec<ChainOutput> = pool.install(|| {
+                inits
+                    .into_par_iter()
+                    .enumerate()
+                    .map(|(c, init)| run_chain(&model, init, iter, thin, seed, c, cfg))
+                    .collect::<Result<Vec<_>, _>>()
+            })?;
+            let wall = t0.elapsed().as_secs_f64();
+            let nc = p.n_countries() as f64;
+            for (i, o) in outputs.iter().enumerate() {
+                let per_iter = o.seconds / (iter - 1) as f64;
+                eprintln!(
+                    "chain {}: {:.2} s, {:.4} ms per iteration, {:.2} us per country-iteration; {:?}",
+                    i + 1,
+                    o.seconds,
+                    per_iter * 1e3,
+                    per_iter / nc * 1e6,
+                    o.events
+                );
+            }
+            eprintln!("wall time {wall:.2} s");
+            if let Some(out) = out {
+                let refs: Vec<&_> = outputs.iter().map(|o| &o.draws).collect();
+                lifex_io::write_draws(&out, &refs, &p.codes)?;
+                let mut f = File::create(out.join("timing.csv"))?;
+                writeln!(
+                    f,
+                    "chain,iterations,countries,seconds,ms_per_iteration,us_per_country_iteration,threads,parallel_countries,kernel,wall_seconds"
+                )?;
+                for (i, o) in outputs.iter().enumerate() {
+                    let per_iter = o.seconds / (iter - 1) as f64;
+                    writeln!(
+                        f,
+                        "{},{},{},{},{},{},{},{},{},{}",
+                        i + 1,
+                        iter,
+                        p.n_countries(),
+                        o.seconds,
+                        per_iter * 1e3,
+                        per_iter / nc * 1e6,
+                        threads,
+                        parallel_countries,
+                        kernel_name(k),
+                        wall
+                    )?;
+                }
+                let mut f = File::create(out.join("events.csv"))?;
+                writeln!(
+                    f,
+                    "chain,rnorm_trunc_maxit,rgamma_ltrunc_maxit,world_delta_retries,country_delta_retries,delta_sweeps_exhausted"
+                )?;
+                for (i, o) in outputs.iter().enumerate() {
+                    let e = &o.events;
+                    writeln!(
+                        f,
+                        "{},{},{},{},{},{}",
+                        i + 1,
+                        e.rnorm_trunc_maxit,
+                        e.rgamma_ltrunc_maxit,
+                        e.world_delta_retries,
+                        e.country_delta_retries,
+                        e.delta_sweeps_exhausted
+                    )?;
+                }
+                eprintln!("chains written to {}", out.display());
+            }
+            Ok(())
+        }
+        Cmd::Geweke {
+            draws,
+            seed,
+            sum_limits,
+            prior,
+            kernel: k,
+        } => {
+            let mut cfg = GewekeConfig::exactness(draws, seed);
+            if let SumLimits::Bayeslife = sum_limits {
+                cfg.opts.sum_triangle_lim = Options::annual().sum_triangle_lim;
+            }
+            cfg.prior_mode = match prior {
+                PriorArg::Joint => PriorMode::Joint,
+                PriorArg::PerCountry => PriorMode::PerCountry,
+            };
+            cfg.kernel = kernel(k);
+            let r = lifex_core::geweke::run(&cfg)?;
+            println!("statistic,mean_prior,se_prior,mean_sampler,se_sampler,z");
+            for s in &r.stats {
+                println!(
+                    "{},{:e},{:e},{:e},{:e},{:.3}",
+                    s.name, s.mean_mc, s.se_mc, s.mean_sc, s.se_sc, s.z
+                );
+            }
+            eprintln!(
+                "largest |z| {:.2} over {} statistics; {:.1} s; {:?}",
+                r.max_abs_z(),
+                r.stats.len(),
+                r.seconds,
+                r.events
+            );
+            Ok(())
+        }
+    }
 }

@@ -252,6 +252,85 @@ fn column(countries: &[DlPars], i: usize) -> Vec<f64> {
     countries.iter().map(|p| p[i]).collect()
 }
 
+/// Prepares a country's workspace for this iteration's omega (the fast kernel's terms that
+/// depend on it).  [`country_coordinate`] needs it.
+pub fn prepare_country_work(work: &mut FastWork, data: &CountryData, omega: f64, kernel: Kernel) {
+    if kernel == Kernel::Fast {
+        work.set_omega(data, omega);
+    }
+}
+
+/// One slice update of country parameter `i` (0-based: D1..D4, k, z), as bayesLife's
+/// `Triangle.k.z.c.update` does it: from `x0`, with the other parameters at `dlx`.
+///
+/// For D_i the bounds are the country bounds narrowed by the sum limits given the other three
+/// values in `dlx`, and widened to include `x0`; the prior is N(world D_i, 1 / lambda_i)
+/// truncated to those bounds.  For k and z the bounds are the country bounds and the priors are
+/// N(world k, 1 / lambda_k) and N(world z, 1 / lambda_z).
+#[allow(clippy::too_many_arguments)]
+pub fn country_coordinate(
+    i: usize,
+    x0: f64,
+    dlx: &DlPars,
+    world: &World,
+    opts: &Options,
+    bounds: &CountryBounds,
+    data: &CountryData,
+    rng: &mut Stream,
+    work: &mut FastWork,
+    kernel: Kernel,
+) -> Result<f64, SamplerError> {
+    let lim = opts.sum_triangle_lim;
+    let (mean, sd, low, up, width) = if i < 4 {
+        let others: f64 = (0..4).filter(|&j| j != i).map(|j| dlx[j]).sum();
+        (
+            world.triangle[i],
+            1.0 / world.lambda[i].sqrt(),
+            bounds.low[i].max(lim[0] - others).min(x0),
+            bounds.up[i].min(lim[1] - others).max(x0),
+            opts.triangle_c.slice_width[i],
+        )
+    } else if i == 4 {
+        (
+            world.k,
+            1.0 / world.lambda_k.sqrt(),
+            bounds.low[4],
+            bounds.up[4],
+            opts.k_c.slice_width[0],
+        )
+    } else {
+        (
+            world.z,
+            1.0 / world.lambda_z.sqrt(),
+            bounds.low[5],
+            bounds.up[5],
+            opts.z_c.slice_width[0],
+        )
+    };
+    let (p1, p2, omega) = (opts.dl_p1, opts.dl_p2, world.omega);
+    match kernel {
+        Kernel::Exact => {
+            let f =
+                |x: f64| logdens_country_exact(x, mean, sd, low, up, i, dlx, p1, p2, omega, data);
+            slice_sample(rng, x0, f, width, low, up, SLICE_MAXIT)
+        }
+        Kernel::Fast => {
+            // the truncation constant of the prior is the same for every point of this update
+            let zc = pnorm(up, mean, sd) - pnorm(low, mean, sd);
+            let fk = FastKernel::new(data, work, dlx, i, p1, p2);
+            let f = |x: f64| {
+                let prior = if x < low || x > up {
+                    0.0
+                } else {
+                    dnorm(x, mean, sd) / zc
+                };
+                fk.loglik(x) + prior.ln()
+            };
+            slice_sample(rng, x0, f, width, low, up, SLICE_MAXIT)
+        }
+    }
+}
+
 /// One country's update (bayesLife's `Triangle.k.z.c.update`), followed by its term of omega's
 /// sum of squares.  Uses only the country's own stream.
 #[allow(clippy::too_many_arguments)]
@@ -266,37 +345,23 @@ pub fn update_country(
     kernel: Kernel,
     events: &mut Events,
 ) -> Result<f64, SamplerError> {
-    let (p1, p2) = (opts.dl_p1, opts.dl_p2);
     let lim = opts.sum_triangle_lim;
-    let omega = world.omega;
-    let sigmas: [f64; 4] = std::array::from_fn(|i| 1.0 / world.lambda[i].sqrt());
-    if kernel == Kernel::Fast {
-        work.set_omega(data, omega);
-    }
+    prepare_country_work(work, data, world.omega, kernel);
     let original = *pars;
     let mut dlx = original;
     let mut prop = [0.0; 4];
     let mut ntries = 1;
     while ntries <= DELTA_TRIES {
         for i in 0..4 {
-            let x0 = original[i];
-            let others: f64 = (0..4).filter(|&j| j != i).map(|j| dlx[j]).sum();
-            let low = bounds.low[i].max(lim[0] - others).min(x0);
-            let up = bounds.up[i].min(lim[1] - others).max(x0);
-            prop[i] = update_one(
-                rng,
-                x0,
+            prop[i] = country_coordinate(
                 i,
+                original[i],
                 &dlx,
-                world.triangle[i],
-                sigmas[i],
-                low,
-                up,
-                opts.triangle_c.slice_width[i],
-                p1,
-                p2,
-                omega,
+                world,
+                opts,
+                bounds,
                 data,
+                rng,
                 work,
                 kernel,
             )?;
@@ -315,85 +380,14 @@ pub fn update_country(
         events.delta_sweeps_exhausted += 1;
     }
     pars[..4].copy_from_slice(&prop);
-    pars[4] = update_one(
-        rng,
-        pars[4],
-        4,
-        &dlx,
-        world.k,
-        1.0 / world.lambda_k.sqrt(),
-        bounds.low[4],
-        bounds.up[4],
-        opts.k_c.slice_width[0],
-        p1,
-        p2,
-        omega,
-        data,
-        work,
-        kernel,
+    pars[4] = country_coordinate(
+        4, pars[4], &dlx, world, opts, bounds, data, rng, work, kernel,
     )?;
     dlx[4] = pars[4];
-    pars[5] = update_one(
-        rng,
-        pars[5],
-        5,
-        &dlx,
-        world.z,
-        1.0 / world.lambda_z.sqrt(),
-        bounds.low[5],
-        bounds.up[5],
-        opts.z_c.slice_width[0],
-        p1,
-        p2,
-        omega,
-        data,
-        work,
-        kernel,
+    pars[5] = country_coordinate(
+        5, pars[5], &dlx, world, opts, bounds, data, rng, work, kernel,
     )?;
-    Ok(dl::omega_sum_of_squares(pars, data, p1, p2))
-}
-
-/// One slice update of a country parameter, with the chosen kernel.
-#[allow(clippy::too_many_arguments)]
-fn update_one(
-    rng: &mut Stream,
-    x0: f64,
-    par_idx: usize,
-    dlx: &DlPars,
-    mean: f64,
-    sd: f64,
-    low: f64,
-    up: f64,
-    width: f64,
-    p1: f64,
-    p2: f64,
-    omega: f64,
-    data: &CountryData,
-    work: &mut FastWork,
-    kernel: Kernel,
-) -> Result<f64, SamplerError> {
-    match kernel {
-        Kernel::Exact => {
-            let f = |x: f64| {
-                logdens_country_exact(x, mean, sd, low, up, par_idx, dlx, p1, p2, omega, data)
-            };
-            slice_sample(rng, x0, f, width, low, up, SLICE_MAXIT)
-        }
-        Kernel::Fast => {
-            // the truncation constant of the prior is the same for every point of this update
-            let zc = pnorm(up, mean, sd) - pnorm(low, mean, sd);
-            let fk = FastKernel::new(data, work, dlx, par_idx, p1, p2);
-            let f = |x: f64| {
-                let prior = if x < low || x > up {
-                    0.0
-                } else {
-                    dnorm(x, mean, sd) / zc
-                };
-                fk.loglik(x) + prior.ln()
-            };
-            slice_sample(rng, x0, f, width, low, up, SLICE_MAXIT)
-        }
-    }
+    Ok(dl::omega_sum_of_squares(pars, data, opts.dl_p1, opts.dl_p2))
 }
 
 /// Settings of a sweep that are not part of the model.
@@ -404,7 +398,269 @@ pub struct SweepConfig {
     pub parallel: bool,
 }
 
-/// One iteration of bayesLife's sampler (`update.mcmc.parameters`).
+/// par.integral(k, sqrt(lambda_k))^-C: bayesLife's cached constant for the k and lambda_k steps.
+fn k_mass_pow(model: &Model, k: f64, lambda_k_sqrt: f64) -> f64 {
+    let o = &model.opts;
+    par_integral(k, lambda_k_sqrt, o.k_c.prior_low[0], o.k_c.prior_up[0])
+        .powf(-(model.n_countries() as f64))
+}
+
+/// One slice update of world D_i, with the other three at `current` (bayesLife's
+/// `update.mcmc.parameters`, first block): bounds narrowed by the sum limits, a truncated-normal
+/// prior on them, and the countries' D_i around it.
+pub fn world_triangle_coordinate(
+    model: &Model,
+    state: &State,
+    i: usize,
+    current: &[f64; 4],
+    rng: &mut Stream,
+) -> Result<f64, SamplerError> {
+    let o = &model.opts;
+    let lim = o.sum_triangle_lim;
+    let w = &state.world;
+    let others: f64 = (0..4).filter(|&j| j != i).map(|j| current[j]).sum();
+    let low = o.triangle.prior_low[i].max(lim[0] - others);
+    let up = o.triangle.prior_up[i].min(lim[1] - others);
+    let par_c = column(&state.countries, i);
+    let sd = 1.0 / w.lambda[i].sqrt();
+    let (alpha, delta) = (o.a[i], o.delta[i]);
+    let (c_low, c_up) = (o.triangle_c.prior_low[i], o.triangle_c.prior_up[i]);
+    let f = |x: f64| logdens_world_mean(x, low, up, alpha, delta, &par_c, sd, c_low, c_up);
+    slice_sample(
+        rng,
+        w.triangle[i],
+        f,
+        o.triangle.slice_width[i],
+        low,
+        up,
+        SLICE_MAXIT,
+    )
+}
+
+/// The world D1..D4, repeated up to 50 times until their sum is within the limits.
+pub fn step_world_triangle(
+    model: &Model,
+    state: &mut State,
+    rng: &mut Stream,
+    events: &mut Events,
+) -> Result<(), SamplerError> {
+    let lim = model.opts.sum_triangle_lim;
+    let mut current = state.world.triangle;
+    let mut prop = [0.0; 4];
+    let mut ntries = 1;
+    while ntries <= DELTA_TRIES {
+        for i in 0..4 {
+            prop[i] = world_triangle_coordinate(model, state, i, &current, rng)?;
+            current[i] = prop[i];
+        }
+        let s: f64 = prop.iter().sum();
+        if s <= lim[1] && s >= lim[0] {
+            break;
+        }
+        // bayesLife keeps the failed proposals in `current` for the next try
+        events.world_delta_retries += 1;
+        ntries += 1;
+    }
+    if ntries > DELTA_TRIES {
+        events.delta_sweeps_exhausted += 1;
+    }
+    state.world.triangle = prop;
+    Ok(())
+}
+
+/// World k: an independence Metropolis-Hastings step.  The proposal is the conjugate normal
+/// given the countries' k, truncated to k's prior bounds by `rnorm.trunc`; it is accepted with
+/// the ratio of the countries' truncation constants, (par.integral(k') / par.integral(k))^-C.
+pub fn step_world_k(
+    model: &Model,
+    state: &mut State,
+    rng: &mut Stream,
+    events: &mut Events,
+) -> Result<(), SamplerError> {
+    let o = &model.opts;
+    let cf = model.n_countries() as f64;
+    let w = &mut state.world;
+    let sum_k: f64 = state.countries.iter().map(|p| p[4]).sum();
+    let delta_sq = o.delta[4] * o.delta[4];
+    let tr_var = 1.0 / (1.0 / delta_sq + cf * w.lambda_k);
+    let tr_sd = tr_var.sqrt();
+    let tr_mean = (o.a[4] / delta_sq + sum_k * w.lambda_k) * tr_var;
+    let lks = w.lambda_k.sqrt();
+    let current = k_mass_pow(model, w.k, lks);
+    let k_prop = rnorm_trunc(rng, tr_mean, tr_sd, o.k.prior_low, o.k.prior_up, events);
+    let accept = k_mass_pow(model, k_prop, lks) / current;
+    if accept >= 1.0 || unif(rng) < accept {
+        w.k = k_prop;
+    }
+    Ok(())
+}
+
+/// World z: one slice update.
+pub fn step_world_z(
+    model: &Model,
+    state: &mut State,
+    rng: &mut Stream,
+) -> Result<(), SamplerError> {
+    let o = &model.opts;
+    let par_c = column(&state.countries, 5);
+    let w = &mut state.world;
+    let sd = 1.0 / w.lambda_z.sqrt();
+    let (low, up) = (o.z.prior_low, o.z.prior_up);
+    let (alpha, delta) = (o.a[5], o.delta[5]);
+    let (c_low, c_up) = (o.z_c.prior_low[0], o.z_c.prior_up[0]);
+    let f = |x: f64| logdens_world_mean(x, low, up, alpha, delta, &par_c, sd, c_low, c_up);
+    w.z = slice_sample(rng, w.z, f, o.z.slice_width, low, up, SLICE_MAXIT)?;
+    Ok(())
+}
+
+/// Every country's update, in parallel threads if asked; returns omega's sum of squares, added
+/// in country order whatever the threads.
+pub fn step_countries(
+    model: &Model,
+    state: &mut State,
+    rngs: &mut [Stream],
+    work: &mut [FastWork],
+    cfg: SweepConfig,
+    events: &mut Events,
+) -> Result<f64, SamplerError> {
+    let o = &model.opts;
+    let world = state.world;
+    let one = |j: usize, pars: &mut DlPars, r: &mut Stream, wk: &mut FastWork| {
+        let mut ev = Events::default();
+        let res = update_country(
+            pars,
+            &world,
+            o,
+            &model.bounds[j],
+            &model.data[j],
+            r,
+            wk,
+            cfg.kernel,
+            &mut ev,
+        );
+        (res, ev)
+    };
+    let results: Vec<(Result<f64, SamplerError>, Events)> = if cfg.parallel {
+        state
+            .countries
+            .par_iter_mut()
+            .zip(rngs.par_iter_mut())
+            .zip(work.par_iter_mut())
+            .enumerate()
+            .map(|(j, ((pars, r), wk))| one(j, pars, r, wk))
+            .collect()
+    } else {
+        state
+            .countries
+            .iter_mut()
+            .zip(rngs.iter_mut())
+            .zip(work.iter_mut())
+            .enumerate()
+            .map(|(j, ((pars, r), wk))| one(j, pars, r, wk))
+            .collect()
+    };
+    let mut ss = 0.0;
+    for (res, ev) in results {
+        ss += res?;
+        events.add(&ev);
+    }
+    Ok(ss)
+}
+
+/// Omega: a Gibbs step, 1 / omega^2 ~ Gamma(psi.shape, rate ss / 2) truncated below at 0.01.
+/// This is the full conditional of omega under a uniform prior on (0, 10].
+pub fn step_omega(
+    model: &Model,
+    state: &mut State,
+    ss: f64,
+    rng: &mut Stream,
+    events: &mut Events,
+) -> Result<(), SamplerError> {
+    let prec = rgamma_ltrunc(rng, model.psi_shape, 0.5 * ss, 0.01, events)?;
+    state.world.omega = 1.0 / prec.sqrt();
+    Ok(())
+}
+
+/// lambda_i (i = 0..3, the precisions of the countries' D_i): one slice update on (0, inf).
+pub fn step_lambda(
+    model: &Model,
+    state: &mut State,
+    i: usize,
+    rng: &mut Stream,
+) -> Result<(), SamplerError> {
+    let o = &model.opts;
+    let par_c = column(&state.countries, i);
+    let w = &mut state.world;
+    let mean = w.triangle[i];
+    let (c_low, c_up) = (o.triangle_c.prior_low[i], o.triangle_c.prior_up[i]);
+    let ts = o.tau[i] * o.tau[i];
+    let nu = o.nu;
+    let f = |x: f64| logdens_lambda(x, nu, c_low, c_up, mean, &par_c, ts);
+    w.lambda[i] = slice_sample(
+        rng,
+        w.lambda[i],
+        f,
+        o.lambda.slice_width[i],
+        0.0,
+        f64::INFINITY,
+        SLICE_MAXIT,
+    )?;
+    Ok(())
+}
+
+/// lambda_k: an independence Metropolis-Hastings step with the conjugate gamma proposal,
+/// accepted with the ratio of the countries' truncation constants.
+pub fn step_lambda_k(
+    model: &Model,
+    state: &mut State,
+    rng: &mut Stream,
+) -> Result<(), SamplerError> {
+    let o = &model.opts;
+    let cf = model.n_countries() as f64;
+    let ts = o.tau[4] * o.tau[4];
+    let w = &mut state.world;
+    let current = k_mass_pow(model, w.k, w.lambda_k.sqrt());
+    let ss_k: f64 = state
+        .countries
+        .iter()
+        .map(|p| (p[4] - w.k) * (p[4] - w.k))
+        .sum();
+    let prop = rgamma(rng, (o.nu + cf) / 2.0, ts + 0.5 * ss_k)?;
+    let accept = k_mass_pow(model, w.k, prop.sqrt()) / current;
+    if accept >= 1.0 || unif(rng) < accept {
+        w.lambda_k = prop;
+    }
+    Ok(())
+}
+
+/// lambda_z: one slice update on (0, inf).
+pub fn step_lambda_z(
+    model: &Model,
+    state: &mut State,
+    rng: &mut Stream,
+) -> Result<(), SamplerError> {
+    let o = &model.opts;
+    let par_c = column(&state.countries, 5);
+    let w = &mut state.world;
+    let mean = w.z;
+    let (c_low, c_up) = (o.z_c.prior_low[0], o.z_c.prior_up[0]);
+    let ts = o.tau[5] * o.tau[5];
+    let nu = o.nu;
+    let f = |x: f64| logdens_lambda(x, nu, c_low, c_up, mean, &par_c, ts);
+    w.lambda_z = slice_sample(
+        rng,
+        w.lambda_z,
+        f,
+        o.lambda_z.slice_width,
+        0.0,
+        f64::INFINITY,
+        SLICE_MAXIT,
+    )?;
+    Ok(())
+}
+
+/// One iteration of bayesLife's sampler (`update.mcmc.parameters`), its steps in bayesLife's
+/// order.
 pub fn sweep(
     model: &Model,
     state: &mut State,
@@ -413,189 +669,16 @@ pub fn sweep(
     cfg: SweepConfig,
     events: &mut Events,
 ) -> Result<(), SamplerError> {
-    let o = &model.opts;
-    let c = model.n_countries();
-    let cf = c as f64;
-    let w = &mut state.world;
-    let wr = &mut rng.world;
-
-    // the conjugate normal mean and sd of world k, given the countries' k (the proposal)
-    let sum_k: f64 = state.countries.iter().map(|p| p[4]).sum();
-    let lambda_k_sqrt = w.lambda_k.sqrt();
-    let delta_sq5 = o.delta[4] * o.delta[4];
-    let tr_var = 1.0 / (1.0 / delta_sq5 + cf * w.lambda_k);
-    let tr_sd = tr_var.sqrt();
-    let tr_mean = (o.a[4] / delta_sq5 + sum_k * w.lambda_k) * tr_var;
-    let k_mass = |k: f64, s: f64| par_integral(k, s, o.k_c.prior_low[0], o.k_c.prior_up[0]);
-    // bayesLife caches par.integral(k, sqrt(lambda_k))^-C; recomputing it gives the same value
-    let wpar5 = k_mass(w.k, lambda_k_sqrt).powf(-cf);
-
-    // 1. world Delta
-    let lim = o.sum_triangle_lim;
-    let mut current = w.triangle;
-    let mut prop = [0.0; 4];
-    let mut ntries = 1;
-    while ntries <= DELTA_TRIES {
-        for i in 0..4 {
-            let others: f64 = (0..4).filter(|&j| j != i).map(|j| current[j]).sum();
-            let low = o.triangle.prior_low[i].max(lim[0] - others);
-            let up = o.triangle.prior_up[i].min(lim[1] - others);
-            let par_c = column(&state.countries, i);
-            let sd = 1.0 / w.lambda[i].sqrt();
-            let (alpha, delta) = (o.a[i], o.delta[i]);
-            let (c_low, c_up) = (o.triangle_c.prior_low[i], o.triangle_c.prior_up[i]);
-            let f = |x: f64| logdens_world_mean(x, low, up, alpha, delta, &par_c, sd, c_low, c_up);
-            prop[i] = slice_sample(
-                wr,
-                w.triangle[i],
-                f,
-                o.triangle.slice_width[i],
-                low,
-                up,
-                SLICE_MAXIT,
-            )?;
-            current[i] = prop[i];
-        }
-        let s: f64 = prop.iter().sum();
-        if s <= lim[1] && s >= lim[0] {
-            break;
-        }
-        events.world_delta_retries += 1;
-        ntries += 1;
-    }
-    if ntries > DELTA_TRIES {
-        events.delta_sweeps_exhausted += 1;
-    }
-    w.triangle = prop;
-
-    // 2. world k: independence Metropolis-Hastings
-    let k_prop = rnorm_trunc(wr, tr_mean, tr_sd, o.k.prior_low, o.k.prior_up, events);
-    let accept = k_mass(k_prop, lambda_k_sqrt).powf(-cf) / wpar5;
-    if accept >= 1.0 || unif(wr) < accept {
-        w.k = k_prop;
-    }
-
-    // 3. world z
-    {
-        let par_c = column(&state.countries, 5);
-        let sd = 1.0 / w.lambda_z.sqrt();
-        let (low, up) = (o.z.prior_low, o.z.prior_up);
-        let (alpha, delta) = (o.a[5], o.delta[5]);
-        let (c_low, c_up) = (o.z_c.prior_low[0], o.z_c.prior_up[0]);
-        let f = |x: f64| logdens_world_mean(x, low, up, alpha, delta, &par_c, sd, c_low, c_up);
-        w.z = slice_sample(wr, w.z, f, o.z.slice_width, low, up, SLICE_MAXIT)?;
-    }
-
-    // 4. the countries, each with its own stream
-    let world = *w;
-    let results: Vec<(Result<f64, SamplerError>, Events)> = if cfg.parallel {
-        state
-            .countries
-            .par_iter_mut()
-            .zip(rng.countries.par_iter_mut())
-            .zip(work.par_iter_mut())
-            .enumerate()
-            .map(|(j, ((pars, r), wk))| {
-                let mut ev = Events::default();
-                let res = update_country(
-                    pars,
-                    &world,
-                    o,
-                    &model.bounds[j],
-                    &model.data[j],
-                    r,
-                    wk,
-                    cfg.kernel,
-                    &mut ev,
-                );
-                (res, ev)
-            })
-            .collect()
-    } else {
-        state
-            .countries
-            .iter_mut()
-            .zip(rng.countries.iter_mut())
-            .zip(work.iter_mut())
-            .enumerate()
-            .map(|(j, ((pars, r), wk))| {
-                let mut ev = Events::default();
-                let res = update_country(
-                    pars,
-                    &world,
-                    o,
-                    &model.bounds[j],
-                    &model.data[j],
-                    r,
-                    wk,
-                    cfg.kernel,
-                    &mut ev,
-                );
-                (res, ev)
-            })
-            .collect()
-    };
-    // omega's sum of squares, added in country order whatever the threads
-    let mut ss = 0.0;
-    for (res, ev) in results {
-        ss += res?;
-        events.add(&ev);
-    }
-
-    // 5. omega: Gibbs
-    let w = &mut state.world;
-    let prec = rgamma_ltrunc(wr, model.psi_shape, 0.5 * ss, 0.01, events)?;
-    w.omega = 1.0 / prec.sqrt();
-
-    // 6. the precisions
-    let tau_sq: [f64; 6] = std::array::from_fn(|i| o.tau[i] * o.tau[i]);
+    step_world_triangle(model, state, &mut rng.world, events)?;
+    step_world_k(model, state, &mut rng.world, events)?;
+    step_world_z(model, state, &mut rng.world)?;
+    let ss = step_countries(model, state, &mut rng.countries, work, cfg, events)?;
+    step_omega(model, state, ss, &mut rng.world, events)?;
     for i in 0..4 {
-        let par_c = column(&state.countries, i);
-        let mean = w.triangle[i];
-        let (c_low, c_up) = (o.triangle_c.prior_low[i], o.triangle_c.prior_up[i]);
-        let ts = tau_sq[i];
-        let nu = o.nu;
-        let f = |x: f64| logdens_lambda(x, nu, c_low, c_up, mean, &par_c, ts);
-        w.lambda[i] = slice_sample(
-            wr,
-            w.lambda[i],
-            f,
-            o.lambda.slice_width[i],
-            0.0,
-            f64::INFINITY,
-            SLICE_MAXIT,
-        )?;
+        step_lambda(model, state, i, &mut rng.world)?;
     }
-    // lambda_k: the conjugate gamma proposal, accepted by the ratio of truncation constants.
-    // bayesLife's cached constant is for the current k (updated above) and lambda_k.
-    let wpar5 = k_mass(w.k, w.lambda_k.sqrt()).powf(-cf);
-    let ss_k: f64 = state
-        .countries
-        .iter()
-        .map(|p| (p[4] - w.k) * (p[4] - w.k))
-        .sum();
-    let lk_prop = rgamma(wr, (o.nu + cf) / 2.0, tau_sq[4] + 0.5 * ss_k)?;
-    let accept = k_mass(w.k, lk_prop.sqrt()).powf(-cf) / wpar5;
-    if accept >= 1.0 || unif(wr) < accept {
-        w.lambda_k = lk_prop;
-    }
-    {
-        let par_c = column(&state.countries, 5);
-        let mean = w.z;
-        let (c_low, c_up) = (o.z_c.prior_low[0], o.z_c.prior_up[0]);
-        let ts = tau_sq[5];
-        let nu = o.nu;
-        let f = |x: f64| logdens_lambda(x, nu, c_low, c_up, mean, &par_c, ts);
-        w.lambda_z = slice_sample(
-            wr,
-            w.lambda_z,
-            f,
-            o.lambda_z.slice_width,
-            0.0,
-            f64::INFINITY,
-            SLICE_MAXIT,
-        )?;
-    }
+    step_lambda_k(model, state, &mut rng.world)?;
+    step_lambda_z(model, state, &mut rng.world)?;
     Ok(())
 }
 
