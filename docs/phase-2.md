@@ -52,13 +52,50 @@ R's generators and seeds; `bench/forecast_parity_all.sh` compares every run with
 
 See the results table, added when the batch completes.
 
+## lifex alone: `lifex run-job`
+
+`lifex run-job` does one of MDMx's runs as `R/bayeslife_forecast.R` does it with R, from lifex's
+own seeded streams: the chains from bayesLife's random starts, MDMx's convergence loop (world
+R-hat but k and λ_k; the chains' forecasts at the check year within the tolerances, with common
+random numbers; otherwise the chains are extended), the added populations, the gap model, the
+final forecast, and MDMx's files.
+
+On HMD job `full-2015` it converged in the first loop, as R did, in 117.5 s (MCMC 100 s, forecast
+16 s); R's run took 2,790 s (MCMC 2,008 s, forecast 623 s) on the M4.
+
+Its forecasts against R's stored forecast, beside R against itself (scoping plan, section 6.5).
+Mean absolute difference from R's stored forecast, in years, over the 36 populations of the world
+fit; "R, rerun" is R's MCMC rerun with another seed, forecast with other trajectory seeds;
+"R, same chains" is R's own chains forecast with other trajectory seeds; lifex is five runs with
+different seeds:
+
+| Sex | Horizon | Quantile | R, same chains | R, rerun | lifex (five runs) |
+|---|---|---|---|---|---|
+| female | 1-15 | median | 0.0123 | 0.0124 | 0.0106 to 0.0125 |
+| female | 1-15 | 2.5 % | 0.0284 | 0.0295 | 0.0263 to 0.0283 |
+| female | 1-15 | 97.5 % | 0.0250 | 0.0247 | 0.0237 to 0.0277 |
+| female | 16-50 | median | 0.0233 | 0.0227 | 0.0234 to 0.0255 |
+| female | 16-50 | 2.5 % | 0.0599 | 0.0632 | 0.0543 to 0.0649 |
+| female | 16-50 | 97.5 % | 0.0475 | 0.0478 | 0.0474 to 0.0528 |
+| male | 1-15 | median | 0.0137 | 0.0135 | 0.0125 to 0.0152 |
+| male | 1-15 | 2.5 % | 0.0598 | 0.0640 | 0.0578 to 0.0640 |
+| male | 1-15 | 97.5 % | 0.0400 | 0.0356 | 0.0336 to 0.0364 |
+| male | 16-50 | median | 0.0292 | 0.0259 | 0.0257 to 0.0298 |
+| male | 16-50 | 2.5 % | 0.1162 | 0.1093 | 0.1067 to 0.1161 |
+| male | 16-50 | 97.5 % | 0.0593 | 0.0538 | 0.0476 to 0.0565 |
+
+lifex differs from R no more than R differs from itself; at this run's size (22,500 pooled
+trajectories) the differences are mostly the trajectories' own sampling noise, as the column
+"R, same chains" shows. The mean signed differences are below 0.03 years everywhere (no bias).
+Forecast with R's own trajectory seeds, R's rerun differs from R's stored forecast by a third as
+much: a comparison must not give one side common random numbers and not the other.
+
 ## Not yet done
 
 * R's `nlm` (UNCMIN), so that lifex's own gap estimates equal R's to rounding (with them the male
   quantiles of `full-2015` differ from R's by at most 0.011 years; the female ones are exact).
-* The native runner: MDMx's convergence loop (world R-hat, the chains' forecasts at the check
-  year) with continuation, and the files `diagnostics.csv` and `timing.csv`; the Raftery-Lewis
-  diagnostic (bayesTFR #15).
+* The Raftery-Lewis diagnostic (bayesTFR #15), reported but not used by MDMx's rule.
+* Native runs on all 48 HMD runs, with R-against-R reruns beyond `full-2015` as the yardstick.
 * MortCast 2.8-0 (`lileecarter.estimate`, `mortcast`), with MortCast #6-#9 as options.
 * Parity on WPP and US runs; R-against-R reruns as the yardstick for runs lifex samples itself.
 * The parity report.
