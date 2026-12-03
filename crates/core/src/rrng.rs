@@ -105,6 +105,28 @@ impl RRng {
         x
     }
 
+    /// `R_unif_index(dn)` with R's default `sample.kind = "Rejection"`: an integer in 0..dn by
+    /// rejection from the integers below the next power of two, built 16 bits at a time.
+    pub fn r_unif_index(&mut self, dn: f64) -> f64 {
+        if dn <= 0.0 {
+            return 0.0;
+        }
+        let bits = dn.log2().ceil() as i32;
+        loop {
+            let mut v: i64 = 0;
+            let mut n = 0;
+            while n <= bits {
+                let v1 = (self.unif_rand() * 65536.0).floor() as i64;
+                v = 65536 * v + v1;
+                n += 16;
+            }
+            let dv = (v & ((1i64 << bits) - 1)) as f64;
+            if dn > dv {
+                return dv;
+            }
+        }
+    }
+
     /// `norm_rand()` by inversion, from two uniforms.
     pub fn norm_rand(&mut self) -> f64 {
         const BIG: f64 = 134_217_728.0; // 2^27

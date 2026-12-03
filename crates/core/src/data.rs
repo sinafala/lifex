@@ -232,9 +232,13 @@ pub fn align(table: &E0Table, prepared: &Prepared) -> Result<Vec<Vec<f64>>, Data
     Ok(out)
 }
 
-/// The data of a run with the extra populations that `run.e0.mcmc.extra` adds after the world
-/// fit: the run's countries, then the `extra` codes in file order, each prepared by the same
-/// rules (their include codes in the file do not matter).
+/// The data of a run with the populations that `run.e0.mcmc.extra` processes after the world
+/// fit.  With a user's file and `use.wpp.data = FALSE`, bayesTFR counts every row of the file as
+/// "replaced" (`do.read.un.file`), so `.extra.matrix.regions` processes every population of the
+/// file that is not in the estimation, whether or not it was asked for: the prediction-only ones
+/// (include code 1) already in the run are processed again, and those with include code 0 are
+/// appended after the run's countries, in file order.  `extra` (the populations asked for) must
+/// be among them.
 pub fn prepare_with_extra(
     table: &E0Table,
     start_year: i32,
@@ -250,8 +254,11 @@ pub fn prepare_with_extra(
         years: table.years.clone(),
         ..Default::default()
     };
+    if let Some(code) = extra.iter().find(|c| !table.codes.contains(c)) {
+        return Err(DataError::MissingCountry(*code));
+    }
     for (i, code) in table.codes.iter().enumerate() {
-        if extra.contains(code) && !main.codes.contains(code) {
+        if table.include_codes[i] == 0 && !main.codes.contains(code) {
             sub.codes.push(*code);
             sub.names.push(table.names[i].clone());
             sub.include_codes.push(2);

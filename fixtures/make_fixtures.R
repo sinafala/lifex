@@ -207,6 +207,33 @@ stopifnot(identical(as.integer(smeta$regions$country_code), c(90001L, 90002L, 90
 dump_prepared(smeta, "synth")
 
 # ---------------------------------------------------------------------------------------------
+# run.e0.mcmc.extra on the synthetic file: two sequential chains of 60 iterations, then the
+# population left out of the fit (90005) sampled given their world draws (set.seed(31), burn-in
+# 10 iterations).  The fixture holds both chains' world draws and the added population's draws.
+esim <- tempfile()
+run.e0.mcmc(sex = "F", nr.chains = 2, iter = 60, thin = 1, output.dir = esim, annual = TRUE,
+            start.year = 1905, present.year = 1958, wpp.year = 2019, my.e0.file = e0file,
+            my.locations.file = locfile, use.wpp.data = FALSE, seed = 3, parallel = FALSE,
+            verbose = FALSE)
+set.seed(31)
+run.e0.mcmc.extra(sim.dir = esim, countries = 90005, my.e0.file = e0file, my.locations.file = locfile,
+                  burnin = 10, parallel = FALSE, verbose = FALSE)
+wn <- c(paste0("Triangle_", 1:4), "k", "z", paste0("lambda_", 1:4), "lambda.k", "lambda.z", "omega")
+er <- list()
+for (ch in 1:2) {
+    rd <- function(f) as.matrix(read.table(file.path(esim, paste0("mc", ch), f)))
+    w <- cbind(rd("Triangle.txt"), rd("k.txt"), rd("z.txt"), rd("lambda.txt"), rd("lambda.k.txt"),
+               rd("lambda.z.txt"), rd("omega.txt"))
+    er[[length(er) + 1]] <- data.frame(chain = ch, draw = rep(seq_len(nrow(w)), each = 13),
+                                       country_code = NA_integer_, name = rep(wn, nrow(w)), value = as.vector(t(w)))
+    x <- cbind(rd("Triangle.c_country90005.txt"), rd("k.c_country90005.txt"), rd("z.c_country90005.txt"))
+    er[[length(er) + 1]] <- data.frame(chain = ch, draw = rep(seq_len(nrow(x)), each = 6), country_code = 90005L,
+        name = rep(c(paste0("Triangle.c_", 1:4), "k.c", "z.c"), nrow(x)), value = as.vector(t(x)))
+}
+write_fixture(do.call(rbind, er), fx("extra_synth.csv"))
+unlink(esim, recursive = TRUE)
+
+# ---------------------------------------------------------------------------------------------
 # A country's log-density (C dologdensityTrianglekz through logdensity.Triangle.k.z.c)
 set.seed(105)
 synthDL <- list()

@@ -24,6 +24,10 @@ pub trait RandomSource {
     fn std_normal(&mut self) -> f64;
     /// A gamma draw with this shape and scale (R's C `rgamma(a, scale)`); NaN if invalid.
     fn gamma_scale(&mut self, shape: f64, scale: f64) -> f64;
+    /// A uniform integer in 0..n (R's `R_unif_index`, behind `sample()`).
+    fn unif_index(&mut self, n: usize) -> usize {
+        ((n as f64) * self.unif()).floor() as usize
+    }
 }
 
 impl RandomSource for Stream {
@@ -57,6 +61,9 @@ impl RandomSource for RRng {
     }
     fn gamma_scale(&mut self, shape: f64, scale: f64) -> f64 {
         self.rgamma(shape, scale)
+    }
+    fn unif_index(&mut self, n: usize) -> usize {
+        self.r_unif_index(n as f64) as usize
     }
 }
 

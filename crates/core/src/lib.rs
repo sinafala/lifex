@@ -9,6 +9,7 @@
 pub mod data;
 pub mod diagnostics;
 pub mod dl;
+pub mod extra;
 pub mod forecast;
 pub mod gap;
 pub mod geweke;
