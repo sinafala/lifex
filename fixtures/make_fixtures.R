@@ -1,0 +1,288 @@
+# Writes lifex's test fixtures from the installed R packages.
+#
+# Run from the repository root:   Rscript --vanilla fixtures/make_fixtures.R
+#
+# Needs bayesLife 5.3-1 (with bayesTFR 7.4-5 and wpp2019).  Uses only bayesLife's bundled wpp2019
+# data (CC BY 3.0 IGO) and synthetic values made here with fixed seeds.  Every number is written
+# with 17 significant digits, so that it reads back into exactly the same double.
+#
+# Files (all CSV, in fixtures/ unless stated):
+#   ../crates/core/data/loess_sd.csv   bayesLife's spread table (x, y)
+#   options_annual.csv                 e0mcmc1y.options(), flattened (name, value)
+#   nmath_pnorm.csv, nmath_dnorm.csv, nmath_dgamma.csv
+#                                      R's pnorm, dnorm and dgamma on a grid, tails included
+#   dnorm_trunc.csv, par_integral.csv  bayesLife's dnorm.trunc and par.integral
+#   spread_lookup.csv                  loess.lookup(): the interval index from cut() and the spread
+#   g_dl6.csv                          the double-logistic g.dl6 (C doDL) on a parameter grid
+#   logdens_country.csv                a country's log-density (C dologdensityTrianglekz) on a grid
+#   logdens_world.csv                  the world-level log-densities logdensity.Triangle.k.z and
+#                                      logdensity.lambda (country values ';'-separated)
+#   synthetic_dldata.csv               the synthetic country data used by logdens_country.csv
+#   wpp2019_e0F_annual.csv             the input: wpp2019's female e0, annual (interpolated), in
+#                                      bayesLife's my.e0.file layout, as bayesLife's meta holds it
+#   wpp2019_dldata.csv                 the prepared data: each country's increments, the levels
+#                                      they start from and the spread (get.DLdata.for.estimation)
+#   wpp2019_bounds.csv                 the country bounds (meta$country.bounds)
+#   wpp2019_observed.csv               each country's observed years (meta$Tc.index)
+#   wpp2019_summary.csv                counts: countries, years, observations, psi.shape
+#   synth_e0.csv, synth_locations.csv  a synthetic e0 file with gaps, outliers, include codes 0-2,
+#                                      a last.observed column and a window inside its years
+#   synth_dldata.csv, synth_observed.csv, synth_summary.csv
+#                                      what bayesLife prepares from it
+
+suppressPackageStartupMessages(library(bayesLife))
+stopifnot(as.character(packageVersion("bayesLife")) == "5.3.1",
+          as.character(packageVersion("bayesTFR")) == "7.4.5")
+out <- "fixtures"
+if (!dir.exists(out)) stop("run from the repository root")
+
+num <- function(x) ifelse(is.na(x) & !is.nan(x), "NA", sprintf("%.17g", x))
+write_fixture <- function(df, path) {
+    for (col in names(df)) if (is.numeric(df[[col]]) && !is.integer(df[[col]])) df[[col]] <- num(df[[col]])
+    write.csv(df, path, row.names = FALSE, quote = TRUE, na = "NA")
+    cat("wrote", path, nrow(df), "rows\n")
+}
+fx <- function(name) file.path(out, name)
+
+# ---------------------------------------------------------------------------------------------
+# Options and the spread table
+opts <- e0mcmc.options(annual = TRUE)
+keep <- c("a", "delta", "tau", "Triangle", "k", "z", "lambda", "lambda.k", "lambda.z", "omega",
+          "Triangle.c", "k.c", "z.c", "nu", "dl.p1", "dl.p2", "sumTriangle.lim", "outliers")
+flat <- unlist(opts[keep])
+write_fixture(data.frame(name = names(flat), value = as.numeric(flat)), fx("options_annual.csv"))
+
+lsd <- bayesLife:::loess.sd
+dir.create("crates/core/data", showWarnings = FALSE)
+write_fixture(data.frame(x = lsd$x, y = lsd$y), "crates/core/data/loess_sd.csv")
+
+# ---------------------------------------------------------------------------------------------
+# nmath: pnorm, dnorm, dgamma on grids reaching the tails
+set.seed(101)
+xs <- c(0, 1e-300, -1e-300, 1e-17, -1e-17, 0.5, -0.5, 0.67448975, -0.67448975, 0.6745, -0.6745,
+        1, -1, 2.5, -2.5, 5, -5, 5.656854, -5.656854, 5.66, -5.66, 7, -7, 8.29, -8.29, 8.2924,
+        -8.2924, 8.3, -8.3, 10, -10, 20, -20, 37, -37, 38.4, -38.4, 38.5, -38.5, 40, -40, 1e10,
+        -1e10, Inf, -Inf, runif(400, -45, 45), rnorm(400) * 3)
+pn <- data.frame(x = xs, mu = 0, sigma = 1)
+more <- data.frame(x = runif(300, -50, 150), mu = runif(300, -10, 60), sigma = exp(runif(300, -4, 4)))
+pn <- rbind(pn, more)
+pn$value <- pnorm(pn$x, pn$mu, pn$sigma)
+write_fixture(pn, fx("nmath_pnorm.csv"))
+
+dn <- rbind(data.frame(x = xs, mu = 0, sigma = 1), more,
+            data.frame(x = c(4.99, 5, 5.01, 38.5, 38.6, 39), mu = 0, sigma = 1))
+dn$value <- dnorm(dn$x, dn$mu, dn$sigma)
+write_fixture(dn, fx("nmath_dnorm.csv"))
+
+dg <- data.frame(x = c(exp(runif(300, -10, 6)), 0, 1e-300, 1e3, 1e4),
+                 shape = c(rep(2, 200), runif(100, 0.5, 60), 2, 2, 2, 2),
+                 rate = c(exp(runif(300, -6, 6)), 1, 1, 0.5, 1))
+dg$value <- dgamma(dg$x, dg$shape, rate = dg$rate)
+write_fixture(dg, fx("nmath_dgamma.csv"))
+
+# bayesLife's truncated-normal density and the truncation constant
+dt <- data.frame(x = c(runif(300, -20, 120), 0, 100, -1, 101),
+                 mean = c(runif(300, -5, 105), 50, 50, 50, 50),
+                 sd = c(exp(runif(300, -3, 4)), 10, 10, 10, 10),
+                 low = 0, high = 100)
+dt$high[1:100] <- 2; dt$x[1:100] <- runif(100, -0.5, 2.5); dt$mean[1:100] <- runif(100, -1, 3)
+dt$value <- mapply(bayesLife:::dnorm.trunc, dt$x, dt$mean, dt$sd, dt$low, dt$high)
+write_fixture(dt, fx("dnorm_trunc.csv"))
+
+pi_ <- data.frame(par = runif(300, -10, 110), sigma_inv = exp(runif(300, -4, 3)),
+                  low = 0, up = c(rep(100, 200), rep(2, 100)))
+pi_$value <- mapply(bayesLife:::par.integral, pi_$par, pi_$sigma_inv, pi_$low, pi_$up)
+write_fixture(pi_, fx("par_integral.csv"))
+
+# ---------------------------------------------------------------------------------------------
+# The spread look-up: cut() index and value, for random values, every break point, both ends and
+# values outside the table.
+set.seed(102)
+look <- c(runif(1000, -5, 1000), runif(1000, 25, 90), lsd$x, lsd$x[1], lsd$x[length(lsd$x)],
+          -1, 1e4, -1e-12, 999.0000000001, (lsd$x[-1] + lsd$x[-length(lsd$x)]) / 2)
+idx <- cut(look, lsd$x, labels = FALSE, include.lowest = TRUE)
+write_fixture(data.frame(value = look, index = idx, spread = bayesLife:::loess.lookup(look)),
+              fx("spread_lookup.csv"))
+
+# ---------------------------------------------------------------------------------------------
+# The double-logistic g.dl6, on a grid of parameters and levels
+set.seed(103)
+npar <- 40
+pars <- data.frame(d1 = runif(npar, 0, 60), d2 = runif(npar, 0.05, 60), d3 = runif(npar, 0, 40),
+                   d4 = runif(npar, 0.05, 60), k = runif(npar, 0, 2), z = runif(npar, 0, 0.6),
+                   p1 = sample(c(9, 9, 9, 7, 12), npar, TRUE), p2 = sample(c(9, 9, 9, 5, 11), npar, TRUE))
+pars[1:5, c("d2", "d4")] <- c(1e-3, 1e-6, 0.01, 100, 1e-3)   # steep and flat logistics
+levels <- c(-10, 0, 15, seq(20, 90, by = 2.5), 120)
+g <- do.call(rbind, lapply(seq_len(npar), function(i) {
+    p <- pars[i, ]
+    x <- c(p$d1, p$d2, p$d3, p$d4, p$k, p$z)
+    data.frame(case = i, p, l = levels, value = bayesLife:::g.dl6(x, levels, p$p1, p$p2), row.names = NULL)
+}))
+write_fixture(g, fx("g_dl6.csv"))
+
+# ---------------------------------------------------------------------------------------------
+# The wpp2019 data, prepared as run.e0.mcmc(annual = TRUE) prepares it (female, 1950-2020)
+meta <- bayesLife:::e0.mcmc.meta.ini(sex = "F", nr.chains = 1, start.year = 1950, present.year = 2020,
+                                     wpp.year = 2019, annual.simulation = TRUE,
+                                     mcmc.options = e0mcmc.options(annual = TRUE), use.wpp.data = TRUE,
+                                     constant.variance = FALSE, output.dir = tempfile())
+C <- meta$nr.countries
+codes <- meta$regions$country_code
+incl <- ifelse(seq_len(C) <= meta$nr.countries.estimation, 2L, 1L)
+e0m <- meta$e0.matrix
+input <- data.frame(country_code = codes, name = as.character(meta$regions$country_name),
+                    include_code = incl, check.names = FALSE)
+for (j in seq_len(nrow(e0m))) input[[rownames(e0m)[j]]] <- e0m[j, ]
+write_fixture(input, fx("wpp2019_e0F_annual.csv"))
+
+dump_prepared <- function(meta, prefix) {
+    C <- meta$nr.countries
+    codes <- meta$regions$country_code
+    DL <- bayesLife:::get.DLdata.for.estimation(meta, 1:C)
+    dl <- do.call(rbind, lapply(seq_len(C), function(i) {
+        d <- DL[[i]]
+        if (ncol(d) == 0) return(NULL)
+        # get.DLdata.for.estimation keeps the increments that are not NA, in year order; the year
+        # of an increment is the year of the level it starts from (a row name of d.ct)
+        yr <- as.integer(rownames(meta$d.ct)[which(!is.na(meta$d.ct[, i]))])
+        stopifnot(length(yr) == ncol(d))
+        data.frame(country_code = codes[i], year = yr, e0 = d["e0", ], dct = d["dct", ],
+                   loess = d["loess", ], row.names = NULL)
+    }))
+    write_fixture(dl, fx(paste0(prefix, "_dldata.csv")))
+    obs <- do.call(rbind, lapply(seq_len(C), function(i)
+        data.frame(country_code = codes[i], year = as.integer(rownames(meta$e0.matrix)[meta$Tc.index[[i]]]))))
+    write_fixture(obs, fx(paste0(prefix, "_observed.csv")))
+    nobs <- sum(sapply(DL, ncol))
+    smry <- data.frame(key = c("nr_countries", "nr_countries_estimation", "years", "first_year",
+                               "last_year", "observations", "psi_shape"),
+                       value = c(C, meta$nr.countries.estimation, nrow(meta$e0.matrix),
+                                 as.integer(rownames(meta$e0.matrix)[1]),
+                                 as.integer(rownames(meta$e0.matrix)[nrow(meta$e0.matrix)]),
+                                 nobs, bayesLife:::get.psi.shape(DL, C)))
+    write_fixture(smry, fx(paste0(prefix, "_summary.csv")))
+    invisible(DL)
+}
+DLwpp <- dump_prepared(meta, "wpp2019")
+b <- as.data.frame(meta$country.bounds)
+write_fixture(cbind(country_code = codes, b), fx("wpp2019_bounds.csv"))
+
+# ---------------------------------------------------------------------------------------------
+# A synthetic e0 file: gaps, outliers (gains outside [-5, 5]), include codes 0, 1 and 2, a
+# last.observed column, and a window (start.year, present.year) inside its years.
+set.seed(104)
+yrs <- 1900:1960
+ns <- 7
+synth <- data.frame(country_code = 90001:(90000 + ns), name = paste("Synthetic", 1:ns),
+                    include_code = c(2L, 2L, 1L, 2L, 0L, 2L, 1L),
+                    last.observed = c(1960, 1955, 1960, 1940, 1960, 1952, 1958), check.names = FALSE)
+for (y in yrs) synth[[as.character(y)]] <- NA_real_
+for (i in 1:ns) {
+    e <- 30 + 5 * i + cumsum(rnorm(length(yrs), 0.4, 0.8))
+    e[sample(length(yrs), 6)] <- NA                                     # gaps
+    jump <- sample(10:50, 2); e[jump[1]] <- e[jump[1]] + 7; e[jump[2]] <- e[jump[2]] - 9   # outliers
+    synth[i, as.character(yrs)] <- e
+}
+synth[2, as.character(1900:1925)] <- NA                                   # starts late
+tdir <- tempfile(); dir.create(tdir)
+e0file <- file.path(tdir, "synth_e0.txt"); locfile <- file.path(tdir, "synth_locations.txt")
+# 15 significant digits, as data.table's fwrite writes MDMx's input files: R's parser
+# (R_strtod) reads up to 15 digits exactly on every platform, so bayesLife reads exactly the
+# values of the fixture.  (With more digits, R on Apple Silicon can be one unit in the last place
+# away from the correctly rounded double, because its long double is a double there.)
+synth_txt <- synth
+for (y in as.character(yrs)) synth_txt[[y]] <- ifelse(is.na(synth[[y]]), "NA", sprintf("%.15g", synth[[y]]))
+write.table(synth_txt, e0file, sep = "\t", row.names = FALSE, na = "NA", quote = FALSE)
+locs <- data.frame(country_code = synth$country_code, name = synth$name, location_type = 4)
+write.table(locs, locfile, sep = "\t", row.names = FALSE, quote = TRUE)
+write.csv(synth_txt, fx("synth_e0.csv"), row.names = FALSE, quote = TRUE)
+cat("wrote", fx("synth_e0.csv"), nrow(synth_txt), "rows\n")
+write_fixture(locs, fx("synth_locations.csv"))
+smeta <- bayesLife:::e0.mcmc.meta.ini(sex = "F", nr.chains = 1, start.year = 1905, present.year = 1958,
+                                      wpp.year = 2019, annual.simulation = TRUE, my.e0.file = e0file,
+                                      my.locations.file = locfile, use.wpp.data = FALSE,
+                                      mcmc.options = e0mcmc.options(annual = TRUE), constant.variance = FALSE,
+                                      output.dir = tempfile())
+stopifnot(identical(as.integer(smeta$regions$country_code), c(90001L, 90002L, 90004L, 90006L, 90003L, 90007L)))
+dump_prepared(smeta, "synth")
+
+# ---------------------------------------------------------------------------------------------
+# A country's log-density (C dologdensityTrianglekz through logdensity.Triangle.k.z.c)
+set.seed(105)
+synthDL <- list()
+for (s in 1:2) {
+    n <- c(30, 120)[s]
+    e0 <- sort(runif(n, 25, 86))
+    synthDL[[s]] <- rbind(e0 = e0, dct = rnorm(n, 0.25, 0.4), loess = bayesLife:::loess.lookup(e0))
+}
+synthDL[[2]]["dct", 1:3] <- c(25, -30, 40)                              # densities below the floor
+write_fixture(do.call(rbind, lapply(1:2, function(s) data.frame(data = paste0("synthetic", s),
+                                                                 e0 = synthDL[[s]]["e0", ],
+                                                                 dct = synthDL[[s]]["dct", ],
+                                                                 loess = synthDL[[s]]["loess", ]))),
+              fx("synthetic_dldata.csv"))
+datasets <- c(list(synthetic1 = synthDL[[1]], synthetic2 = synthDL[[2]]),
+              setNames(DLwpp[c(1, 50, 120, C)], as.character(codes[c(1, 50, 120, C)])))
+ld <- list()
+for (dname in names(datasets)) {
+    D <- datasets[[dname]]
+    for (r in 1:60) {
+        idx <- ((r - 1) %% 6) + 1
+        dlx <- c(runif(1, 5, 30), runif(1, 20, 60), runif(1, 0, 20), runif(1, 5, 40), runif(1, 0, 2), runif(1, 0, 0.13))
+        if (r %% 13 == 0) dlx[c(2, 4)] <- c(1e-3, 1e-3)
+        low <- if (idx <= 4) 0 else 0
+        up <- c(100, 100, 50, 100, 2, 0.1306)[idx]
+        if (r %% 7 == 0) { low <- runif(1, 0, 10); up <- low + runif(1, 1, 30) }
+        mean <- c(13, 41, 9.5, 22, 0.55, 0.125)[idx] + rnorm(1)
+        sd <- exp(runif(1, -3, 3))
+        # mostly near the prior mean (finite densities); a few outside the bounds or far away (-Inf)
+        x <- if (r %% 11 == 0) up + 1 else if (r %% 5 == 0) runif(1, low, up) else
+            min(max(mean + 3 * sd * rnorm(1), low), up)
+        omega <- exp(runif(1, -2, 1.5))
+        p <- if (r %% 9 == 0) c(7, 11) else c(9, 9)
+        v <- bayesLife:::logdensity.Triangle.k.z.c(x, mean = mean, sd = sd, dlx = dlx, low = low, up = up,
+                                                   par.idx = idx, p1 = p[1], p2 = p[2], omega = omega,
+                                                   DLdata = D)
+        ld[[length(ld) + 1]] <- data.frame(data = dname, par_idx = idx, x = x, mean = mean, sd = sd,
+                                           low = low, up = up, d1 = dlx[1], d2 = dlx[2], d3 = dlx[3],
+                                           d4 = dlx[4], k = dlx[5], z = dlx[6], p1 = p[1], p2 = p[2],
+                                           omega = omega, value = v)
+    }
+}
+write_fixture(do.call(rbind, ld), fx("logdens_country.csv"))
+
+# ---------------------------------------------------------------------------------------------
+# The world-level log-densities
+set.seed(106)
+lw <- list()
+for (r in 1:200) {
+    n <- sample(c(1, 3, 36, 180), 1)
+    i <- ((r - 1) %% 6) + 1
+    c.low <- 0; c.up <- c(100, 100, 50, 100, 2, 0.1306)[i]
+    par.c <- runif(n, c.low, c.up)
+    if (r %% 10 == 0) par.c[1] <- c.up + 1                              # a value outside: density 0
+    par <- runif(1, c.low, c.up)
+    low <- runif(1, 0, 5); up <- c.up - runif(1, 0, 5)
+    if (r %% 17 == 0) par <- up + 0.5
+    sd <- exp(runif(1, -3, 3))
+    alpha <- opts$a[i]; delta <- opts$delta[i]
+    v1 <- bayesLife:::logdensity.Triangle.k.z(par, low = low, up = up, alpha = alpha, delta = delta,
+                                              par.c = par.c, sd = sd, c.low = c.low, c.up = c.up)
+    lambda <- exp(runif(1, -8, 1))
+    if (r %% 19 == 0) lambda <- 300                                    # dgamma underflows to 0
+    tau.sq <- opts$tau[i]^2
+    v2 <- bayesLife:::logdensity.lambda(lambda, nu = opts$nu, c.low = c.low, c.up = c.up, Triangle = par,
+                                        Triangle.c = par.c, tau.sq = tau.sq)
+    pc <- paste(sprintf("%.17g", par.c), collapse = ";")
+    lw[[length(lw) + 1]] <- data.frame(fn = "Triangle.k.z", par = par, low = low, up = up, alpha = alpha,
+                                       delta = delta, sd = sd, c_low = c.low, c_up = c.up, nu = NA,
+                                       tau_sq = NA, par_c = pc, value = v1)
+    lw[[length(lw) + 1]] <- data.frame(fn = "lambda", par = lambda, low = NA, up = NA, alpha = NA,
+                                       delta = NA, sd = NA, c_low = c.low, c_up = c.up, nu = opts$nu,
+                                       tau_sq = tau.sq, par_c = pc, value = v2, world = par)
+}
+lw <- lapply(lw, function(d) { if (is.null(d$world)) d$world <- NA_real_; d })
+write_fixture(do.call(rbind, lw), fx("logdens_world.csv"))
+
+writeLines(capture.output(sessionInfo()), fx("sessionInfo.txt"))
+cat("done\n")

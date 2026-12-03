@@ -12,7 +12,6 @@ publish.workspace = true
 [dependencies]
 lifex-core.workspace = true
 csv.workspace = true
-serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
