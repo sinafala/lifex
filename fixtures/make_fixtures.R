@@ -284,5 +284,47 @@ for (r in 1:200) {
 lw <- lapply(lw, function(d) { if (is.null(d$world)) d$world <- NA_real_; d })
 write_fixture(do.call(rbind, lw), fx("logdens_world.csv"))
 
+# ---------------------------------------------------------------------------------------------
+# A sequential chain on the synthetic file, for the replay test: run.e0.mcmc(nr.chains = 1,
+# parallel = FALSE, seed = 3), 200 iterations, every draw stored (R writes 15 digits).
+rsim <- tempfile()
+run.e0.mcmc(sex = "F", nr.chains = 1, iter = 200, thin = 1, output.dir = rsim, annual = TRUE,
+            start.year = 1905, present.year = 1958, wpp.year = 2019, my.e0.file = e0file,
+            my.locations.file = locfile, use.wpp.data = FALSE, seed = 3, parallel = FALSE,
+            verbose = FALSE)
+rd <- function(f) as.matrix(read.table(file.path(rsim, "mc1", f)))
+world <- cbind(rd("Triangle.txt"), rd("k.txt"), rd("z.txt"), rd("lambda.txt"), rd("lambda.k.txt"),
+               rd("lambda.z.txt"), rd("omega.txt"))
+wn <- c(paste0("Triangle_", 1:4), "k", "z", paste0("lambda_", 1:4), "lambda.k", "lambda.z", "omega")
+rep_rows <- list(data.frame(draw = rep(seq_len(nrow(world)), each = 13), country_code = NA_integer_,
+                            name = rep(wn, nrow(world)), value = as.vector(t(world))))
+for (code in smeta$regions$country_code) {
+    cm <- cbind(rd(paste0("Triangle.c_country", code, ".txt")), rd(paste0("k.c_country", code, ".txt")),
+                rd(paste0("z.c_country", code, ".txt")))
+    rep_rows[[length(rep_rows) + 1]] <- data.frame(draw = rep(seq_len(nrow(cm)), each = 6), country_code = code,
+        name = rep(c(paste0("Triangle.c_", 1:4), "k.c", "z.c"), nrow(cm)), value = as.vector(t(cm)))
+}
+write_fixture(do.call(rbind, rep_rows), fx("replay_synth.csv"))
+unlink(rsim, recursive = TRUE)
+
+# ---------------------------------------------------------------------------------------------
+# R's generators (RNGkind Mersenne-Twister, Inversion), for lifex's replay mode
+stopifnot(identical(RNGkind()[1:2], c("Mersenne-Twister", "Inversion")))
+rr <- list()
+add <- function(case, v) rr[[length(rr) + 1]] <<- data.frame(case = case, i = seq_along(v), value = v)
+set.seed(1); add("runif", runif(2000))
+set.seed(-5); add("runif_negative_seed", runif(700))
+set.seed(2); add("rnorm", rnorm(2000))
+set.seed(3); add("rexp", rexp(2000))
+set.seed(4); add("rgamma_0.5", rgamma(500, shape = 0.5)); add("rgamma_2_rate3", rgamma(500, 2, rate = 3))
+add("rgamma_20", rgamma(500, 20, rate = 0.7)); add("rgamma_3000", rgamma(500, 3000))
+set.seed(6)
+add("mixed", unlist(lapply(1:500, function(i) c(rexp(1), runif(1, 0, 10), rnorm(1, 2, 3), rgamma(1, 5, 2),
+                                                 runif(1, 4, 4), rnorm(1, 1, 0)))))
+qp <- c(1e-300, 1e-100, 1e-20, 1e-15, 1e-11, 1e-5, 0.01, 0.074, 0.075, 0.076, 0.3, 0.5, 0.7, 0.924,
+        0.925, 0.926, 0.99, 1 - 1e-10, 1 - 1e-15, runif(300))
+add("qnorm", qnorm(qp)); add("qnorm_p", qp)
+write_fixture(do.call(rbind, rr), fx("r_rng.csv"))
+
 writeLines(capture.output(sessionInfo()), fx("sessionInfo.txt"))
 cat("done\n")

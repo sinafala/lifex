@@ -13,5 +13,6 @@ pub mod mcmc;
 pub mod nmath;
 pub mod options;
 pub mod rng;
+pub mod rrng;
 pub mod samplers;
 pub mod spread;

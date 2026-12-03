@@ -1,10 +1,64 @@
 //! The samplers of bayesLife's MCMC: its slice sampler (Neal's stepping out and shrinkage, as in
 //! bayesLife's `slice.sampling`), and the truncated normal and gamma draws of `rnorm.trunc` and
 //! `rgamma.ltrunc`, with their rules when a draw keeps falling outside the bounds.
+//!
+//! Every draw goes through [`RandomSource`], which lifex's ChaCha20 streams and R's own generators
+//! ([`crate::rrng::RRng`], for the replay mode) both implement.  The wrappers follow R's C
+//! functions (`runif`, `rnorm`, `rexp`, `rgamma`), including when they draw nothing.
 
-use rand::Rng;
+use crate::rng::Stream;
+use crate::rrng::RRng;
 use rand_distr::{Distribution, Exp1, Gamma, Open01, StandardNormal};
 use thiserror::Error;
+
+/// A source of the basic random draws.
+pub trait RandomSource {
+    /// Whether the wrappers fuse `a + b * u` into one multiply-add, as R's C code compiled by
+    /// clang does on Apple Silicon (true for R's generators, so that the replay matches R).
+    const FUSED: bool = false;
+    /// A uniform draw on (0, 1) (R's `unif_rand()`).
+    fn unif(&mut self) -> f64;
+    /// A standard exponential draw (R's `exp_rand()`).
+    fn exp1(&mut self) -> f64;
+    /// A standard normal draw (R's `norm_rand()`).
+    fn std_normal(&mut self) -> f64;
+    /// A gamma draw with this shape and scale (R's C `rgamma(a, scale)`); NaN if invalid.
+    fn gamma_scale(&mut self, shape: f64, scale: f64) -> f64;
+}
+
+impl RandomSource for Stream {
+    fn unif(&mut self) -> f64 {
+        Open01.sample(self)
+    }
+    fn exp1(&mut self) -> f64 {
+        Exp1.sample(self)
+    }
+    fn std_normal(&mut self) -> f64 {
+        StandardNormal.sample(self)
+    }
+    fn gamma_scale(&mut self, shape: f64, scale: f64) -> f64 {
+        match Gamma::new(shape, scale) {
+            Ok(g) => g.sample(self),
+            Err(_) => f64::NAN,
+        }
+    }
+}
+
+impl RandomSource for RRng {
+    const FUSED: bool = true;
+    fn unif(&mut self) -> f64 {
+        self.unif_rand()
+    }
+    fn exp1(&mut self) -> f64 {
+        self.exp_rand()
+    }
+    fn std_normal(&mut self) -> f64 {
+        self.norm_rand()
+    }
+    fn gamma_scale(&mut self, shape: f64, scale: f64) -> f64 {
+        self.rgamma(shape, scale)
+    }
+}
 
 #[derive(Debug, Error, Clone, PartialEq)]
 pub enum SamplerError {
@@ -44,35 +98,60 @@ impl Events {
     }
 }
 
-/// A uniform draw on the open interval (0, 1), as R's `unif_rand()`.
+/// A uniform draw on (0, 1), as R's `unif_rand()`.
 #[inline]
-pub fn unif<R: Rng + ?Sized>(rng: &mut R) -> f64 {
-    Open01.sample(rng)
+pub fn unif<S: RandomSource + ?Sized>(rng: &mut S) -> f64 {
+    rng.unif()
 }
 
-/// R's `runif(1, a, b)`: `a` if `a == b`, else `a + (b - a) u`.
+/// R's `runif(1, a, b)`: `a` (without a draw) if `a == b`, else `a + (b - a) u`.
 #[inline]
-pub fn runif<R: Rng + ?Sized>(rng: &mut R, a: f64, b: f64) -> f64 {
-    if a == b { a } else { a + (b - a) * unif(rng) }
+pub fn runif<S: RandomSource + ?Sized>(rng: &mut S, a: f64, b: f64) -> f64 {
+    if a == b {
+        return a;
+    }
+    let u = rng.unif();
+    if S::FUSED {
+        (b - a).mul_add(u, a)
+    } else {
+        a + (b - a) * u
+    }
 }
 
-/// A standard exponential draw (R's `rexp(1)`).
+/// R's `rexp(1)`: `1 * exp_rand()`.
 #[inline]
-pub fn rexp<R: Rng + ?Sized>(rng: &mut R) -> f64 {
-    Exp1.sample(rng)
+pub fn rexp<S: RandomSource + ?Sized>(rng: &mut S) -> f64 {
+    rng.exp1()
 }
 
-/// A normal draw (R's `rnorm(1, mean, sd)`).
+/// R's `rnorm(1, mean, sd)`: `mean` (without a draw) if `sd == 0` or `mean` is not finite.
 #[inline]
-pub fn rnorm<R: Rng + ?Sized>(rng: &mut R, mean: f64, sd: f64) -> f64 {
-    let z: f64 = StandardNormal.sample(rng);
-    mean + sd * z
+pub fn rnorm<S: RandomSource + ?Sized>(rng: &mut S, mean: f64, sd: f64) -> f64 {
+    if sd == 0.0 || !mean.is_finite() {
+        return mean;
+    }
+    let z = rng.std_normal();
+    if S::FUSED {
+        sd.mul_add(z, mean)
+    } else {
+        mean + sd * z
+    }
 }
 
-/// A gamma draw with shape and rate (R's `rgamma(1, shape, rate = rate)`).
-pub fn rgamma<R: Rng + ?Sized>(rng: &mut R, shape: f64, rate: f64) -> Result<f64, SamplerError> {
-    let g = Gamma::new(shape, 1.0 / rate).map_err(|_| SamplerError::Gamma { shape, rate })?;
-    Ok(g.sample(rng))
+/// R's `rgamma(1, shape, rate = rate)`, which passes `scale = 1 / rate` to C.
+pub fn rgamma<S: RandomSource + ?Sized>(
+    rng: &mut S,
+    shape: f64,
+    rate: f64,
+) -> Result<f64, SamplerError> {
+    if !(shape > 0.0 && rate > 0.0 && shape.is_finite() && rate.is_finite()) {
+        return Err(SamplerError::Gamma { shape, rate });
+    }
+    let v = rng.gamma_scale(shape, 1.0 / rate);
+    if v.is_nan() {
+        return Err(SamplerError::Gamma { shape, rate });
+    }
+    Ok(v)
 }
 
 /// bayesLife's `slice.sampling(x0, fun, width, low, up, maxit = 50)`, a slightly modified version
@@ -83,8 +162,8 @@ pub fn rgamma<R: Rng + ?Sized>(rng: &mut R, shape: f64, rate: f64) -> Result<f64
 /// `maxit - 1` times in all (split at random between the two ends) while its ends lie inside
 /// `[low, up]` and inside the slice, clipped to `[low, up]`, and then shrunk towards `x0` until a
 /// point inside the slice is drawn.  Returns `x0` if the clipped interval is empty.
-pub fn slice_sample<R, F>(
-    rng: &mut R,
+pub fn slice_sample<S, F>(
+    rng: &mut S,
     x0: f64,
     mut logf: F,
     width: f64,
@@ -93,7 +172,7 @@ pub fn slice_sample<R, F>(
     maxit: usize,
 ) -> Result<f64, SamplerError>
 where
-    R: Rng + ?Sized,
+    S: RandomSource + ?Sized,
     F: FnMut(f64) -> f64,
 {
     let gx0 = logf(x0);
@@ -154,8 +233,8 @@ where
 /// This keeps bayesLife's rule exactly, including its edge: the counter is tested after the
 /// loop, so when the 10th draw is the first inside the bounds, R still replaces it by `high`
 /// (and warns).  Each replacement is counted in `events`.
-pub fn rnorm_trunc<R: Rng + ?Sized>(
-    rng: &mut R,
+pub fn rnorm_trunc<S: RandomSource + ?Sized>(
+    rng: &mut S,
     mean: f64,
     sd: f64,
     low: f64,
@@ -178,19 +257,18 @@ pub fn rnorm_trunc<R: Rng + ?Sized>(
 
 /// bayesLife's `rgamma.ltrunc(shape, rate, low)`: gamma draws until one is at least `low`, at
 /// most 10, with the same edge as [`rnorm_trunc`] (after 10 draws the value is `low`).
-pub fn rgamma_ltrunc<R: Rng + ?Sized>(
-    rng: &mut R,
+pub fn rgamma_ltrunc<S: RandomSource + ?Sized>(
+    rng: &mut S,
     shape: f64,
     rate: f64,
     low: f64,
     events: &mut Events,
 ) -> Result<f64, SamplerError> {
     const MAXIT: usize = 10;
-    let g = Gamma::new(shape, 1.0 / rate).map_err(|_| SamplerError::Gamma { shape, rate })?;
     let mut temp = -999.0;
     let mut i = 1;
     while temp < low && i <= MAXIT {
-        temp = g.sample(rng);
+        temp = rgamma(rng, shape, rate)?;
         i += 1;
     }
     if i > MAXIT {

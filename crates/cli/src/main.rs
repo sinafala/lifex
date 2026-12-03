@@ -109,6 +109,37 @@ enum Cmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// The replay mode: one chain with R's generators, as R's
+    /// `run.e0.mcmc(nr.chains = 1, parallel = FALSE, seed = SEED)` runs it; with --r-chain, the
+    /// comparison with that R chain, draw by draw.
+    Replay {
+        #[arg(long)]
+        e0: PathBuf,
+        #[arg(long)]
+        start: i32,
+        #[arg(long)]
+        present: i32,
+        /// R's seed (set.seed).
+        #[arg(long)]
+        seed: i32,
+        #[arg(long)]
+        iter: u64,
+        #[arg(long, default_value_t = 1)]
+        thin: u64,
+        #[arg(long, value_enum, default_value_t = KernelArg::Exact)]
+        kernel: KernelArg,
+        /// lambda_k's starting value, as R's mcmc.options = list(lambda.k = list(ini = ...)).
+        #[arg(long)]
+        ini_lambda_k: Option<f64>,
+        /// An R chain folder (mc1) of the same run, to compare with.
+        #[arg(long)]
+        r_chain: Option<PathBuf>,
+        /// Relative difference above which two draws differ (R writes 15 digits).
+        #[arg(long, default_value_t = 1e-13)]
+        tol: f64,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Geweke's joint-distribution test of the sweep on synthetic data.
     Geweke {
         #[arg(long, default_value_t = 400_000)]
@@ -237,6 +268,64 @@ fn check_prepared(p: &Prepared, r_dldata: &Path) -> Res<()> {
     } else {
         Err("the prepared data differ".into())
     }
+}
+
+fn rel(a: f64, b: f64) -> f64 {
+    if a == b {
+        0.0
+    } else if b == 0.0 {
+        (a - b).abs()
+    } else {
+        ((a - b) / b).abs()
+    }
+}
+
+/// Compares a replayed chain with R's, stored draw by stored draw: the draws agree while every
+/// parameter is within `tol` (relative) of R's 15-digit value.
+fn compare_replay(d: &lifex_core::mcmc::Draws, dir: &Path, codes: &[i64], tol: f64) -> Res<()> {
+    let (rw, rc) = lifex_io::read_r_chain(dir, codes)?;
+    let n = d.len().min(rw.len());
+    let c = codes.len();
+    let mut max_agree = 0.0f64;
+    let mut first_diff: Option<(usize, String, f64, f64)> = None;
+    for k in 0..n {
+        let mut worst = (0.0f64, String::new(), 0.0, 0.0);
+        for (j, name) in lifex_core::mcmc::WORLD_NAMES.iter().enumerate() {
+            let r = rel(d.world[k][j], rw[k][j]);
+            if r > worst.0 {
+                worst = (r, name.to_string(), d.world[k][j], rw[k][j]);
+            }
+        }
+        for (cj, code) in codes.iter().enumerate() {
+            let ours = &d.countries[k * c + cj];
+            let theirs = &rc[cj][k];
+            for (j, name) in lifex_core::mcmc::COUNTRY_NAMES.iter().enumerate() {
+                let r = rel(ours[j], theirs[j]);
+                if r > worst.0 {
+                    worst = (r, format!("{name} of {code}"), ours[j], theirs[j]);
+                }
+            }
+        }
+        if worst.0 > tol {
+            first_diff = Some((k, worst.1, worst.2, worst.3));
+            break;
+        }
+        max_agree = max_agree.max(worst.0);
+    }
+    match first_diff {
+        None => println!(
+            "replay agrees with R on all {n} stored draws (iterations 1 to {}): every parameter \
+             within {max_agree:.2e} of R's 15-digit values",
+            d.iters[n - 1]
+        ),
+        Some((k, name, a, b)) => println!(
+            "replay agrees with R on stored draws 1 to {k} (iterations 1 to {}), within \
+             {max_agree:.2e}; at iteration {} {name} is {a:e} in lifex, {b:e} in R",
+            d.iters[k.saturating_sub(1)],
+            d.iters[k]
+        ),
+    }
+    Ok(())
 }
 
 fn run(cli: Cli) -> Res<()> {
@@ -378,6 +467,45 @@ fn run(cli: Cli) -> Res<()> {
                     )?;
                 }
                 eprintln!("chains written to {}", out.display());
+            }
+            Ok(())
+        }
+        Cmd::Replay {
+            e0,
+            start,
+            present,
+            seed,
+            iter,
+            thin,
+            kernel: k,
+            ini_lambda_k,
+            r_chain,
+            tol,
+            out,
+        } => {
+            let p = load(&e0, start, present)?;
+            let model = Model::new(&p, &Options::annual());
+            let o = lifex_core::mcmc::run_chain_replay(
+                &model,
+                seed,
+                iter,
+                thin,
+                kernel(k),
+                ini_lambda_k,
+            )?;
+            eprintln!(
+                "replay: {} countries, {iter} iterations in {:.2} s ({:.4} ms per iteration), {} kernel; {:?}",
+                p.n_countries(),
+                o.seconds,
+                o.seconds / (iter - 1) as f64 * 1e3,
+                kernel_name(k),
+                o.events
+            );
+            if let Some(out) = &out {
+                lifex_io::write_draws(out, &[&o.draws], &p.codes)?;
+            }
+            if let Some(dir) = r_chain {
+                compare_replay(&o.draws, &dir, &p.codes, tol)?;
             }
             Ok(())
         }

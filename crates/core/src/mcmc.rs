@@ -21,8 +21,10 @@ use crate::dl::{
 use crate::nmath::{dnorm, pnorm};
 use crate::options::{CountryBounds, Options};
 use crate::rng::{Slot, Stream, stream};
+use crate::rrng::RRng;
 use crate::samplers::{
-    Events, SamplerError, rgamma, rgamma_ltrunc, rnorm, rnorm_trunc, runif, slice_sample, unif,
+    Events, RandomSource, SamplerError, rgamma, rgamma_ltrunc, rnorm, rnorm_trunc, runif,
+    slice_sample, unif,
 };
 use rayon::prelude::*;
 
@@ -192,13 +194,23 @@ pub fn scale_triangle(t: [f64; 4], lim: [f64; 2]) -> [f64; 4] {
 /// ranges (their midpoints when there is one chain), the country parameters from their starting
 /// normal distributions, clamped to the bounds, with each Delta vector scaled into the sum limits.
 pub fn initial_state(model: &Model, seed: u64, chain: usize, nr_chains: usize) -> State {
-    let o = &model.opts;
     let mut rng = stream(seed, chain, Slot::Init);
+    initial_state_with(model, &mut rng, nr_chains)
+}
+
+/// [`initial_state`] from a given source, in R's order of draws (D1 for every country, then D2,
+/// D3, D4, k and z), so that with R's generators it gives R's starting values.
+pub fn initial_state_with<S: RandomSource + ?Sized>(
+    model: &Model,
+    rng: &mut S,
+    nr_chains: usize,
+) -> State {
+    let o = &model.opts;
     let mut ini = |low: f64, up: f64| -> f64 {
         if nr_chains == 1 {
             (low + up) / 2.0
         } else {
-            runif(&mut rng, low, up)
+            runif(rng, low, up)
         }
     };
     let triangle: [f64; 4] =
@@ -223,7 +235,7 @@ pub fn initial_state(model: &Model, seed: u64, chain: usize, nr_chains: usize) -
     for i in 0..4 {
         for (j, p) in countries.iter_mut().enumerate() {
             let b = &model.bounds[j];
-            p[i] = rnorm(&mut rng, o.triangle_c.ini_mean[i], o.triangle_c.ini_sd[i])
+            p[i] = rnorm(rng, o.triangle_c.ini_mean[i], o.triangle_c.ini_sd[i])
                 .max(b.low[i])
                 .min(b.up[i]);
         }
@@ -234,13 +246,13 @@ pub fn initial_state(model: &Model, seed: u64, chain: usize, nr_chains: usize) -
     }
     for (j, p) in countries.iter_mut().enumerate() {
         let b = &model.bounds[j];
-        p[4] = rnorm(&mut rng, o.k_c.ini_mean[0], o.k_c.ini_sd[0])
+        p[4] = rnorm(rng, o.k_c.ini_mean[0], o.k_c.ini_sd[0])
             .max(b.low[4])
             .min(b.up[4]);
     }
     for (j, p) in countries.iter_mut().enumerate() {
         let b = &model.bounds[j];
-        p[5] = rnorm(&mut rng, o.z_c.ini_mean[0], o.z_c.ini_sd[0])
+        p[5] = rnorm(rng, o.z_c.ini_mean[0], o.z_c.ini_sd[0])
             .max(b.low[5])
             .min(b.up[5]);
     }
@@ -268,7 +280,7 @@ pub fn prepare_country_work(work: &mut FastWork, data: &CountryData, omega: f64,
 /// truncated to those bounds.  For k and z the bounds are the country bounds and the priors are
 /// N(world k, 1 / lambda_k) and N(world z, 1 / lambda_z).
 #[allow(clippy::too_many_arguments)]
-pub fn country_coordinate(
+pub fn country_coordinate<S: RandomSource + ?Sized>(
     i: usize,
     x0: f64,
     dlx: &DlPars,
@@ -276,7 +288,7 @@ pub fn country_coordinate(
     opts: &Options,
     bounds: &CountryBounds,
     data: &CountryData,
-    rng: &mut Stream,
+    rng: &mut S,
     work: &mut FastWork,
     kernel: Kernel,
 ) -> Result<f64, SamplerError> {
@@ -334,13 +346,13 @@ pub fn country_coordinate(
 /// One country's update (bayesLife's `Triangle.k.z.c.update`), followed by its term of omega's
 /// sum of squares.  Uses only the country's own stream.
 #[allow(clippy::too_many_arguments)]
-pub fn update_country(
+pub fn update_country<S: RandomSource + ?Sized>(
     pars: &mut DlPars,
     world: &World,
     opts: &Options,
     bounds: &CountryBounds,
     data: &CountryData,
-    rng: &mut Stream,
+    rng: &mut S,
     work: &mut FastWork,
     kernel: Kernel,
     events: &mut Events,
@@ -408,12 +420,12 @@ fn k_mass_pow(model: &Model, k: f64, lambda_k_sqrt: f64) -> f64 {
 /// One slice update of world D_i, with the other three at `current` (bayesLife's
 /// `update.mcmc.parameters`, first block): bounds narrowed by the sum limits, a truncated-normal
 /// prior on them, and the countries' D_i around it.
-pub fn world_triangle_coordinate(
+pub fn world_triangle_coordinate<S: RandomSource + ?Sized>(
     model: &Model,
     state: &State,
     i: usize,
     current: &[f64; 4],
-    rng: &mut Stream,
+    rng: &mut S,
 ) -> Result<f64, SamplerError> {
     let o = &model.opts;
     let lim = o.sum_triangle_lim;
@@ -438,10 +450,10 @@ pub fn world_triangle_coordinate(
 }
 
 /// The world D1..D4, repeated up to 50 times until their sum is within the limits.
-pub fn step_world_triangle(
+pub fn step_world_triangle<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
-    rng: &mut Stream,
+    rng: &mut S,
     events: &mut Events,
 ) -> Result<(), SamplerError> {
     let lim = model.opts.sum_triangle_lim;
@@ -471,10 +483,10 @@ pub fn step_world_triangle(
 /// World k: an independence Metropolis-Hastings step.  The proposal is the conjugate normal
 /// given the countries' k, truncated to k's prior bounds by `rnorm.trunc`; it is accepted with
 /// the ratio of the countries' truncation constants, (par.integral(k') / par.integral(k))^-C.
-pub fn step_world_k(
+pub fn step_world_k<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
-    rng: &mut Stream,
+    rng: &mut S,
     events: &mut Events,
 ) -> Result<(), SamplerError> {
     let o = &model.opts;
@@ -496,10 +508,10 @@ pub fn step_world_k(
 }
 
 /// World z: one slice update.
-pub fn step_world_z(
+pub fn step_world_z<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
-    rng: &mut Stream,
+    rng: &mut S,
 ) -> Result<(), SamplerError> {
     let o = &model.opts;
     let par_c = column(&state.countries, 5);
@@ -569,11 +581,11 @@ pub fn step_countries(
 
 /// Omega: a Gibbs step, 1 / omega^2 ~ Gamma(psi.shape, rate ss / 2) truncated below at 0.01.
 /// This is the full conditional of omega under a uniform prior on (0, 10].
-pub fn step_omega(
+pub fn step_omega<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
     ss: f64,
-    rng: &mut Stream,
+    rng: &mut S,
     events: &mut Events,
 ) -> Result<(), SamplerError> {
     let prec = rgamma_ltrunc(rng, model.psi_shape, 0.5 * ss, 0.01, events)?;
@@ -582,11 +594,11 @@ pub fn step_omega(
 }
 
 /// lambda_i (i = 0..3, the precisions of the countries' D_i): one slice update on (0, inf).
-pub fn step_lambda(
+pub fn step_lambda<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
     i: usize,
-    rng: &mut Stream,
+    rng: &mut S,
 ) -> Result<(), SamplerError> {
     let o = &model.opts;
     let par_c = column(&state.countries, i);
@@ -610,10 +622,10 @@ pub fn step_lambda(
 
 /// lambda_k: an independence Metropolis-Hastings step with the conjugate gamma proposal,
 /// accepted with the ratio of the countries' truncation constants.
-pub fn step_lambda_k(
+pub fn step_lambda_k<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
-    rng: &mut Stream,
+    rng: &mut S,
 ) -> Result<(), SamplerError> {
     let o = &model.opts;
     let cf = model.n_countries() as f64;
@@ -634,10 +646,10 @@ pub fn step_lambda_k(
 }
 
 /// lambda_z: one slice update on (0, inf).
-pub fn step_lambda_z(
+pub fn step_lambda_z<S: RandomSource + ?Sized>(
     model: &Model,
     state: &mut State,
-    rng: &mut Stream,
+    rng: &mut S,
 ) -> Result<(), SamplerError> {
     let o = &model.opts;
     let par_c = column(&state.countries, 5);
@@ -743,6 +755,89 @@ pub fn run_chain(
     let t0 = std::time::Instant::now();
     for iter in 2..=niter {
         sweep(model, &mut state, &mut rng, &mut work, cfg, &mut events)?;
+        if iter % thin == 0 || iter == niter {
+            draws.push(iter, &state);
+        }
+    }
+    Ok(ChainOutput {
+        draws,
+        last: state,
+        events,
+        seconds: t0.elapsed().as_secs_f64(),
+    })
+}
+
+/// One iteration with a single random source for every step, the countries updated in order:
+/// the order of draws of R bayesLife's sequential sampler.
+pub fn sweep_shared<S: RandomSource + ?Sized>(
+    model: &Model,
+    state: &mut State,
+    rng: &mut S,
+    work: &mut [FastWork],
+    kernel: Kernel,
+    events: &mut Events,
+) -> Result<(), SamplerError> {
+    step_world_triangle(model, state, rng, events)?;
+    step_world_k(model, state, rng, events)?;
+    step_world_z(model, state, rng)?;
+    let world = state.world;
+    let mut ss = 0.0;
+    for (j, pars) in state.countries.iter_mut().enumerate() {
+        ss += update_country(
+            pars,
+            &world,
+            &model.opts,
+            &model.bounds[j],
+            &model.data[j],
+            rng,
+            &mut work[j],
+            kernel,
+            events,
+        )?;
+    }
+    step_omega(model, state, ss, rng, events)?;
+    for i in 0..4 {
+        step_lambda(model, state, i, rng)?;
+    }
+    step_lambda_k(model, state, rng)?;
+    step_lambda_z(model, state, rng)?;
+    Ok(())
+}
+
+/// The replay mode (scoping plan, section 6.4): one chain with R's generators seeded as
+/// `set.seed(seed)`, starting values drawn as R draws them for a single chain (the world
+/// parameters at the midpoints of their starting ranges, the countries' from R's normals), and
+/// R's order of draws.  With the exact kernel it reproduces
+/// `run.e0.mcmc(nr.chains = 1, parallel = FALSE, seed = seed)` draw by draw, until a rounding
+/// difference changes one comparison.
+///
+/// `ini_lambda_k`, if given, replaces lambda_k's starting value, as
+/// `mcmc.options = list(lambda.k = list(ini = ...))` does in R (it draws nothing).
+pub fn run_chain_replay(
+    model: &Model,
+    seed: i32,
+    niter: u64,
+    thin: u64,
+    kernel: Kernel,
+    ini_lambda_k: Option<f64>,
+) -> Result<ChainOutput, SamplerError> {
+    let mut rng = RRng::set_seed(seed);
+    let mut init = initial_state_with(model, &mut rng, 1);
+    if let Some(v) = ini_lambda_k {
+        init.world.lambda_k = v;
+    }
+    let c = model.n_countries();
+    let mut work = vec![FastWork::default(); c];
+    let mut state = init;
+    let mut draws = Draws {
+        n_countries: c,
+        ..Default::default()
+    };
+    draws.push(1, &state);
+    let mut events = Events::default();
+    let t0 = std::time::Instant::now();
+    for iter in 2..=niter {
+        sweep_shared(model, &mut state, &mut rng, &mut work, kernel, &mut events)?;
         if iter % thin == 0 || iter == niter {
             draws.push(iter, &state);
         }

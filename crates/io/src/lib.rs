@@ -173,6 +173,65 @@ pub fn read_r_chain_start(dir: &Path, codes: &[i64]) -> Result<State, IoError> {
     Ok(State { world, countries })
 }
 
+/// Every stored draw of an R bayesLife chain folder (`mc1`, ...): the world parameters in the
+/// order of `WORLD_NAMES` and each country's parameters, for the countries `codes`.  R writes 15
+/// significant digits.
+pub fn read_r_chain(
+    dir: &Path,
+    codes: &[i64],
+) -> Result<(Vec<[f64; 13]>, Vec<Vec<[f64; 6]>>), IoError> {
+    let rows = |name: &str, n: usize| -> Result<Vec<Vec<f64>>, IoError> {
+        let p = dir.join(name);
+        let text = std::fs::read_to_string(&p).map_err(file_err(&p))?;
+        text.lines()
+            .map(|l| {
+                let v: Result<Vec<f64>, IoError> = l
+                    .split_whitespace()
+                    .map(|x| parse_r_number(x).map_err(|e| format_err(&p, e)))
+                    .collect();
+                let v = v?;
+                if v.len() != n {
+                    return Err(format_err(&p, format!("expected {n} values per row")));
+                }
+                Ok(v)
+            })
+            .collect()
+    };
+    let tri = rows("Triangle.txt", 4)?;
+    let lam = rows("lambda.txt", 4)?;
+    let one = |name: &str| -> Result<Vec<f64>, IoError> {
+        Ok(rows(name, 1)?.into_iter().map(|v| v[0]).collect())
+    };
+    let (k, z, lk, lz, om) = (
+        one("k.txt")?,
+        one("z.txt")?,
+        one("lambda.k.txt")?,
+        one("lambda.z.txt")?,
+        one("omega.txt")?,
+    );
+    let n = tri.len();
+    let world: Vec<[f64; 13]> = (0..n)
+        .map(|d| {
+            [
+                tri[d][0], tri[d][1], tri[d][2], tri[d][3], k[d], z[d], lam[d][0], lam[d][1],
+                lam[d][2], lam[d][3], lk[d], lz[d], om[d],
+            ]
+        })
+        .collect();
+    let mut countries = Vec::with_capacity(codes.len());
+    for code in codes {
+        let t = rows(&format!("Triangle.c_country{code}.txt"), 4)?;
+        let kc = one(&format!("k.c_country{code}.txt"))?;
+        let zc = one(&format!("z.c_country{code}.txt"))?;
+        countries.push(
+            (0..t.len())
+                .map(|d| [t[d][0], t[d][1], t[d][2], t[d][3], kc[d], zc[d]])
+                .collect(),
+        );
+    }
+    Ok((world, countries))
+}
+
 /// Writes chains as two CSV files: `world.csv` (chain, iter and the world parameters) and
 /// `countries.csv` (chain, iter, country_code and the country parameters).  Numbers are written
 /// in Rust's shortest form that reads back into the same double.
