@@ -7,6 +7,8 @@
 #            <chains folder> [<chains folder> ...]
 # With GAP=own, lifex estimates the gap model itself (no --gap-estimates); R's estimates are still
 # computed, and lifex's are compared with them value by value (gap_parity.csv in <outdir>).
+# lifex's Raftery-Lewis result on R's chains is compared with the R driver's last check
+# (raftery_parity.csv).
 # Each run's chains are looked for as <chains folder>/<run> in the folders given, in order.
 set -uo pipefail
 res=$1; out=$2; patches=$3; shift 3
@@ -26,6 +28,8 @@ for d in "$res"/*/; do
     [ "${GAP:-r}" = own ] && gaparg=()
     if target/release/lifex forecast-from-r --e0 "$d/female.tsv" --male "$d/male.tsv" --settings "$d/settings.json" \
         --r-sim "$sim" "${gaparg[@]}" --threads 3 --out "$out/$run" > "$out/$run/lifex.log" 2>&1; then
+        [ -f "$out/$run/raftery.csv" ] && python3 -I bench/compare_raftery.py "$d/diagnostics.csv" \
+            "$out/$run/raftery.csv" "$run" "$out/raftery_parity.csv"
         if [ "${GAP:-r}" = own ]; then
             python3 -I bench/compare_gap_estimates.py "$out/$run/r_gap_estimates.csv" "$out/$run/gap_estimates.csv" \
                 "$run" "$out/gap_parity.csv"

@@ -173,6 +173,12 @@ enum Cmd {
         seed: Option<i32>,
         #[arg(long)]
         out: PathBuf,
+        /// MDMx's rates for MortCast (see run-job): MortCast's schedules for the median forecast.
+        #[arg(long)]
+        rates: Option<PathBuf>,
+        /// codes.csv (pop, country_code); default: beside --e0.
+        #[arg(long)]
+        codes: Option<PathBuf>,
     },
     /// One of MDMx's bayesLife runs done by lifex alone (chains, MDMx's convergence loop, the
     /// added populations, the gap model and the forecast), writing MDMx's files.
@@ -189,6 +195,13 @@ enum Cmd {
         threads: usize,
         #[arg(long)]
         out: PathBuf,
+        /// MDMx's rates for MortCast (rates.csv: pop, sex, year, age, mx): with it, MortCast's
+        /// schedules for the median forecast are written to <out>/mortcast/mx.csv.
+        #[arg(long)]
+        rates: Option<PathBuf>,
+        /// codes.csv (pop, country_code); default: beside --e0.
+        #[arg(long)]
+        codes: Option<PathBuf>,
     },
     /// MortCast 2.8-0's schedules for an MDMx work folder (rates.csv, e0.csv -> mx.csv), as
     /// R/mortcast_schedules.R makes them.
@@ -395,6 +408,8 @@ struct JobSettings {
     extra: Vec<i64>,
     e0_lower: f64,
     e0_max_tries: usize,
+    #[serde(default = "job::diag_thin")]
+    diag_thin: u64,
 }
 
 fn read_estimates(path: &Path) -> Res<lifex_core::gap::GapEstimates> {
@@ -428,6 +443,32 @@ fn read_estimates(path: &Path) -> Res<lifex_core::gap::GapEstimates> {
         eq2_sigma_substituted: false,
         tlm_iterations: 0,
     })
+}
+
+/// Reads a `forecasts.csv` written by lifex (country_code, sex, year, median, q10, q90, q025, q975).
+fn read_forecast_rows(path: &Path) -> Res<Vec<lifex_core::forecast::ForecastRow>> {
+    let mut rdr = csv::Reader::from_path(path)?;
+    let mut out = Vec::new();
+    for r in rdr.records() {
+        let r = r?;
+        let sex: &'static str = match &r[1] {
+            "female" => "female",
+            "male" => "male",
+            "both" => "both",
+            other => return Err(format!("{}: sex '{other}'", path.display()).into()),
+        };
+        let mut q = [0.0; 5];
+        for (k, v) in q.iter_mut().enumerate() {
+            *v = lifex_io::parse_r_number(&r[3 + k])?;
+        }
+        out.push(lifex_core::forecast::ForecastRow {
+            code: lifex_io::parse_r_number(&r[0])? as i64,
+            sex,
+            year: lifex_io::parse_r_number(&r[2])? as i32,
+            q,
+        });
+    }
+    Ok(out)
 }
 
 /// Writes the gap model's estimates as `read_estimates` reads them (and as
@@ -503,6 +544,37 @@ fn forecast_from_r(
     let read: Vec<lifex_io::RChain> = (1..=s.nr_chains)
         .map(|ch| lifex_io::read_r_chain(&r_sim.join(format!("mc{ch}")), &p.codes))
         .collect::<Result<_, _>>()?;
+    // Raftery-Lewis on R's chains of the world fit, as MDMx's driver reports it at its last check
+    // (e0.diagnose(thin = diag_thin, burnin)); bayesLife stores draws at iterations 1, thin, 2 thin...
+    let ne = p.n_estimation;
+    let rl_draws: Vec<lifex_core::mcmc::Draws> = read
+        .iter()
+        .map(|(world, countries)| {
+            let n = world.len();
+            let mut d = lifex_core::mcmc::Draws {
+                iters: (0..n)
+                    .map(|k| if k == 0 { 1 } else { k as u64 * s.thin })
+                    .collect(),
+                world: world.clone(),
+                countries: Vec::with_capacity(n * ne),
+                n_countries: ne,
+            };
+            for k in 0..n {
+                for c in countries.iter().take(ne) {
+                    d.countries.push(c[k]);
+                }
+            }
+            d
+        })
+        .collect();
+    let rl_refs: Vec<&lifex_core::mcmc::Draws> = rl_draws.iter().collect();
+    let rl = lifex_core::raftery::e0_diagnose(
+        &rl_refs,
+        &p.codes[..ne],
+        s.burnin,
+        s.diag_thin,
+        &lifex_core::raftery::RafteryOptions::default(),
+    );
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
@@ -528,6 +600,22 @@ fn forecast_from_r(
     let (rows, low) = summarise(&chains, s.origin, s.end_year);
     std::fs::create_dir_all(out)?;
     write_estimates(&out.join("gap_estimates.csv"), &est)?;
+    {
+        let mut f = File::create(out.join("raftery.csv"))?;
+        writeln!(f, "raftery_ok,raftery_iter_needed,note")?;
+        match &rl {
+            Ok(d) => writeln!(
+                f,
+                "{},{:e},",
+                if d.green { "TRUE" } else { "FALSE" },
+                d.iter_needed
+            )?,
+            Err(e) => match e.mdmx_note() {
+                Some(note) => writeln!(f, "FALSE,NA,{note}")?,
+                None => writeln!(f, "NA,NA,error: {e}")?,
+            },
+        }
+    }
     let mut f = File::create(out.join("forecasts.csv"))?;
     writeln!(f, "country_code,sex,year,median,q10,q90,q025,q975")?;
     for r in &rows {
@@ -771,24 +859,46 @@ fn run(cli: Cli) -> Res<()> {
             main_only,
             seed,
             out,
-        } => forecast_from_r(
-            &e0,
-            &male,
-            &settings,
-            &r_sim,
-            gap_estimates.as_deref(),
-            threads,
-            main_only,
-            seed,
-            &out,
-        ),
+            rates,
+            codes,
+        } => {
+            forecast_from_r(
+                &e0,
+                &male,
+                &settings,
+                &r_sim,
+                gap_estimates.as_deref(),
+                threads,
+                main_only,
+                seed,
+                &out,
+            )?;
+            if let Some(r) = rates {
+                let codes = codes.unwrap_or_else(|| e0.with_file_name("codes.csv"));
+                let s: JobSettings = serde_json::from_str(&std::fs::read_to_string(&settings)?)?;
+                let rows = read_forecast_rows(&out.join("forecasts.csv"))?;
+                mortcast_cmd::schedules_after_forecast(&rows, s.origin, &codes, &r, &out)?;
+            }
+            Ok(())
+        }
         Cmd::RunJob {
             e0,
             male,
             settings,
             threads,
             out,
-        } => job::run_job(&e0, &male, &settings, threads, &out),
+            rates,
+            codes,
+        } => {
+            job::run_job(&e0, &male, &settings, threads, &out)?;
+            if let Some(r) = rates {
+                let codes = codes.unwrap_or_else(|| e0.with_file_name("codes.csv"));
+                let s: JobSettings = serde_json::from_str(&std::fs::read_to_string(&settings)?)?;
+                let rows = read_forecast_rows(&out.join("forecasts.csv"))?;
+                mortcast_cmd::schedules_after_forecast(&rows, s.origin, &codes, &r, &out)?;
+            }
+            Ok(())
+        }
         Cmd::Geweke {
             draws,
             seed,

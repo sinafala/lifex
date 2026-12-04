@@ -21,8 +21,8 @@ fix as a named option. Neither changes anything else.
 | [bayesTFR #16](https://github.com/PPgp/bayesTFR/issues/16) | The saved random-number state is never restored | See bayesLife #14 | | design |
 | [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | Documentation: a_x's default averages over every input year; `mortcast()` meets the target e0 in its own life table | `mortcast::AxIndex::All` is MortCast's default; e0 is met to 0.01 years in MortCast's life table (`lifetable`: a0 by Andreev-Kingkade, a_x = 0.5, the open interval at the last age), documented on both | `AxIndex::Last` (MDMx's `ax.index = ncol(mx)`; `lifex mortcast --ax-index last`, the default of the command, which mirrors MDMx's script) | ported (documentation) |
 | [MortCast #7](https://github.com/PPgp/MortCast/issues/7) | `mortcast()`: an unreachable target e0 gives schedules stuck at a ceiling with no warning | `UnreachableTarget::Ceiling`: the schedule at the bound of k, silently, after `LC`'s one retry; lifex's result also carries each year's k, e0 reached and status | `UnreachableTarget::Report` (the shortfall per year and sex; `--unreachable report` writes `shortfall.csv`) and `UnreachableTarget::Error` (MDMx's BL-22) | ported |
-| [MortCast #8](https://github.com/PPgp/MortCast/issues/8) | `life.table()`: `abridged = TRUE` by default gives a wrong e0 for single-year rates | `lifetable::life_table` ports `life.table()` (both kinds, the `open.age` truncation) but has no default: the caller says whether the rates are abridged | — | ported (no default) |
-| [MortCast #9](https://github.com/PPgp/MortCast/issues/9) | `leecarter.estimate()`: a zero or missing rate stops with an uninformative error | The same inputs are refused (any rate not finite and positive), with `MortcastError::Rate` naming the sex, age and period (`lifex mortcast`: the population and year); a b_x that is NaN for another reason (k_t zero in every period) stops as R does, with `BxUndefined` | — | ported |
+| [MortCast #8](https://github.com/PPgp/MortCast/issues/8) | `life.table()`: `abridged = TRUE` by default gives a wrong e0 for single-year rates | `lifetable::life_table` ports `life.table()` (both kinds, the `open.age` truncation) but has no default: the caller says whether the rates are abridged | none | ported (no default) |
+| [MortCast #9](https://github.com/PPgp/MortCast/issues/9) | `leecarter.estimate()`: a zero or missing rate stops with an uninformative error | The same inputs are refused (any rate not finite and positive), with `MortcastError::Rate` naming the sex, age and period (`lifex mortcast`: the population and year); a b_x that is NaN for another reason (k_t zero in every period) stops as R does, with `BxUndefined` | none | ported |
 
 Two further behaviours of bayesLife that lifex reproduces and records, found while porting:
 
@@ -38,3 +38,32 @@ Two further behaviours of bayesLife that lifex reproduces and records, found whi
   rows that is 1.1 GB per evaluation and 93 evaluations, about 26 s in all; with a constant scale
   model every entry of the product is the same sum, which lifex computes once (the same bits).
   This is hett's, not bayesLife's, and has not been reported.
+
+## Further behaviours found while porting MortCast, coda and bayesTFR
+
+lifex's own notes, kept here for its users. They have not been reported upstream and will not be
+(Sam, December 2026: no further upstream work).
+
+* MortCast #7 has a second side: a target e0 below the e0 of the highest-mortality schedule
+  `.kranges()` allows is met just as silently, by the schedule at that bound. lifex reports both
+  sides (`mortcast::TargetStatus::AboveCeiling` and `BelowFloor`).
+* MortCast's `LCEoKtC` bisects on k with no limit on its iterations: if the interval can no longer
+  be split while the schedule's e0 is still more than 0.01 years from the target, R's loop does not
+  return. lifex stops with `MortcastError::BisectionStalled`.
+* A target e0 that is NaN stops `mortcast()` (with the rotation) with a message about something
+  else, "number of items to replace is not a multiple of replacement length" (checked with
+  wpp2019's rates).
+* MortCast's abridged life table (`doLifeTable`) reads an uninitialised correction factor when it
+  has fewer than seven age groups; lifex's `lifetable::life_table_abridged_into` refuses such
+  tables.
+* bayesTFR's `tfr.raftery.diag` stops with "Problem in e0.raftery.diag" not only when the chains
+  are shorter than the method's minimum but also when a block has a single non-constant
+  parameter left (coda loses the name of a one-column matrix); MDMx's driver records both as "too
+  few draws".
+* coda's `raftery.diag` can run out of draws in its search for the thinning; R then stops inside
+  `table()` with "all arguments must have the same length". lifex returns
+  `raftery::RlError::Exhausted`.
+* data.table's `fwrite`, which MDMx's R scripts use, writes 15 significant digits with its own
+  rounding, which differs from `sprintf("%.15g")` in the last digit for some values (313 of 3,880
+  in one test). Parity checks therefore compare R's results written with 17 digits
+  (`bench/r_mortcast_17.R`), or read the very file R read.

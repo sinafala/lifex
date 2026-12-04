@@ -164,3 +164,73 @@ pub fn run(a: MortcastArgs) -> Res<()> {
     );
     Ok(())
 }
+
+/// MDMx's first call of `R/mortcast_schedules.R` after a bayesLife run
+/// (`mdmx.bayeslife.schedules`): the targets are the forecast's median female and male e0 in the
+/// years after the origin, for every population of the forecast, named by `codes.csv`
+/// (`pop,country_code`) and in sorted order, as MDMx's pivot table orders them; the rates are
+/// MDMx's `rates.csv` for the run.  Writes the work folder `<out>/mortcast` (`rates.csv`, `e0.csv`,
+/// `settings.json`) and MortCast's `mx.csv` there, with MDMx's settings (rotation, a_x from the
+/// last year).  MDMx's later calls, which move the targets until the schedules' e0 in MDMx's own
+/// life table is the median, stay in MDMx.
+pub fn schedules_after_forecast(
+    rows: &[lifex_core::forecast::ForecastRow],
+    origin: i32,
+    codes: &Path,
+    rates: &Path,
+    out: &Path,
+) -> Res<()> {
+    use std::collections::BTreeMap;
+    let mut names: BTreeMap<i64, String> = BTreeMap::new();
+    let mut rdr = csv::Reader::from_path(codes).map_err(|e| format!("{}: {e}", codes.display()))?;
+    let h = rdr.headers()?.clone();
+    let ip = h
+        .iter()
+        .position(|x| x == "pop")
+        .ok_or("codes.csv: no column pop")?;
+    let ic = h
+        .iter()
+        .position(|x| x == "country_code")
+        .ok_or("codes.csv: no column country_code")?;
+    for r in rdr.records() {
+        let r = r?;
+        let code = lifex_io::parse_r_number(&r[ic])? as i64;
+        names.insert(code, r[ip].to_string());
+    }
+    // (pop, year) -> [female, male]
+    let mut targets: BTreeMap<(String, i32), [f64; 2]> = BTreeMap::new();
+    for r in rows {
+        if r.year <= origin {
+            continue;
+        }
+        let j = match r.sex {
+            "female" => 0,
+            "male" => 1,
+            _ => continue,
+        };
+        let pop = names
+            .get(&r.code)
+            .ok_or_else(|| format!("population {} is not in {}", r.code, codes.display()))?;
+        targets
+            .entry((pop.clone(), r.year))
+            .or_insert([f64::NAN; 2])[j] = r.q[0];
+    }
+    let dir = out.join("mortcast");
+    fs::create_dir_all(&dir)?;
+    fs::copy(rates, dir.join("rates.csv"))?;
+    let mut f = fs::File::create(dir.join("e0.csv"))?;
+    writeln!(f, "pop,year,female,male")?;
+    for ((pop, year), [fe, ma]) in &targets {
+        writeln!(f, "{pop},{year},{fe:e},{ma:e}")?;
+    }
+    fs::write(dir.join("settings.json"), "{\"rotate\": true}\n")?;
+    run(MortcastArgs {
+        dir: dir.clone(),
+        rotate: Some(true),
+        ax_index: AxIndexArg::Last,
+        unreachable: UnreachableArg::Ceiling,
+        a0rule: A0Arg::Ak,
+        constrain_all_ages: false,
+        out: None,
+    })
+}

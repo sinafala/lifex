@@ -14,7 +14,8 @@
 //! It writes MDMx's files: forecasts.csv, diagnostics.csv, gap.csv, redraws.csv, lowtail.csv,
 //! timing.csv.  lifex draws its random numbers from its own seeded streams, so its chains and
 //! forecasts are not R's; parity with R is statistical (see `bench/`).  The Raftery-Lewis check
-//! that MDMx reports (but does not use) is not computed yet.
+//! (`e0.diagnose`, [`lifex_core::raftery`]) is reported as MDMx reports it, and, as in MDMx, not
+//! used by the convergence rule.
 
 use lifex_core::data::{Prepared, align, prepare, prepare_with_extra};
 use lifex_core::diagnostics::{effective_size_chains, gelman_psrf};
@@ -30,6 +31,7 @@ use lifex_core::projection::{
     BoundCounts, ChainDraws, LowerBound, project_female, quantile7, select_draws,
     stored_after_burnin, thinned_burnin,
 };
+use lifex_core::raftery::{RafteryOptions, e0_diagnose};
 use lifex_core::rng::{Slot, stream};
 use rayon::prelude::*;
 use std::fs::File;
@@ -62,6 +64,13 @@ pub struct Settings {
     pub e0_max_tries: usize,
     #[serde(default = "yes")]
     pub jmale: bool,
+    /// `e0.diagnose`'s thinning, in iterations (MDMx: 100).
+    #[serde(default = "diag_thin")]
+    pub diag_thin: u64,
+}
+
+pub(crate) fn diag_thin() -> u64 {
+    100
 }
 
 fn yes() -> bool {
@@ -81,6 +90,10 @@ struct DiagRow {
     lower_spread: f64,
     upper_spread: f64,
     n_traj: f64,
+    /// Raftery-Lewis (world rows): `status["green"]`, `iter.needed`, MDMx's note.
+    raftery_ok: Option<bool>,
+    raftery_iter_needed: f64,
+    note: String,
 }
 
 impl DiagRow {
@@ -97,6 +110,9 @@ impl DiagRow {
             lower_spread: f64::NAN,
             upper_spread: f64::NAN,
             n_traj: f64::NAN,
+            raftery_ok: None,
+            raftery_iter_needed: f64::NAN,
+            note: String::new(),
         }
     }
 }
@@ -140,6 +156,23 @@ fn convergence(
     let tb = thinned_burnin(s.thin, s.burnin);
     let mut rows = Vec::new();
     let mut ok_world = true;
+    // Raftery-Lewis as MDMx's driver calls it: e0.diagnose(thin = diag_thin, burnin), its two
+    // known failures recorded as notes (and the check as not met), any other error fatal
+    let draws: Vec<&lifex_core::mcmc::Draws> = runners.iter().map(|r| &r.draws).collect();
+    let n_c = runners[0].draws.n_countries;
+    let (rl_ok, rl_needed, rl_note) = match e0_diagnose(
+        &draws,
+        &main.codes[..n_c],
+        s.burnin,
+        s.diag_thin,
+        &RafteryOptions::default(),
+    ) {
+        Ok(d) => (d.green, d.iter_needed, String::new()),
+        Err(e) => match e.mdmx_note() {
+            Some(note) => (false, f64::NAN, note.to_string()),
+            None => return Err(format!("Raftery-Lewis (e0.diagnose): {e}").into()),
+        },
+    };
     for (j, name) in WORLD_NAMES.iter().enumerate() {
         let chains: Vec<Vec<f64>> = runners
             .iter()
@@ -152,6 +185,9 @@ fn convergence(
             .collect();
         let refs: Vec<&[f64]> = chains.iter().map(|v| v.as_slice()).collect();
         let mut row = DiagRow::new("world", loop_, iter, name.to_string());
+        row.raftery_ok = Some(rl_ok);
+        row.raftery_iter_needed = rl_needed;
+        row.note = rl_note.clone();
         row.rhat = gelman_psrf(&refs);
         row.ess = effective_size_chains(&refs);
         row.min_distinct = chains
@@ -396,7 +432,7 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
         let conv = d.loop_ == last_loop && converged;
         writeln!(
             f,
-            "{},{},{},{},{},{},{},{},NA,NA,{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             d.kind,
             d.loop_,
             d.iter,
@@ -405,11 +441,13 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
             num(d.ess),
             num(d.min_distinct),
             num(d.median_spread),
-            if d.kind == "world" {
-                "Raftery-Lewis not computed by lifex"
-            } else {
-                ""
+            match d.raftery_ok {
+                Some(true) => "TRUE",
+                Some(false) => "FALSE",
+                None => "NA",
             },
+            num(d.raftery_iter_needed),
+            d.note,
             num(d.lower_spread),
             num(d.upper_spread),
             num(d.n_traj),

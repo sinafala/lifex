@@ -128,9 +128,25 @@ lifex's own gap estimates (identical to R's in every run), MDMx's final forecast
 HMD's too (BL-19: when bayesLife's covariate year is observed in fewer than half of the
 populations); `lifex` follows it, and it gives the HMD driver's choice in all 48 HMD runs.
 
+## MortCast and the Raftery-Lewis diagnostic
+
+Ported on a parallel branch (`mortcast`, `docs/brief-mortcast.md`) and merged into `main`:
+`mortcast` and `lifetable` (MortCast 2.8-0's `leecarter.estimate`, `lileecarter.estimate`,
+`ultimate.bx`, `rotate.leecarter`, `.kranges`, and its C code `LC`, `LCEoKtC` and the life tables;
+`lifex mortcast`), and `raftery` (coda 0.19-4.1's `raftery.diag`, bayesLife's `e0.diagnose`). Every
+value of their tests is bit-identical to R's on Apple Silicon, and MortCast's schedules are
+bit-identical to R's on all 48 HMD runs and all 14 WPP runs of MDMx's chapter 12 (33,431,000
+rates). `lifex run-job` now reports the Raftery-Lewis check in `diagnostics.csv` as MDMx's driver
+does (the status and `iter.needed`; MDMx's note when bayesTFR's known failures occur, which then
+count as red; any other error stops the run, as in R), and `lifex forecast-from-r` writes
+`raftery.csv` from R's chains. With `--rates` (MDMx's rates for MortCast), `run-job` and
+`forecast-from-r` also write MortCast's schedules for the median forecast (`<out>/mortcast/`), as
+MDMx's first MortCast call makes them. The issues and the further behaviours found are in
+`docs/upstream-issues.md`.
+
 ## Not yet done
 
-* The Raftery-Lewis diagnostic (bayesTFR #15) and MortCast 2.8-0, on a parallel branch
-  (`docs/brief-mortcast.md`).
-* R-against-R reruns on the US and WPP runs.
+* R-against-R reruns on the US and WPP runs (started on the M4: all 6 US runs and WPP
+  `full-2010`).
 * The forecasts of the 11 WPP runs whose chains are not on this Mac.
+* The evaluation's scores recomputed from lifex's forecasts (MDMx's Python).
