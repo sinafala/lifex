@@ -31,17 +31,18 @@ its files, which hold 15 significant digits.
    its chapter 12, lifex's schedules equal R's bit for bit (R's results written with 17 digits) in
    all 48 HMD runs (10,140,400 rates) and all 14 WPP runs (23,290,600). On R's stored chains,
    lifex's `e0.diagnose` gives the status and the iterations needed that MDMx's R driver recorded
-   at its last check, in all 57 runs compared (48 HMD, 6 US, 3 WPP), including bayesTFR #15's
+   at its last check, in all 65 runs compared (48 HMD, 6 US, 11 WPP), including bayesTFR #15's
    failure in one US run.
 4. **The forecasts from R's chains are exact.** From R's stored chains, lifex recomputes MDMx's
    final forecast of every run to R's 15 digits: all 48 HMD runs (753,000 quantiles), all 6 US
-   runs (91,200) and the 3 WPP runs whose chains are on this Mac (381,000), with lifex estimating
-   the gap model itself; its estimates equal R's in every run.
+   runs (91,200) and all 11 distinct WPP runs (1,374,000; the other 3 of the 14 are copies), with
+   lifex estimating the gap model itself (with MDMx's patches where MDMx applied them); its
+   estimates equal R's in every run.
 5. **lifex alone differs from R no more than R differs from itself.** With its own chains,
    convergence loop, gap model and forecasts, lifex's forecasts of all 48 HMD runs, the 6 US runs
    and 3 WPP runs differ from R's stored forecasts by 0.004 to 0.085 years on average (by sex,
    horizon and quantile), with no bias (mean signed differences at most 0.005 years). On the
-   eight HMD runs and three US runs that R reran with another seed, R's rerun differs from R's
+   eight HMD runs and all six US runs that R reran with another seed, R's rerun differs from R's
    stored forecast by the same amounts (section 6).
 6. **Speed.** At equal iterations the MCMC is 22 to 32 times faster than R on one thread and 57 to
    83 times faster on four. Whole runs, convergence loop and forecast included: the 48 HMD runs
@@ -50,8 +51,8 @@ its files, which hold 15 significant digits.
    lifex 4 to 7 minutes against R's 2.8 to 4.1 hours. The gap model's estimation on wpp2019
    takes R 26 s (hett builds an 11,900 x 11,900 matrix at each of its 93 likelihood
    evaluations); lifex computes the same numbers in a few milliseconds.
-7. **Not yet shown:** R's reruns as the yardstick on the US and WPP runs, and the evaluation's
-   scores recomputed from lifex's forecasts (section 9).
+7. **Not yet shown:** R's rerun of a WPP run as the yardstick (running on the M4), and the
+   evaluation's scores recomputed from lifex's forecasts (section 9).
 
 ## 2. What was compared
 
@@ -60,7 +61,7 @@ its files, which hold 15 significant digits.
 | bayesLife's bundled wpp2019 (180 countries, 1950-2020) | the repository's tests | in CI on macOS, Linux and Windows |
 | Synthetic files (gaps, outliers, include codes 0-2, windows) | the repository's tests | in CI |
 | MDMx's HMD runs (release of 29 October 2026): origins 1900-2015 every five years, full history and last 50 years | 48 | locally; R's chains copied read-only from the M4 |
-| MDMx's WPP 2024 runs (chapter 12 of the WPP book) | 14 (3 with chains on this Mac) | locally |
+| MDMx's WPP 2024 runs (chapter 12 of the WPP book) | 14, of which 11 distinct: at the origins 1985, 1990 and 1995 the full-history and 50-year runs have byte-identical inputs and settings, so MDMx ran each once and copied its results (`full-1990`, `full-1995` and `win-1985` are copies) | locally, but for the forecast parity of 6 runs, made on the M4, where their chains are |
 | MDMx's US state runs (USMDB) | 6 | locally |
 
 R 4.5.3, bayesLife 5.3-1, bayesTFR 7.4-5, hett 0.3-3, coda 0.19-4.1, on an M1 Max. The CI runs
@@ -126,7 +127,7 @@ the λs, including the k and λ_k steps with 36 countries in the sticky region.
 **Geweke's test** of the whole sweep: largest |z| from 1.99 to 2.84 over 38 statistics in five
 designs of 200,000 to 6,400,000 draws, against the joint distribution bayesLife's conditionals
 define (its world-level prior is the stated prior times K^C, a behaviour recorded in
-`docs/upstream-issues.md`).
+`docs/upstream-issues.md` and reported as bayesLife #21).
 
 **Posterior parity on HMD `full-2015`** (two lifex runs of three chains of 160,000 iterations from
 R's starting values, against R's stored run and R's rerun with another seed): the world
@@ -149,7 +150,19 @@ applies them.
 |---|---|---|---|---|
 | HMD | 48 | 753,000 | all to R's 15 digits (largest relative difference 2.0e-15) | identical in all 48 (22 with MDMx's patches BL-5 and BL-6; 40 with equation 2's σ substituted) |
 | US | 6 | 91,200 | all to R's 15 digits (largest 1.0e-15) | identical in all 6 |
-| WPP | 3 (`full-2005`, `full-2010`, `full-2015`) | 381,000 | all to R's 15 digits (largest 1.4e-15) | identical in all 3 |
+| WPP | 11 (every distinct run) | 1,374,000 | all to R's 15 digits (largest 1.6e-15) | identical in all 11 (2 with MDMx's patch BL-19; 3 with equation 2's σ substituted) |
+
+The WPP runs were compared where their chains are: `full-2005`, `full-2010` and `full-2015` on this
+Mac; `full-1985`, `full-2000`, `win-1990`, `win-1995`, `win-2000` and `win-2015` on the M4 (the same
+lifex and scripts); `win-2005` and `win-2010` on this Mac, with their chains copied from the M4. In
+those two 50-year windows bayesLife's covariate year (the first year of the data) is observed in
+only two countries of about 170, whose windows start earlier than the others' (bayesLife #10), so
+MDMx's driver estimated the gap model with its patch and a later reference year (MDMx's BL-19: the
+patch whenever that year is observed in fewer than half of the populations). `bench/r_gap_estimates.R` applied the patch only before 1953 at first, and R's
+estimation then failed there as bayesLife does unpatched ("NA/NaN/Inf in 'y'"); it now applies
+MDMx's whole rule, as lifex does (`job::mdmx_gap_options`), and the rule gives the reference year
+MDMx's driver recorded in all 68 stored runs. (`lifex forecast-from-r` used that year but wrote
+1953 to its `gap.csv` in these two runs; it now writes the year used, as MDMx's driver does.)
 
 The low tail (`lowtail.csv`: the share of trajectories below 20 years, equal to R's 15 digits) and
 the lower bound's redraws and clamps (`redraws.csv`; 411 redraws in the HMD runs, none in the US
@@ -180,7 +193,7 @@ its result with the world rows of the R driver's last check:
 |---|---|---|---|---|---|
 | HMD | 48 | 38 | 10 | 0 | identical in all 48 |
 | US | 6 | 0 | 5 | 1 | identical in all 6 |
-| WPP | 3 (`full-2005`, `full-2010`, `full-2015`) | 0 | 3 | 0 | identical in all 3 |
+| WPP | 11 (every distinct run) | 0 | 11 | 0 | identical in all 11 |
 
 The same parity runs again reproduced every forecast quantile (to R's 15 digits) and every gap
 estimate.
@@ -206,7 +219,7 @@ Two yardsticks of R against itself, each measured as the difference from R's sto
   forecasts chain c with `set.seed(seed + c)`, so a rerun with seed + 1 shares two of its three
   chains' trajectory streams with the stored run, which would make it look closer than it is; from
   the rerun's chains lifex reproduces the rerun's own forecast exactly, with R's seeds, in all eight
-  runs.)
+  HMD and six US reruns.)
 
 The tables give the mean absolute difference from R's stored forecast, in years, over every
 population of the run (the world fit and the added populations) and every year of the horizon
@@ -262,51 +275,39 @@ in 4, two fewer in 2, one more in 7 and two more in 1. R itself needed 2 loops i
 `win-1920` neither lifex nor R met the rule in five loops (R also failed it in `full-1920`,
 `win-1915` and `win-1945`); both then forecast from the chains as they are.
 
-**All 6 US runs** (no R rerun; the US forecasts end 20 years after the origin, so the second
-band is 16-20 years):
-
-| Sex | Horizon | Quantile | lifex | R, same chains |
-|---|---|---|---|---|
-| female | 1-15 | median | 0.0080 (100.0 %) | 0.0074 (100.0 %) |
-| female | 1-15 | 2.5 % | 0.0186 (100.0 %) | 0.0178 (100.0 %) |
-| female | 1-15 | 97.5 % | 0.0158 (100.0 %) | 0.0152 (100.0 %) |
-| female | 16-50 | median | 0.0129 (100.0 %) | 0.0112 (100.0 %) |
-| female | 16-50 | 2.5 % | 0.0299 (100.0 %) | 0.0286 (100.0 %) |
-| female | 16-50 | 97.5 % | 0.0249 (100.0 %) | 0.0227 (100.0 %) |
-| male | 1-15 | median | 0.0120 (100.0 %) | 0.0110 (100.0 %) |
-| male | 1-15 | 2.5 % | 0.0299 (100.0 %) | 0.0294 (100.0 %) |
-| male | 1-15 | 97.5 % | 0.0276 (100.0 %) | 0.0272 (100.0 %) |
-| male | 16-50 | median | 0.0194 (100.0 %) | 0.0175 (100.0 %) |
-| male | 16-50 | 2.5 % | 0.0462 (100.0 %) | 0.0440 (100.0 %) |
-| male | 16-50 | 97.5 % | 0.0389 (100.0 %) | 0.0358 (100.0 %) |
-
-The US runs converged in one loop in lifex and in R.
-
-**The first three US runs R reran** (`full-1990`, `full-1995`, `full-2000`, on the M4; from their
-chains lifex reproduces each rerun's own forecast exactly, with R's seeds):
+**All 6 US runs**, which R also reran (on the M4; from the reruns' chains lifex reproduces each
+rerun's own forecast exactly, with R's seeds). The US forecasts end 20 years after the origin, so
+the second band is 16-20 years:
 
 | Sex | Horizon | Quantile | lifex | R, rerun | R, same chains |
 |---|---|---|---|---|---|
-| female | 1-15 | median | 0.0084 (100.0 %) | 0.0086 (100.0 %) | 0.0077 (100.0 %) |
-| female | 1-15 | 2.5 % | 0.0195 (100.0 %) | 0.0187 (100.0 %) | 0.0185 (100.0 %) |
-| female | 1-15 | 97.5 % | 0.0164 (100.0 %) | 0.0176 (100.0 %) | 0.0155 (100.0 %) |
-| female | 16-50 | median | 0.0135 (100.0 %) | 0.0142 (100.0 %) | 0.0113 (100.0 %) |
-| female | 16-50 | 2.5 % | 0.0294 (100.0 %) | 0.0308 (100.0 %) | 0.0288 (100.0 %) |
-| female | 16-50 | 97.5 % | 0.0256 (100.0 %) | 0.0251 (100.0 %) | 0.0228 (100.0 %) |
-| male | 1-15 | median | 0.0122 (100.0 %) | 0.0121 (100.0 %) | 0.0110 (100.0 %) |
-| male | 1-15 | 2.5 % | 0.0299 (100.0 %) | 0.0292 (100.0 %) | 0.0289 (100.0 %) |
-| male | 1-15 | 97.5 % | 0.0283 (100.0 %) | 0.0278 (100.0 %) | 0.0273 (100.0 %) |
-| male | 16-50 | median | 0.0190 (100.0 %) | 0.0193 (100.0 %) | 0.0164 (100.0 %) |
-| male | 16-50 | 2.5 % | 0.0462 (100.0 %) | 0.0418 (100.0 %) | 0.0433 (100.0 %) |
-| male | 16-50 | 97.5 % | 0.0424 (100.0 %) | 0.0389 (100.0 %) | 0.0365 (100.0 %) |
+| female | 1-15 | median | 0.0080 (100.0 %) | 0.0081 (100.0 %) | 0.0074 (100.0 %) |
+| female | 1-15 | 2.5 % | 0.0186 (100.0 %) | 0.0179 (100.0 %) | 0.0178 (100.0 %) |
+| female | 1-15 | 97.5 % | 0.0158 (100.0 %) | 0.0164 (100.0 %) | 0.0152 (100.0 %) |
+| female | 16-20 | median | 0.0129 (100.0 %) | 0.0132 (100.0 %) | 0.0112 (100.0 %) |
+| female | 16-20 | 2.5 % | 0.0299 (100.0 %) | 0.0300 (100.0 %) | 0.0286 (100.0 %) |
+| female | 16-20 | 97.5 % | 0.0249 (100.0 %) | 0.0237 (100.0 %) | 0.0227 (100.0 %) |
+| male | 1-15 | median | 0.0120 (100.0 %) | 0.0117 (100.0 %) | 0.0110 (100.0 %) |
+| male | 1-15 | 2.5 % | 0.0299 (100.0 %) | 0.0294 (100.0 %) | 0.0294 (100.0 %) |
+| male | 1-15 | 97.5 % | 0.0276 (100.0 %) | 0.0280 (100.0 %) | 0.0272 (100.0 %) |
+| male | 16-20 | median | 0.0194 (100.0 %) | 0.0186 (100.0 %) | 0.0175 (100.0 %) |
+| male | 16-20 | 2.5 % | 0.0462 (100.0 %) | 0.0423 (100.0 %) | 0.0440 (100.0 %) |
+| male | 16-20 | 97.5 % | 0.0389 (100.0 %) | 0.0383 (99.9 %) | 0.0358 (100.0 %) |
 
-lifex is within 0.0045 years of R's rerun in every cell, larger in some and smaller in others. Here
-R's rerun differs from R's stored forecast more than R's same chains forecast again does,
-probably because these runs converged in one loop (7,500 trajectories per chain), so a second
-MCMC run's own noise shows; lifex's forecasts carry the same noise. The other three US runs are rerunning on the M4.
+lifex is within 0.0039 years of R's rerun in every cell, larger in 7 and smaller in 5; for both
+sexes together, the median at 1-15 years differs from R's stored forecast by 0.0097 years for
+lifex, 0.0095 for R's rerun and 0.0088 for R's same chains. R's rerun differs from R's stored
+forecast more than R's same chains forecast again does in 11 of the 12 cells, probably because
+these runs converged in one loop (7,500 trajectories per chain), so a second MCMC run's own noise
+shows; lifex's forecasts carry the same noise. Both second runs lie slightly below R's stored
+forecast in every sex, band and quantile (mean signed differences -0.0005 to -0.0041 years for
+lifex, -0.0008 to -0.0047 for R's rerun; R's same chains -0.0011 to 0.0027), which points to the
+stored runs' own MCMC noise rather than to lifex. Every run converged in one loop: lifex's, R's stored runs and R's reruns. lifex's six runs
+took 8.7 minutes in all on the M1 (70 to 102 seconds each), R's stored runs 4.4 hours on the M4
+(section 7).
 
-**The 3 WPP runs with R's chains on this Mac** (`full-2005`, `full-2010`, `full-2015`; 167 to 171
-countries; no R rerun, which would take R 14 to 23 hours a run):
+**Three WPP runs** (`full-2005`, `full-2010`, `full-2015`, whose R chains are on this Mac; 167 to
+171 countries; R's rerun of `full-2010`, about 14 hours, is running on the M4):
 
 | Sex | Horizon | Quantile | lifex | R, same chains |
 |---|---|---|---|---|
@@ -362,7 +363,7 @@ Whole steps of MDMx's runs:
 |---|---|---|---|
 | HMD `full-2015`, the whole run (3 chains of 160,000 iterations, the checks, the added populations, the forecast) | 2,790 s (M4) | 117.5 s (M1) | one loop each |
 | All 48 HMD runs, whole | 41.9 hours (45 runs on the M4, 3 on the M1) | 1.4 hours (M1) | lifex with three threads per run, under a load average of 13 to 17 from other work |
-| All 6 US runs, whole | 4.4 hours (M4) | 8.6 minutes (M1) | one loop each |
+| All 6 US runs, whole | 4.4 hours (M4) | 8.7 minutes (M1) | one loop each |
 | WPP `full-2005`, `full-2010`, `full-2015`, whole | 50.6 hours (M1) | 1.2 hours (M1) | R 5, 3 and 3 loops; lifex 4, 3 and 3 |
 | WPP `full-2005`, the final forecast from the chains (3 x 39,500 trajectories, 171 countries) | 14,906 s | 418 s | lifex under a load average of about 14 |
 | WPP `full-2010` and `full-2015`, the same (3 x 23,500 trajectories) | 10,342 and 10,137 s | 236 and 233 s | |
@@ -385,15 +386,15 @@ about 7e-7. A pure-Rust mathematical library would give the same bits everywhere
 
 ## 9. Not yet shown
 
-* **R's reruns** as the yardstick on the other three US runs and on WPP `full-2010` (running on the
-  M4; HMD: eight whole runs, US: three, section 6).
+* **R's rerun** of WPP `full-2010` as the yardstick (running on the M4, about 14 hours; HMD: eight
+  whole runs, US: all six, section 6).
 * **The evaluation's scores in full** (MDMx's chapter 12: schedules, WIS, the overall comparison)
   recomputed from lifex's forecasts, as a sensitivity outside the record; section 6 has the e0
   errors only. MortCast is now in lifex (`lifex run-job --rates` writes the schedules of MDMx's
   first MortCast call); MDMx's later calls, which adjust the targets in MDMx's own life table, and
   the scoring are MDMx's Python.
-* **WPP runs without chains on this Mac** (11 of 14): their data preparation is exact; their
-  forecasts can be checked when their chains are copied.
+* **lifex's own runs of the other eight distinct WPP runs** (section 6 has three): their data
+  preparation and their forecasts from R's chains are exact (sections 3 and 5).
 
 The stop rule of the scoping plan (section 9: stop if forecasts or scores differ from R by more
 than R differs from itself, unexplained) is Sam's to apply.
@@ -412,6 +413,7 @@ bash bench/check_prepared_all.sh <batch results> <outdir>
 GAP=own bash bench/forecast_parity_all.sh <batch results> <outdir> <patches file> <chains folders>
 bash bench/native_all.sh <batch results> <outdir> <chains folders>
 python3 -I bench/summarise_native.py <outdir> <summary csv> <batch results>
-# R against R: bench/r_rerun_job.sh where the batch is, then
+# R against R: bench/r_rerun_job.sh where the batch is, then bench/collect_reruns.sh and
 bash bench/yardstick_reruns.sh <batch results> <native outdir> <reruns folder> <out>
+python3 -I bench/summarise_native.py <out> <summary csv> <batch results> <native outdir>
 ```
