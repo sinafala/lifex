@@ -5,6 +5,8 @@
 #
 # Usage: bash bench/forecast_parity_all.sh <batch results folder> <outdir> <patches file> \
 #            <chains folder> [<chains folder> ...]
+# With GAP=own, lifex estimates the gap model itself (no --gap-estimates); R's estimates are still
+# computed, and lifex's are compared with them value by value (gap_parity.csv in <outdir>).
 # Each run's chains are looked for as <chains folder>/<run> in the folders given, in order.
 set -uo pipefail
 res=$1; out=$2; patches=$3; shift 3
@@ -20,8 +22,14 @@ for d in "$res"/*/; do
     mkdir -p "$out/$run"
     Rscript --vanilla bench/r_gap_estimates.R "$sim" "$d/male.tsv" "$d/locations.tsv" "$out/$run/r_gap_estimates.csv" \
         "$patches" "$d/female.tsv" "$origin" > "$out/$run/r_gap.log" 2>&1 || { echo "$run: R gap estimates failed"; continue; }
+    gaparg=(--gap-estimates "$out/$run/r_gap_estimates.csv")
+    [ "${GAP:-r}" = own ] && gaparg=()
     if target/release/lifex forecast-from-r --e0 "$d/female.tsv" --male "$d/male.tsv" --settings "$d/settings.json" \
-        --r-sim "$sim" --gap-estimates "$out/$run/r_gap_estimates.csv" --threads 3 --out "$out/$run" > "$out/$run/lifex.log" 2>&1; then
+        --r-sim "$sim" "${gaparg[@]}" --threads 3 --out "$out/$run" > "$out/$run/lifex.log" 2>&1; then
+        if [ "${GAP:-r}" = own ]; then
+            python3 -I bench/compare_gap_estimates.py "$out/$run/r_gap_estimates.csv" "$out/$run/gap_estimates.csv" \
+                "$run" "$out/gap_parity.csv"
+        fi
         Rscript --vanilla bench/compare_forecasts.R "$d/forecasts.csv" "$out/$run/forecasts.csv" "$summary" "$run" | tail -3 | sed "s/^/$run /"
     else
         echo "$run: lifex FAILED: $(tail -1 "$out/$run/lifex.log")"

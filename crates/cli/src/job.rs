@@ -342,22 +342,7 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
     // the gap model and the final forecast
     let t0 = std::time::Instant::now();
     let male_m = align(&lifex_io::read_e0_table(male)?, &full)?;
-    let mut gap = GapOptions {
-        eq2_sigma_fallback: Some(0.3429213),
-        ..Default::default()
-    };
-    if s.origin < 1953 {
-        let first_obs = table
-            .values
-            .iter()
-            .map(|v| table.years[v.iter().position(|x| !x.is_nan()).unwrap_or(0)])
-            .max()
-            .unwrap_or(1953);
-        gap = GapOptions {
-            eq2_sigma_fallback: Some(0.3429213),
-            ..GapOptions::mdmx(first_obs)
-        };
-    }
+    let gap = mdmx_gap_options(&table);
     let ne = main.n_estimation;
     let est = estimate(
         &GapData {
@@ -488,4 +473,76 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
         timing.iter().map(|t| t.1).sum::<f64>()
     );
     Ok(())
+}
+
+/// MDMx's gap-model settings (`R/bayeslife_forecast.R`): equation 2's sigma substituted when it
+/// cannot be estimated; and MDMx's patches (BL-5 and BL-6, a fix of bayesLife issues #10 and #11)
+/// when bayesLife's covariate year, max(1953, the file's first year), is observed in fewer than
+/// half of the file's populations (always before 1953; in WPP's 50-year windows from 2005, BL-19),
+/// with the latest first observed year of the file's populations as the covariate year.
+pub fn mdmx_gap_options(table: &lifex_core::data::E0Table) -> GapOptions {
+    let fallback = Some(0.3429213);
+    let bl_year = table.years.first().map_or(1953, |&y| y.max(1953));
+    let share = match table.years.iter().position(|&y| y == bl_year) {
+        Some(j) if !table.values.is_empty() => {
+            let seen = table.values.iter().filter(|v| !v[j].is_nan()).count();
+            seen as f64 / table.values.len() as f64
+        }
+        _ => 0.0,
+    };
+    if share < 0.5 {
+        let first_obs = table
+            .values
+            .iter()
+            .map(|v| table.years[v.iter().position(|x| !x.is_nan()).unwrap_or(0)])
+            .max()
+            .unwrap_or(1953);
+        GapOptions {
+            eq2_sigma_fallback: fallback,
+            ..GapOptions::mdmx(first_obs)
+        }
+    } else {
+        GapOptions {
+            eq2_sigma_fallback: fallback,
+            ..Default::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mdmx_gap_options;
+    use lifex_core::data::E0Table;
+
+    fn table(first_year: i32, rows: &[&[f64]]) -> E0Table {
+        let n = rows[0].len();
+        E0Table {
+            codes: (1..=rows.len() as i64).collect(),
+            names: rows.iter().map(|_| "x".to_string()).collect(),
+            include_codes: vec![2; rows.len()],
+            last_observed: vec![None; rows.len()],
+            years: (first_year..first_year + n as i32).collect(),
+            values: rows.iter().map(|r| r.to_vec()).collect(),
+        }
+    }
+
+    #[test]
+    fn gap_patches_follow_mdmx_rule() {
+        let nan = f64::NAN;
+        // data ending before 1953: patched, with the latest first observed year
+        let t = table(1900, &[&[50.0, 51.0, 52.0], &[nan, 50.0, 51.0]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!(g.ref_year, 1901);
+        assert_eq!(g.min_n_e0d75, Some(10));
+        // 1953 observed in every population: bayesLife's settings
+        let t = table(1952, &[&[70.0, 70.5], &[69.0, 69.5]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!((g.ref_year, g.min_n_e0d75), (1953, None));
+        // a window starting in 1960 whose first year is observed in one population of three (BL-19)
+        let t = table(1960, &[&[70.0, 70.5], &[nan, 71.0], &[nan, 72.0]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!((g.ref_year, g.min_n_e0d75), (1961, Some(10)));
+        // equation 2's sigma is always substituted when it cannot be estimated
+        assert_eq!(g.eq2_sigma_fallback, Some(0.3429213));
+    }
 }

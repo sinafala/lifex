@@ -13,10 +13,11 @@ project uses:
 The aim is the same estimates as R, much faster, with reproducible random streams, threads and no
 R at run time.
 
-**Status: in development.** Nothing here is ready for use in research. Until a parity report
-shows that lifex reproduces R bayesLife on real runs, R bayesLife remains the reference. The
-annual female e0 model's MCMC is ported and tested; the gap model, projections and MortCast are
-not yet. What has been checked so far is recorded in `docs/phase-1.md`.
+**Status: in development.** Nothing here is ready for use in research; R bayesLife remains the
+reference. The annual female e0 model, its continuation and convergence loop, the added
+populations, the projections, the gap model and MDMx's final forecast are ported and checked
+against R (`docs/parity-report.md`; the records are `docs/phase-1.md` and `docs/phase-2.md`).
+MortCast and the Raftery-Lewis diagnostic are not yet ported.
 
 **lifex is not bayesLife.** It is not part of bayesLife or MortCast, it is not endorsed by their
 authors, and its errors are its own. Please do not report problems with lifex to the authors of

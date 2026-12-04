@@ -78,7 +78,14 @@ fn gap_estimates_match_e0_jmale_estimate() {
         "gap estimates: {} rows for equation 1, {} for equation 2; {} iterations; largest relative difference from R {worst:.1e}",
         est.n_eq1, est.n_eq2, est.tlm_iterations
     );
-    assert!(worst < 1e-5, "largest relative difference {worst}");
+    // bit for bit on Apple Silicon (R's build); elsewhere the system's log and exp may differ
+    // from Apple's in the last bit, which nlm's finite differences can amplify
+    let tol = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        0.0
+    } else {
+        1e-5
+    };
+    assert!(worst <= tol, "largest relative difference {worst}");
     assert_eq!(
         est.eq2_sigma.to_bits(),
         r["eq2.sigma"].to_bits(),
@@ -144,26 +151,27 @@ fn male_prediction_replays_e0_jmale_predict() {
         &mut counts,
     )
     .unwrap();
+    // lifex's own estimates of the gap model, which equal R's bit for bit on Apple Silicon
     let r = r_estimates();
-    let est = GapEstimates {
-        eq1_coef: [
-            r["eq1.(Intercept)"],
-            r["eq1.e0.1953"],
-            r["eq1.Gprev"],
-            r["eq1.e0"],
-            r["eq1.e0d75"],
-        ],
-        eq1_sigma: r["eq1.sigma"],
-        eq1_dof: r["eq1.dof"],
-        eq2_gprev: r["eq2.Gprev"],
-        eq2_sigma: r["eq2.sigma"],
-        eq2_dof: None,
-        n_eq1: 0,
-        n_eq2: 0,
-        e0d75_dropped: false,
-        eq2_sigma_substituted: false,
-        tlm_iterations: 0,
+    let data = GapData {
+        years: &pf.years,
+        female: pf.e0[..pf.n_estimation]
+            .iter()
+            .map(|v| v.as_slice())
+            .collect(),
+        male: male[..pf.n_estimation]
+            .iter()
+            .map(|v| v.as_slice())
+            .collect(),
     };
+    let est: GapEstimates = estimate(&data, &GapOptions::default()).unwrap();
+    let names = ["(Intercept)", "e0.1953", "Gprev", "e0", "e0d75"];
+    for (v, n) in est.eq1_coef.iter().zip(names) {
+        assert_eq!(v.to_bits(), r[&format!("eq1.{n}")].to_bits(), "eq1.{n}");
+    }
+    assert_eq!(est.eq1_sigma.to_bits(), r["eq1.sigma"].to_bits());
+    assert_eq!(est.eq1_dof.to_bits(), r["eq1.dof"].to_bits());
+    assert_eq!(est.eq2_sigma.to_bits(), r["eq2.sigma"].to_bits());
     // the female e0 with the projected medians of the years after the last observation
     let female_rec = lifex_core::projection::reconstructed_matrix(&pf, &fem);
     let inputs: Vec<MaleInputs> = (0..c)
@@ -222,4 +230,93 @@ fn male_prediction_replays_e0_jmale_predict() {
         "first difference {}",
         first_bad.unwrap()
     );
+}
+
+/// hett's `tlm` inside `e0.jmale.estimate` on all of wpp2019 (11,900 rows), iteration by
+/// iteration and evaluation by evaluation of `dof.profile` (`fixtures/make_fixtures_nlm.R`).
+#[test]
+fn tlm_trace_matches_hett_on_wpp2019() {
+    use lifex_core::gap::{TlmTrace, estimate_traced};
+    let apple = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+    let opts = Options::annual();
+    let pf = prepare(
+        &read_e0_table(&fixture("wpp2019_e0F_annual.csv")).unwrap(),
+        1950,
+        2020,
+        &opts,
+    )
+    .unwrap();
+    let male = align(
+        &read_e0_table(&fixture("wpp2019_e0M_annual.csv")).unwrap(),
+        &pf,
+    )
+    .unwrap();
+    let data = GapData {
+        years: &pf.years,
+        female: pf.e0[..pf.n_estimation]
+            .iter()
+            .map(|v| v.as_slice())
+            .collect(),
+        male: male[..pf.n_estimation]
+            .iter()
+            .map(|v| v.as_slice())
+            .collect(),
+    };
+    let mut trace = TlmTrace::default();
+    estimate_traced(&data, &GapOptions::default(), Some(&mut trace)).unwrap();
+    let read = |name: &str| -> Vec<HashMap<String, String>> {
+        let mut rdr = csv::Reader::from_path(fixture(name)).unwrap();
+        let h: Vec<String> = rdr.headers().unwrap().iter().map(String::from).collect();
+        rdr.records()
+            .map(|r| {
+                let r = r.unwrap();
+                h.iter().cloned().zip(r.iter().map(String::from)).collect()
+            })
+            .collect()
+    };
+    let num = |s: &str| parse_r_number(s).unwrap();
+    let tr = read("tlm_full_trace.csv");
+    assert_eq!(trace.iterations.len(), tr.len(), "iterations");
+    let mut worst: f64 = 0.0;
+    let mut n = 0;
+    for (it, row) in trace.iterations.iter().zip(&tr) {
+        let mut cmp = |ours: f64, key: &str| {
+            let rv = num(&row[key]);
+            let d = if ours == rv {
+                0.0
+            } else {
+                ((ours - rv) / rv).abs()
+            };
+            worst = worst.max(d);
+            n += 1;
+        };
+        cmp(it.dof, "dof");
+        cmp(it.loglik, "logLik");
+        for (j, b) in it.beta.iter().enumerate() {
+            cmp(*b, &format!("b{}", j + 1));
+        }
+        cmp(it.lambda, "lambda");
+        cmp(it.sum_sq, "sum_sq");
+        cmp(it.sum_sigma, "sum_sigma");
+    }
+    let ev = read("tlm_full_nlm_evals.csv");
+    eprintln!(
+        "tlm on wpp2019: {} iterations, {} values, {} evaluations of dof.profile (R {}), largest relative difference {worst:.1e}",
+        trace.iterations.len() - 1,
+        n,
+        trace.evals.len(),
+        ev.len()
+    );
+    if apple {
+        assert_eq!(worst, 0.0);
+        assert_eq!(trace.evals.len(), ev.len());
+        for ((it, dof, f), row) in trace.evals.iter().zip(&ev) {
+            assert_eq!(it.to_string(), row["iter"]);
+            assert_eq!(dof.to_bits(), num(&row["dof"]).to_bits());
+            let rf = num(&row["f"]);
+            assert!(f.to_bits() == rf.to_bits() || (f.is_nan() && rf.is_nan()));
+        }
+    } else {
+        assert!(worst < 1e-5, "{worst}");
+    }
 }

@@ -34,8 +34,11 @@ replay).
 | coda's Gelman-Rubin (point estimate, `autoburnin = FALSE`) and effective sample size (`spectrum0.ar`: Yule-Walker, order by AIC) | `diagnostics` | simulated chains (`fixtures/diag_*`) | R-hat bit-identical; effective sizes within 1.9e-15; every AR order identical |
 | The female projection (`generate.e0.trajectory`, `run.e0.projection.for.all.countries`), the draws a prediction uses, the countries whose data end before the present year | `projection` | `e0.predict(seed = 9)` from R's chain on the synthetic file (`fixtures/predict_synth*`) | 9,300 trajectory values and 29 reconstructed medians, all bit-identical |
 | MDMx's lower bound on trajectories (BL-16, a fix of bayesLife #9) | `projection::LowerBound` | the HMD forecasts below | exact |
-| The gap model's estimation (`e0.jmale.estimate`, hett's `tlm`) | `gap::estimate` | wpp2019 (`fixtures/gap_wpp2019_*`) | coefficients within 1.4e-9 to 1.9e-6, degrees of freedom within 4.0e-6, equation 2's σ bit-identical: hett estimates the degrees of freedom with R's `nlm`, which is not yet ported |
-| The male prediction (`.do.jmale.predict`) | `gap::predict_male` | `e0.predict(seed = 13, predict.jmale = TRUE)` on wpp2019 with R's estimates | 5,940 female and 5,940 male trajectory values, all bit-identical |
+| R's `lgamma` (`lgammafn`, `gammafn`, `lgammacor`, `chebyshev_eval`) | `nmath` | a grid of 447 values (`fixtures/nmath_lgamma.csv`) | all bit-identical |
+| R's `nlm` (uncmin's line search with the factored BFGS update, forward then central differences, its handling of non-finite values and its cache) | `nlm` | nine test functions, ending with codes 1, 2 and 3 and with R's error (`fixtures/nlm_tests*.csv`) | results and all 776 evaluated points and values bit-identical |
+| `lm.fit` and `lm.wfit` (LINPACK `dqrdc2`, `dqrsl`, `dqrls` on R's reference BLAS) | `rlinalg` | the gap model's rows of ten wpp2019 countries (`fixtures/tlm_small_lm.csv`) | 2,710 values bit-identical |
+| The gap model's estimation (`e0.jmale.estimate`, hett's `tlm`) | `gap::estimate` | wpp2019 (`fixtures/gap_wpp2019_*`, `fixtures/tlm_*`) | bit-identical: every iteration (12 on all of wpp2019's 11,900 rows, 24 on ten countries) and every evaluation of `dof.profile` (93 and 201) |
+| The male prediction (`.do.jmale.predict`) | `gap::predict_male` | `e0.predict(seed = 13, predict.jmale = TRUE)` on wpp2019, with lifex's own gap estimates | 5,940 female and 5,940 male trajectory values, all bit-identical |
 | `run.e0.mcmc.extra` (the populations added after the world fit) | `extra` | the synthetic file, two chains (`fixtures/extra_synth.csv`) | 720 values within 5.0e-15 |
 | MDMx's final forecast (each chain predicts from all its stored draws after burn-in with seed + chain; pooled quantiles, low tail, gap σs, the bound's counts) | `forecast`, `lifex forecast-from-r` | the HMD runs below | see below |
 
@@ -47,8 +50,10 @@ HMD runs are unaffected (their include-code-0 rows are exactly the populations a
 ## MDMx's final forecasts recomputed from R's chains
 
 `lifex forecast-from-r` reads a run's stored R chains and recomputes MDMx's `forecasts.csv` with
-R's generators and seeds; `bench/forecast_parity_all.sh` compares every run with R's file
-(R's gap estimates from `bench/r_gap_estimates.R`).
+R's generators and seeds; `bench/forecast_parity_all.sh` compares every run with R's file.  It was
+run twice: first with R's gap estimates (`bench/r_gap_estimates.R`), and then, once `nlm` was
+ported, with lifex estimating the gap model itself (`GAP=own`), its estimates compared with R's
+value by value (`bench/compare_gap_estimates.py`).
 
 All 48 of MDMx's HMD runs (origins 1900-2015 every five years, the full history and the last 50
 years; R's chains copied read-only from the M4 and this Mac):
@@ -56,12 +61,13 @@ years; R's chains copied read-only from the M4 and this Mac):
 | | Result |
 |---|---|
 | Runs | 48 of 48 (24 full history, 24 last 50 years), including the origins before 1953 with MDMx's gap-model patches |
-| Quantiles (female, male, both sexes; every population, year and quantile) | 753,000, every one equal to R's `forecasts.csv` to its 15 digits (largest relative difference 2.0e-15) |
+| Quantiles (female, male, both sexes; every population, year and quantile) | 753,000, every one equal to R's `forecasts.csv` to its 15 digits (largest relative difference 2.0e-15), with R's gap estimates and again with lifex's own |
+| The gap model's estimates, lifex's own against R's (`GAP=own`) | identical in all 48 runs (every coefficient, σ and degrees of freedom), including the 22 runs with MDMx's patches BL-5 and BL-6 and the 40 in which equation 2's σ cannot be estimated and is substituted |
 | Low tail (`lowtail.csv`) | identical in every run |
 | The lower bound's redraws and clamps in the final forecasts (`redraws.csv`) | identical in every run (411 redraws in all, no clamp) |
 
 This checks, on real runs, the data preparation of the added populations, the choice of draws,
-the female projection with MDMx's lower bound, the male projection (with R's gap estimates),
+the female projection with MDMx's lower bound, the gap model's estimation, the male projection,
 the pooling and MDMx's quantiles: the whole forecast once the chains exist.
 
 One run first failed: a chain file cut by an interrupted copy from the M4. Copied again and
@@ -105,12 +111,26 @@ trajectories) the differences are mostly the trajectories' own sampling noise, a
 Forecast with R's own trajectory seeds, R's rerun differs from R's stored forecast by a third as
 much: a comparison must not give one side common random numbers and not the other.
 
+## lifex alone on every run
+
+`bench/native_all.sh` ran `lifex run-job` on all 48 HMD runs, the 6 US runs and the 3 WPP runs
+with R's chains on this Mac, and MDMx's own R driver reran eight HMD jobs with another seed on the
+M4 (`bench/r_rerun_job.sh`). lifex differs from R's stored forecasts as much as R's reruns do; the
+tables are in `docs/parity-report.md`, section 6.
+
+## WPP and US runs
+
+The data preparation is bit-identical on all 14 of MDMx's WPP runs (2,306 population-runs,
+110,140 gains) and all 6 US runs (304 population-runs, 13,248 gains). From R's chains, with
+lifex's own gap estimates (identical to R's in every run), MDMx's final forecasts equal R's to its
+15 digits in all 6 US runs and in the 3 WPP runs whose chains are on this Mac (`full-2005`,
+`full-2010`, `full-2015`). The WPP drivers apply MDMx's gap patches by a rule that covers the
+HMD's too (BL-19: when bayesLife's covariate year is observed in fewer than half of the
+populations); `lifex` follows it, and it gives the HMD driver's choice in all 48 HMD runs.
+
 ## Not yet done
 
-* R's `nlm` (UNCMIN), so that lifex's own gap estimates equal R's to rounding (with them the male
-  quantiles of `full-2015` differ from R's by at most 0.011 years; the female ones are exact).
-* The Raftery-Lewis diagnostic (bayesTFR #15), reported but not used by MDMx's rule.
-* Native runs on all 48 HMD runs, with R-against-R reruns beyond `full-2015` as the yardstick.
-* MortCast 2.8-0 (`lileecarter.estimate`, `mortcast`), with MortCast #6-#9 as options.
-* Parity on WPP and US runs; R-against-R reruns as the yardstick for runs lifex samples itself.
-* The parity report.
+* The Raftery-Lewis diagnostic (bayesTFR #15) and MortCast 2.8-0, on a parallel branch
+  (`docs/brief-mortcast.md`).
+* R-against-R reruns on the US and WPP runs.
+* The forecasts of the 11 WPP runs whose chains are not on this Mac.
