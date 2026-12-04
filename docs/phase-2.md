@@ -139,7 +139,8 @@ bit-identical to R's on all 48 HMD runs and all 14 WPP runs of MDMx's chapter 12
 rates). `lifex run-job` now reports the Raftery-Lewis check in `diagnostics.csv` as MDMx's driver
 does (the status and `iter.needed`; MDMx's note when bayesTFR's known failures occur, which then
 count as red; any other error stops the run, as in R), and `lifex forecast-from-r` writes
-`raftery.csv` from R's chains. With `--rates` (MDMx's rates for MortCast), `run-job` and
+`raftery.csv` from R's chains: its status and iterations needed equal the R driver's last check in
+all 57 runs compared (48 HMD, 6 US, 3 WPP). With `--rates` (MDMx's rates for MortCast), `run-job` and
 `forecast-from-r` also write MortCast's schedules for the median forecast (`<out>/mortcast/`), as
 MDMx's first MortCast call makes them. The issues and the further behaviours found are in
 `docs/upstream-issues.md`.
@@ -149,4 +150,5 @@ MDMx's first MortCast call makes them. The issues and the further behaviours fou
 * R-against-R reruns on the US and WPP runs (started on the M4: all 6 US runs and WPP
   `full-2010`).
 * The forecasts of the 11 WPP runs whose chains are not on this Mac.
-* The evaluation's scores recomputed from lifex's forecasts (MDMx's Python).
+* The evaluation's scores in full recomputed from lifex's forecasts (MDMx's Python); the e0 errors
+  are in `docs/parity-report.md`, section 6.

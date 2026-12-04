@@ -1,10 +1,10 @@
 # lifex against R bayesLife 5.3-1: the parity report
 
 December 2026. lifex is a port to Rust of what MDMx uses of bayesLife 5.3-1 (the annual e0 model),
-its joint female-male gap model, and (in progress on a parallel branch) MortCast 2.8-0's
-`mortcast()`. This report gathers the evidence that lifex computes what R computes, in the order
-of the scoping study's validation plan (MDMx, `work/rust-scoping/report.md`, section 6), and
-states what is not yet shown. The detailed records are `docs/phase-1.md` and `docs/phase-2.md`.
+its joint female-male gap model, MortCast 2.8-0's `mortcast()` as MDMx calls it, and the
+Raftery-Lewis diagnostic of bayesLife's `e0.diagnose`. This report gathers the evidence that
+lifex computes what R computes, in the order of the scoping study's validation plan (MDMx,
+`work/rust-scoping/report.md`, section 6), and states what is not yet shown. The detailed records are `docs/phase-1.md` and `docs/phase-2.md`.
 
 Results on the Human Mortality Database (HMD), on MDMx's WPP 2024 runs and on its US state runs
 are reported as test statistics only (counts, differences, times): their inputs, chains and
@@ -27,27 +27,31 @@ its files, which hold 15 significant digits.
    iterations of an HMD run, including the stretch where bayesLife's λ_k step sticks for 24,645
    iterations. With lifex's own generators, every step leaves its exact conditional unchanged
    (step tests) and the whole sweep passes Geweke's joint-distribution test.
-3. **The forecasts from R's chains are exact.** From R's stored chains, lifex recomputes MDMx's
+3. **MortCast and the Raftery-Lewis diagnostic are exact.** On the inputs MDMx gave MortCast in
+   its chapter 12, lifex's schedules equal R's bit for bit (R's results written with 17 digits) in
+   all 48 HMD runs (10,140,400 rates) and all 14 WPP runs (23,290,600). On R's stored chains,
+   lifex's `e0.diagnose` gives the status and the iterations needed that MDMx's R driver recorded
+   at its last check, in all 57 runs compared (48 HMD, 6 US, 3 WPP), including bayesTFR #15's
+   failure in one US run.
+4. **The forecasts from R's chains are exact.** From R's stored chains, lifex recomputes MDMx's
    final forecast of every run to R's 15 digits: all 48 HMD runs (753,000 quantiles), all 6 US
    runs (91,200) and the 3 WPP runs whose chains are on this Mac (381,000), with lifex estimating
    the gap model itself; its estimates equal R's in every run.
-4. **lifex alone differs from R no more than R differs from itself.** With its own chains,
+5. **lifex alone differs from R no more than R differs from itself.** With its own chains,
    convergence loop, gap model and forecasts, lifex's forecasts of all 48 HMD runs, the 6 US runs
    and 3 WPP runs differ from R's stored forecasts by 0.004 to 0.085 years on average (by sex,
    horizon and quantile), with no bias (mean signed differences at most 0.005 years). On the
    eight HMD runs that R reran with another seed, R's rerun differs from R's stored forecast by the
    same amounts (section 6).
-5. **Speed.** At equal iterations the MCMC is 22 to 32 times faster than R on one thread and 57 to
+6. **Speed.** At equal iterations the MCMC is 22 to 32 times faster than R on one thread and 57 to
    83 times faster on four. Whole runs, convergence loop and forecast included: the 48 HMD runs
    took lifex 1.4 hours on a busy M1 against R's 41.9 hours (mostly on the M4); 3 WPP runs 1.2
    hours against 50.6 (both on the M1). MDMx's final forecast of a WPP run from R's chains takes
    lifex 4 to 7 minutes against R's 2.8 to 4.1 hours. The gap model's estimation on wpp2019
    takes R 26 s (hett builds an 11,900 x 11,900 matrix at each of its 93 likelihood
    evaluations); lifex computes the same numbers in a few milliseconds.
-6. **Not yet shown:** MortCast's parity on MDMx's runs and the Raftery-Lewis diagnostic (on a
-   parallel branch; MortCast's port is done and bit-identical on its tests), R's reruns as the
-   yardstick on the US and WPP runs, and the evaluation's scores recomputed from lifex's
-   forecasts (section 9).
+7. **Not yet shown:** R's reruns as the yardstick on the US and WPP runs, and the evaluation's
+   scores recomputed from lifex's forecasts (section 9).
 
 ## 2. What was compared
 
@@ -84,9 +88,15 @@ every exact test on macOS, Linux and Windows; elsewhere than Apple Silicon the s
 | `lm.fit`, `lm.wfit` (LINPACK `dqrdc2`, `dqrsl`, `dqrls`; reference BLAS) | 2,710 values | bit-identical |
 | The gap model (`e0.jmale.estimate`, hett's `tlm`) | wpp2019: 12 iterations on 11,900 rows; 24 on ten countries | every iteration and every `dof.profile` evaluation bit-identical |
 | The male projection (`.do.jmale.predict`) | 5,940 + 5,940 trajectory values on wpp2019, with lifex's own gap estimates | bit-identical |
+| MortCast's life tables (`doLifeTable1y`, `doLifeTable`, `life.table()`) | 7,406 tables x 9 columns | bit-identical |
+| `leecarter.estimate`, `lileecarter.estimate`, `ultimate.bx`, `rotate.leecarter`, `.kranges` | 1,100 ages x 6 and 306 periods x 2; 1,812 rotated values; 1,140 k ranges | bit-identical |
+| `mortcast()` (the bisection on k in `LCEoKtC`) | 40,754 rates, 25,752 life-table rows x 3, 570 e0 reached | bit-identical |
+| coda's `raftery.diag` | synthetic series: 280 values and 26 "Error" results | identical |
+| bayesLife's `e0.diagnose` (bayesTFR's `.do.diagnose`, `tfr.raftery.diag`) | a short run of the annual model on five wpp2019 countries, three settings: status, `iter.needed`, `iter.total`, `use.nr.traj`, 192 medians, 774 per-chain N; R's errors | identical, with R's messages |
 
 Two things made exactness possible: R's arm64 build fuses `a * b + c` into one operation where
-clang (the C code) and gfortran (LINPACK and the BLAS) do, and lifex fuses the same operations;
+clang (the C code) and gfortran (LINPACK and the BLAS) do, and lifex fuses the same operations
+(and none in MortCast, whose CRAN binary for arm64 has no fused operations);
 and every number lifex reads is read from the file bayesLife read (MDMx's tab-separated files,
 written with 15 digits), because R's parser is not correctly rounded beyond 15 digits on Apple
 Silicon.
@@ -144,6 +154,36 @@ applies them.
 The low tail (`lowtail.csv`: the share of trajectories below 20 years, equal to R's 15 digits) and
 the lower bound's redraws and clamps (`redraws.csv`; 411 redraws in the HMD runs, none in the US
 and WPP runs, no clamp) are the same as R's in every run.
+
+**MortCast on MDMx's runs.** `bench/mortcast_inputs.py` rebuilt the work folder that MDMx's
+`mdmx.bayeslife.schedules` gives `R/mortcast_schedules.R` in its first call, for every bayesLife
+run of chapter 12 (each population's smoothed rates over its fitting window; bayesLife's median
+e0 after the origin), and `bench/mortcast_parity_all.sh` ran MDMx's own R script, the same calls
+at full precision and `lifex mortcast` on each:
+
+| Data | Runs | Rates (ages x years x sexes x populations) | Agreement with R |
+|---|---|---|---|
+| HMD | 48 | 10,140,400 | all bit-identical to R's 17-digit results (within 5.3e-15 of R's 15-digit `mx.csv`) |
+| WPP | 14 | 23,290,600 | all bit-identical to R's 17-digit results (within 5.3e-15 of R's 15-digit `mx.csv`) |
+
+**From R's chains to the schedules.** `lifex forecast-from-r --rates` on HMD `full-2015` (R's
+chains, then MortCast on the median forecast) gives the schedules of MDMx's R pipeline (R's
+forecast, read from its 15-digit file, then MDMx's R script) within 1.7e-14 relative for all
+393,900 rates; the targets differ only by R's 15-digit rounding (at most 8.8e-16), and no bisection
+step changed.
+
+**Raftery-Lewis on MDMx's runs.** `lifex forecast-from-r` also runs `e0.diagnose` on R's stored
+chains of the world fit (thinning `diag_thin`, MDMx's burn-in); `bench/compare_raftery.py` compares
+its result with the world rows of the R driver's last check:
+
+| Data | Runs | Status green | Red, with `iter.needed` | Red, bayesTFR #15 ("a parameter is constant within a chain") | Agreement with R |
+|---|---|---|---|---|---|
+| HMD | 48 | 38 | 10 | 0 | identical in all 48 |
+| US | 6 | 0 | 5 | 1 | identical in all 6 |
+| WPP | 3 (`full-2005`, `full-2010`, `full-2015`) | 0 | 3 | 0 | identical in all 3 |
+
+The same parity runs again reproduced every forecast quantile (to R's 15 digits) and every gap
+estimate.
 
 ## 6. lifex alone, against R and against R itself (plan, section 6.5)
 
@@ -268,6 +308,20 @@ difference. At least 99.9 % of the cells of every row are within MDMx's toleranc
 signed difference is at most 0.002 years.
 lifex needed 4 loops in `full-2005` (R 5) and 3 in the other two (R 3).
 
+**The forecasts' e0 errors.** As a sensitivity of the evaluation's scores (not MDMx's chapter
+12, which scores schedules and other families in its own life table), `bench/e0_scores.py` scores
+each run's median e0 against the e0 observed after the origin, as the latest run's input files hold
+them (to 2015; MDMx's masked years left out), with the coverage of the 80 % and 95 % intervals:
+
+| Data | Cells (run, population, sex, year) | lifex's MAE minus R's, pooled by sex and band | Per run, sex and band: largest difference, lifex (R's same chains) | Coverage |
+|---|---|---|---|---|
+| HMD, 48 runs | 57,560 | at most 0.0009 years | 0.025 (0.020) years | within 0.001 of R's |
+| US, 6 runs | 7,060 | at most 0.0043 years | 0.0066 (0.0033) years | within 0.002 of R's |
+| WPP, 3 runs | 4,990 | at most 0.0002 years | 0.0003 (0.0003) years | within 0.001 of R's |
+
+lifex's forecasts score as R's own do: the differences are of the size that forecasting R's chains
+again with other seeds gives, in both directions (mean difference -0.0003 years on the HMD).
+
 ## 7. Speed
 
 The MCMC at equal iterations, on the M1 Max (`docs/phase-1.md`):
@@ -289,6 +343,7 @@ Whole steps of MDMx's runs:
 | WPP `full-2005`, `full-2010`, `full-2015`, whole | 50.6 hours (M1) | 1.2 hours (M1) | R 5, 3 and 3 loops; lifex 4, 3 and 3 |
 | WPP `full-2005`, the final forecast from the chains (3 x 39,500 trajectories, 171 countries) | 14,906 s | 418 s | lifex under a load average of about 14 |
 | WPP `full-2010` and `full-2015`, the same (3 x 23,500 trajectories) | 10,342 and 10,137 s | 236 and 233 s | |
+| MortCast's schedules for MDMx's chapter 12 (first call, every run) | 28.4 s (48 HMD runs), 35.6 s (14 WPP runs) | 10.5 s, 16.6 s | R's times include starting R for each run; MortCast's own work is compiled C in R too |
 | The gap model's estimation on wpp2019 (11,900 rows) | 26 s | about 0.01 s | hett builds the n x n matrix `Z %*% solve(Z'Z) %*% t(Z)` at every evaluation; lifex computes the same numbers without it |
 
 The figures quoted to Hana Ševčíková (about 22x on one thread and 57x on four; a run's sampling
@@ -307,16 +362,12 @@ about 7e-7. A pure-Rust mathematical library would give the same bits everywhere
 
 ## 9. Not yet shown
 
-* **MortCast** (`lileecarter.estimate`, `mortcast(rotate = TRUE)`), with MortCast #6-#9 as named
-  options: ported on a parallel branch (`mortcast`, `docs/brief-mortcast.md`), every value of its
-  tests bit-identical to MortCast 2.8-0; its parity on MDMx's runs is in progress there, and it
-  joins `main` when that is done.
-* **The Raftery-Lewis diagnostic** (coda's `raftery.diag` through bayesTFR's `e0.diagnose`; bayesTFR
-  #15): on the same branch. MDMx records it but does not use it in its convergence rule; lifex's
-  `diagnostics.csv` marks it "not computed".
 * **R's reruns** as the yardstick on the US and WPP runs (HMD: eight whole runs, section 6).
-* **The evaluation's scores** (bayesLife's MAE and WIS in MDMx's chapter 12) recomputed from
-  lifex's forecasts, as a sensitivity outside the record: needs MortCast.
+* **The evaluation's scores in full** (MDMx's chapter 12: schedules, WIS, the overall comparison)
+  recomputed from lifex's forecasts, as a sensitivity outside the record; section 6 has the e0
+  errors only. MortCast is now in lifex (`lifex run-job --rates` writes the schedules of MDMx's
+  first MortCast call); MDMx's later calls, which adjust the targets in MDMx's own life table, and
+  the scoring are MDMx's Python.
 * **WPP runs without chains on this Mac** (11 of 14): their data preparation is exact; their
   forecasts can be checked when their chains are copied.
 

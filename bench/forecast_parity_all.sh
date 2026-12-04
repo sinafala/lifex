@@ -27,7 +27,7 @@ for d in "$res"/*/; do
     gaparg=(--gap-estimates "$out/$run/r_gap_estimates.csv")
     [ "${GAP:-r}" = own ] && gaparg=()
     if target/release/lifex forecast-from-r --e0 "$d/female.tsv" --male "$d/male.tsv" --settings "$d/settings.json" \
-        --r-sim "$sim" "${gaparg[@]}" --threads 3 --out "$out/$run" > "$out/$run/lifex.log" 2>&1; then
+        --r-sim "$sim" ${gaparg[@]+"${gaparg[@]}"} --threads 3 --out "$out/$run" > "$out/$run/lifex.log" 2>&1; then
         [ -f "$out/$run/raftery.csv" ] && python3 -I bench/compare_raftery.py "$d/diagnostics.csv" \
             "$out/$run/raftery.csv" "$run" "$out/raftery_parity.csv"
         if [ "${GAP:-r}" = own ]; then
