@@ -26,6 +26,9 @@ public test set and can be used anywhere.
 | `native_all.sh` | `lifex run-job` on every run of a batch, with R's chains forecast again with other trajectory seeds as a yardstick |
 | `r_rerun_job.sh` | MDMx's own R driver on one job with another seed (run where the batch is), the whole-run R-against-R yardstick |
 | `yardstick_reruns.sh` | lifex, R's rerun and R's same chains against R's stored forecast, on the rerun jobs |
+| `collect_reruns.sh` | Copies R's reruns back from the M4 and forecasts their chains with R's seeds (exactness) and unrelated seeds (the yardstick) |
+| `e0_scores.py` | The e0 errors of R's, lifex's and R's same chains' forecasts against the e0 observed after each origin |
+| `compare_raftery.py` | lifex's Raftery-Lewis on R's chains against the R driver's last check |
 | `summarise_native.py` | Pools the per-run yardsticks into one table, with lifex's and R's loops and run times |
 
 ## Typical use (from the repository root)
