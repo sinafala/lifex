@@ -13,6 +13,10 @@ public test set and can be used anywhere.
 | `check_prepared_all.sh` | Runs that comparison on every run of an MDMx batch folder |
 | `r_rerun_mcmc.R` | Reruns R's MCMC with another seed (the R-against-R yardstick) |
 | `parity_chains.R` | The spread of chain means within and between engines, and R-hat over all chains |
+| `mortcast_inputs.py` | Rebuilds the MortCast inputs (`rates.csv`, `e0.csv`, `settings.json`) of each bayesLife run of an MDMx book's chapter 12, as `mdmx.bayeslife.schedules` builds them for its first call, from MDMx's artefact store (read only; run with MDMx's Python) |
+| `mortcast_parity_all.sh` | Runs MDMx's own `R/mortcast_schedules.R`, `lifex mortcast` and `r_mortcast_17.R` on every run folder, then `compare_mortcast.py` |
+| `r_mortcast_17.R` | The same MortCast calls as MDMx's script, writing the rates at 17 significant digits (MDMx's `fwrite` writes 15) |
+| `compare_mortcast.py` | Compares lifex's `mx.csv` with R's in every run folder: largest differences, rates beyond 1e-12, rates equal at R's 15 digits and bit-identical to R's full precision (`mortcast_parity.csv`) |
 | `parity_zstats.R` | Compares lifex's chains with R's stored chains: means, sds and quantiles of every world and country parameter, by z-statistics with Monte Carlo standard errors from coda's effective sample sizes |
 
 ## Typical use (from the repository root)
@@ -35,6 +39,12 @@ target/release/lifex check-prepared --e0 <female.tsv> --start 1751 --present 201
 target/release/lifex mcmc --e0 <female.tsv> --start 1751 --present 2015 --iter 160000 --thin 20 \
     --chains 3 --threads 3 --init-from-r <R simulation folder> --out $OUT/lifex-chains
 Rscript --vanilla bench/parity_zstats.R <R simulation folder> $OUT/lifex-chains $OUT/parity 10000
+
+# MortCast on MDMx's 48 HMD runs (data stay under MDMx's work/)
+W=<MDMx>/work/lifex/mortcast
+(cd <MDMx> && MDMX_PROJECT=companion MDMX_SCRATCH=$W/scratch \
+    .venv/bin/python <lifex>/bench/mortcast_inputs.py --out $W/hmd)
+bash bench/mortcast_parity_all.sh $W/hmd <MDMx> 2
 ```
 
 **Give lifex the file that bayesLife read.** MDMx's runs pass bayesLife a tab-separated file
