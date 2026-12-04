@@ -41,8 +41,8 @@ its files, which hold 15 significant digits.
    convergence loop, gap model and forecasts, lifex's forecasts of all 48 HMD runs, the 6 US runs
    and 3 WPP runs differ from R's stored forecasts by 0.004 to 0.085 years on average (by sex,
    horizon and quantile), with no bias (mean signed differences at most 0.005 years). On the
-   eight HMD runs that R reran with another seed, R's rerun differs from R's stored forecast by the
-   same amounts (section 6).
+   eight HMD runs and three US runs that R reran with another seed, R's rerun differs from R's
+   stored forecast by the same amounts (section 6).
 6. **Speed.** At equal iterations the MCMC is 22 to 32 times faster than R on one thread and 57 to
    83 times faster on four. Whole runs, convergence loop and forecast included: the 48 HMD runs
    took lifex 1.4 hours on a busy M1 against R's 41.9 hours (mostly on the M4); 3 WPP runs 1.2
@@ -282,6 +282,29 @@ band is 16-20 years):
 
 The US runs converged in one loop in lifex and in R.
 
+**The first three US runs R reran** (`full-1990`, `full-1995`, `full-2000`, on the M4; from their
+chains lifex reproduces each rerun's own forecast exactly, with R's seeds):
+
+| Sex | Horizon | Quantile | lifex | R, rerun | R, same chains |
+|---|---|---|---|---|---|
+| female | 1-15 | median | 0.0084 (100.0 %) | 0.0086 (100.0 %) | 0.0077 (100.0 %) |
+| female | 1-15 | 2.5 % | 0.0195 (100.0 %) | 0.0187 (100.0 %) | 0.0185 (100.0 %) |
+| female | 1-15 | 97.5 % | 0.0164 (100.0 %) | 0.0176 (100.0 %) | 0.0155 (100.0 %) |
+| female | 16-50 | median | 0.0135 (100.0 %) | 0.0142 (100.0 %) | 0.0113 (100.0 %) |
+| female | 16-50 | 2.5 % | 0.0294 (100.0 %) | 0.0308 (100.0 %) | 0.0288 (100.0 %) |
+| female | 16-50 | 97.5 % | 0.0256 (100.0 %) | 0.0251 (100.0 %) | 0.0228 (100.0 %) |
+| male | 1-15 | median | 0.0122 (100.0 %) | 0.0121 (100.0 %) | 0.0110 (100.0 %) |
+| male | 1-15 | 2.5 % | 0.0299 (100.0 %) | 0.0292 (100.0 %) | 0.0289 (100.0 %) |
+| male | 1-15 | 97.5 % | 0.0283 (100.0 %) | 0.0278 (100.0 %) | 0.0273 (100.0 %) |
+| male | 16-50 | median | 0.0190 (100.0 %) | 0.0193 (100.0 %) | 0.0164 (100.0 %) |
+| male | 16-50 | 2.5 % | 0.0462 (100.0 %) | 0.0418 (100.0 %) | 0.0433 (100.0 %) |
+| male | 16-50 | 97.5 % | 0.0424 (100.0 %) | 0.0389 (100.0 %) | 0.0365 (100.0 %) |
+
+lifex is within 0.0045 years of R's rerun in every cell, larger in some and smaller in others. Here
+R's rerun differs from R's stored forecast more than R's same chains forecast again does,
+probably because these runs converged in one loop (7,500 trajectories per chain), so a second
+MCMC run's own noise shows; lifex's forecasts carry the same noise. The other three US runs are rerunning on the M4.
+
 **The 3 WPP runs with R's chains on this Mac** (`full-2005`, `full-2010`, `full-2015`; 167 to 171
 countries; no R rerun, which would take R 14 to 23 hours a run):
 
@@ -362,7 +385,8 @@ about 7e-7. A pure-Rust mathematical library would give the same bits everywhere
 
 ## 9. Not yet shown
 
-* **R's reruns** as the yardstick on the US and WPP runs (HMD: eight whole runs, section 6).
+* **R's reruns** as the yardstick on the other three US runs and on WPP `full-2010` (running on the
+  M4; HMD: eight whole runs, US: three, section 6).
 * **The evaluation's scores in full** (MDMx's chapter 12: schedules, WIS, the overall comparison)
   recomputed from lifex's forecasts, as a sensitivity outside the record; section 6 has the e0
   errors only. MortCast is now in lifex (`lifex run-job --rates` writes the schedules of MDMx's
