@@ -508,3 +508,41 @@ pub fn mdmx_gap_options(table: &lifex_core::data::E0Table) -> GapOptions {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::mdmx_gap_options;
+    use lifex_core::data::E0Table;
+
+    fn table(first_year: i32, rows: &[&[f64]]) -> E0Table {
+        let n = rows[0].len();
+        E0Table {
+            codes: (1..=rows.len() as i64).collect(),
+            names: rows.iter().map(|_| "x".to_string()).collect(),
+            include_codes: vec![2; rows.len()],
+            last_observed: vec![None; rows.len()],
+            years: (first_year..first_year + n as i32).collect(),
+            values: rows.iter().map(|r| r.to_vec()).collect(),
+        }
+    }
+
+    #[test]
+    fn gap_patches_follow_mdmx_rule() {
+        let nan = f64::NAN;
+        // data ending before 1953: patched, with the latest first observed year
+        let t = table(1900, &[&[50.0, 51.0, 52.0], &[nan, 50.0, 51.0]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!(g.ref_year, 1901);
+        assert_eq!(g.min_n_e0d75, Some(10));
+        // 1953 observed in every population: bayesLife's settings
+        let t = table(1952, &[&[70.0, 70.5], &[69.0, 69.5]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!((g.ref_year, g.min_n_e0d75), (1953, None));
+        // a window starting in 1960 whose first year is observed in one population of three (BL-19)
+        let t = table(1960, &[&[70.0, 70.5], &[nan, 71.0], &[nan, 72.0]]);
+        let g = mdmx_gap_options(&t);
+        assert_eq!((g.ref_year, g.min_n_e0d75), (1961, Some(10)));
+        // equation 2's sigma is always substituted when it cannot be estimated
+        assert_eq!(g.eq2_sigma_fallback, Some(0.3429213));
+    }
+}
