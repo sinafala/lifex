@@ -7,9 +7,11 @@ largest absolute difference and the share of cells within MDMx's tolerances (0.1
 median, 0.2 for the other points).  Also, per run, lifex's convergence loops and run time from
 its native.log.
 
-Usage: python3 -I bench/summarise_native.py <native outdir> <out csv> [<R batch results folder>]
-With R's results folder, the runs table also has R's loops and seconds (diagnostics.csv,
-timing.csv) beside lifex's (native/diagnostics.csv, native/timing.csv).
+Usage: python3 -I bench/summarise_native.py <outdir> <out csv> [<R batch results folder> [<native outdir>]]
+<outdir> is bench/native_all.sh's output, or bench/yardstick_reruns.sh's.  With R's results folder,
+the runs table also has R's loops and seconds (diagnostics.csv, timing.csv) beside lifex's
+(<run>/native/diagnostics.csv and timing.csv, read from <outdir> or, when given, from
+<native outdir>: yardstick_reruns.sh's output holds the yardsticks only).
 """
 
 import csv
@@ -20,6 +22,7 @@ from collections import defaultdict
 
 root, out = sys.argv[1:3]
 rres = sys.argv[3] if len(sys.argv) > 3 else None
+native = sys.argv[4] if len(sys.argv) > 4 else root
 
 
 def loops_seconds(folder):
@@ -58,7 +61,7 @@ with open(out, "w", encoding="utf-8", newline="") as f:
                     f"{a['signed'] / a['cells']:.5f}", f"{a['max']:.4f}", f"{a['within'] / a['cells']:.5f}"])
 rows = []
 for run in runs:
-    ll, ls = loops_seconds(os.path.join(root, run, "native"))
+    ll, ls = loops_seconds(os.path.join(native, run, "native"))
     rl, rs = loops_seconds(os.path.join(rres, run)) if rres else (None, None)
     rows.append((run, ll, ls, rl, rs))
 with open(out.replace(".csv", "-runs.csv"), "w", encoding="utf-8", newline="") as f:

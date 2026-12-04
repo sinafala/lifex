@@ -20,10 +20,9 @@ for d in "$res"/*/; do
     sim=""
     for c in "$@"; do [ -d "$c/$run/mc1" ] && { sim="$c/$run"; break; }; done
     if [ -z "$sim" ]; then echo "$run: no chains"; continue; fi
-    origin=$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))['origin'])" "$d/settings.json")
     mkdir -p "$out/$run"
     Rscript --vanilla bench/r_gap_estimates.R "$sim" "$d/male.tsv" "$d/locations.tsv" "$out/$run/r_gap_estimates.csv" \
-        "$patches" "$d/female.tsv" "$origin" > "$out/$run/r_gap.log" 2>&1 || { echo "$run: R gap estimates failed"; continue; }
+        "$patches" "$d/female.tsv" > "$out/$run/r_gap.log" 2>&1 || { echo "$run: R gap estimates failed"; continue; }
     gaparg=(--gap-estimates "$out/$run/r_gap_estimates.csv")
     [ "${GAP:-r}" = own ] && gaparg=()
     if target/release/lifex forecast-from-r --e0 "$d/female.tsv" --male "$d/male.tsv" --settings "$d/settings.json" \

@@ -633,7 +633,8 @@ fn forecast_from_r(
     }
     let mut f = File::create(out.join("gap.csv"))?;
     writeln!(f, "equation,sigma,substituted,ref_year")?;
-    let ry = if s.origin < 1953 { gap.ref_year } else { 1953 };
+    // the reference year of MDMx's gap patch (BL-5, BL-19), 1953 without it, as MDMx's driver writes it
+    let ry = gap.ref_year;
     writeln!(f, "eq1,{:e},FALSE,{ry}", est.eq1_sigma)?;
     writeln!(
         f,
