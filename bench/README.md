@@ -14,6 +14,15 @@ public test set and can be used anywhere.
 | `r_rerun_mcmc.R` | Reruns R's MCMC with another seed (the R-against-R yardstick) |
 | `parity_chains.R` | The spread of chain means within and between engines, and R-hat over all chains |
 | `parity_zstats.R` | Compares lifex's chains with R's stored chains: means, sds and quantiles of every world and country parameter, by z-statistics with Monte Carlo standard errors from coda's effective sample sizes |
+| `kblock_runs.R`, `r_replay_run.R` | R's chains for the k-block question and for lifex's replay mode (`lifex replay`) |
+| `r_gap_estimates.R` | R's gap-model estimates of a run (with MDMx's patches where its driver applies them) |
+| `compare_forecasts.R` | Compares two `forecasts.csv` quantile by quantile (R's 15 digits) |
+| `forecast_parity_all.sh` | `lifex forecast-from-r` on every run of a batch from R's chains, compared with R's forecasts; with `GAP=own` lifex estimates the gap model itself and `compare_gap_estimates.py` compares its estimates with R's |
+| `forecast_yardstick.R` | Forecasts of independent runs against a reference, by sex, horizon band and quantile, beside MDMx's tolerances |
+| `native_all.sh` | `lifex run-job` on every run of a batch, with R's chains forecast again with other trajectory seeds as a yardstick |
+| `r_rerun_job.sh` | MDMx's own R driver on one job with another seed (run where the batch is), the whole-run R-against-R yardstick |
+| `yardstick_reruns.sh` | lifex, R's rerun and R's same chains against R's stored forecast, on the rerun jobs |
+| `summarise_native.py` | Pools the per-run yardsticks into one table, with lifex's and R's loops and run times |
 
 ## Typical use (from the repository root)
 

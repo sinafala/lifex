@@ -111,6 +111,13 @@ trajectories) the differences are mostly the trajectories' own sampling noise, a
 Forecast with R's own trajectory seeds, R's rerun differs from R's stored forecast by a third as
 much: a comparison must not give one side common random numbers and not the other.
 
+## lifex alone on every run
+
+`bench/native_all.sh` ran `lifex run-job` on all 48 HMD runs, the 6 US runs and the 3 WPP runs
+with R's chains on this Mac, and MDMx's own R driver reran eight HMD jobs with another seed on the
+M4 (`bench/r_rerun_job.sh`). lifex differs from R's stored forecasts as much as R's reruns do; the
+tables are in `docs/parity-report.md`, section 6.
+
 ## WPP and US runs
 
 The data preparation is bit-identical on all 14 of MDMx's WPP runs (2,306 population-runs,
@@ -125,5 +132,5 @@ populations); `lifex` follows it, and it gives the HMD driver's choice in all 48
 
 * The Raftery-Lewis diagnostic (bayesTFR #15) and MortCast 2.8-0, on a parallel branch
   (`docs/brief-mortcast.md`).
-* R-against-R reruns as the yardstick beyond `full-2015` (on the M4 when it is free).
+* R-against-R reruns on the US and WPP runs.
 * The forecasts of the 11 WPP runs whose chains are not on this Mac.
