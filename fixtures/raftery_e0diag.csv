@@ -1,0 +1,8 @@
+"case","burnin","thin","error","green","iter_needed","iter_total","use_nr_traj"
+"run","400","4","",FALSE,"18128","8400","2100"
+"run","0","4","",FALSE,"35004","9600","2400"
+"run","200","4","",FALSE,"33840","9000","2250"
+"run","400","8","Problem in e0.raftery.diag",NA,"NA","NA","NA"
+"run","4000","4","0 number of iterations. Check the value of burnin.",NA,"NA","NA","NA"
+"run","400","20000","Value of thin is too high (20000) given the total number of iterations (8400).",NA,"NA","NA","NA"
+"lambda_k_constant_in_chain_2","400","4","Different number of variables in each chain",NA,"NA","NA","NA"

@@ -4,8 +4,9 @@
 //! [`spread`] the spread table, [`data`] the data preparation, [`options`] the priors and
 //! settings, [`samplers`] the slice sampler and truncated draws, [`mcmc`] the sweep and chains,
 //! [`nmath`] R's normal and gamma functions, [`rng`] the random streams; [`mortcast`] MortCast
-//! 2.8-0's coherent rotated Lee-Carter projection and [`lifetable`] its life tables.  This crate
-//! does no input or output.
+//! 2.8-0's coherent rotated Lee-Carter projection and [`lifetable`] its life tables;
+//! [`raftery`] coda's Raftery-Lewis diagnostic and bayesLife's `e0.diagnose`.  This crate does no
+//! input or output.
 
 pub mod data;
 pub mod diagnostics;
@@ -20,6 +21,7 @@ pub mod mortcast;
 pub mod nmath;
 pub mod options;
 pub mod projection;
+pub mod raftery;
 pub mod rng;
 pub mod rrng;
 pub mod samplers;

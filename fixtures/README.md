@@ -43,6 +43,11 @@ Rscript --vanilla fixtures/make_fixtures.R
   young-adult and infant mortality for negative b_x, the example of MortCast issue #7) with a
   fixed seed.
 
+The Raftery-Lewis fixtures (`raftery_*.csv`) come from `make_fixtures_raftery.R` (coda 0.19-4.1,
+bayesLife 5.3-1, bayesTFR 7.4-5; session in `sessionInfo_raftery.txt`): synthetic series made with
+a fixed seed, and a short run of bayesLife's annual model (three chains of 3,200 iterations) on
+five countries of the wpp2019 female e0 above (Brazil, Ghana, Japan, Sweden, Viet Nam).
+
 The MortCast fixtures are written by their own script, `make_fixtures_mortcast.R` (MortCast
 2.8-0, wpp2019 1.1-1; session in `sessionInfo_mortcast.txt`):
 
@@ -78,3 +83,6 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `mortcast_targets.csv` | The projections' targets and settings, `.kranges()`, and the e0 each schedule reaches in MortCast's life table |
 | `mortcast_pred.csv`, `mortcast_pred_lt.csv` | `mortcast(keep.lt = TRUE)`: the rates, and for seven cases `Lx`, `lx` and `sr` |
 | `mortcast_errors.csv` | R's errors for a zero, a missing and a negative rate (MortCast issue #9) |
+| `raftery_series.csv`, `raftery_diag.csv` | coda's `raftery.diag` on fixed series (AR(1) at four dependences, tied, skewed, constant, short) at two thinnings, three quantiles and two accuracies: M, N, Nmin, I, or its "Error" result |
+| `raftery_chains.csv`, `raftery_chains_meta.csv` | The run's stored chains as bayesLife reads them, and each chain's `thin`, `length`, `finished.iter` and the countries' codes |
+| `raftery_e0diag.csv`, `raftery_e0diag_n.csv` | `e0.diagnose()` on the run at several burn-ins and thinnings: status, `iter.needed`, `iter.total`, `use.nr.traj`, the medians and each chain's N, or R's error (too few draws, no iterations, thinning too high, λ_k constant in one chain) |
