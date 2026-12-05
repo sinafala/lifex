@@ -104,3 +104,24 @@ Not reported. lifex reproduces the first two; the third is read in the code, not
   their supplemental gains. Not tested: it needs `wpp2022` or `wpp2024`. lifex's own preparation
   refuses supplemental data with added populations (`data::DataError::SupplementalWithExtra`);
   through lifexR, bayesLife's own code prepares them, so lifexR would reproduce whatever it does.
+
+## Behaviours found while packaging the program (phase 1.2)
+
+Not reported. lifex reproduces the second; the first it avoids by not offering the argument.
+
+* `run.e0.mcmc.extra(iter = ...)`: `e0.mcmc.sampling.extra` sets `niter <- mcmc$iter` and uses the
+  number of stored draws (`mcmc$length`) only when `iter` is `NULL`, so a given `iter` is not the
+  number of iterations: each chain runs its own total number of iterations and stores a draw at
+  each.  Checked in R (bayesLife 5.3-1, the synthetic file, one chain of 50 iterations with thin
+  5): with `iter = 3` the added population's trace has 50 rows and the world's 11, so the two no
+  longer line up.  `lifex extra` has no `iter` and always does what bayesLife does with `NULL`.
+* `run.e0.mcmc.extra(thin = ...)`: with `thin` above the chains' own, the posterior draws are
+  `unique(round(seq(thin, total.iter, by = thin / mcthin)))`, which starts at `thin` rather than
+  at the first draw, and a `thin` above the number of stored draws after burn-in stops in
+  `seq()` ("wrong sign in 'by' argument").  lifex does the same
+  (`extra_cmd::posterior_index`, tested against R on 48 cases, `fixtures/cli_post_idx.csv`).
+
+A note on R's arithmetic, not a problem: on Apple Silicon R's `sd()` (through `cov.c`) fuses each
+squared deviation into its running sum, so `e0.predict`'s standard deviations need the same fused
+multiply-add to agree to the last bit (`predict::sd_r`); its means and quantiles involve no
+products to fuse.

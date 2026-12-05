@@ -101,7 +101,12 @@ fn a_continued_chain_equals_one_run() {
         true,
         None,
     );
-    assert!(other.unwrap_err().to_string().contains("not a lifex run folder"));
+    assert!(
+        other
+            .unwrap_err()
+            .to_string()
+            .contains("not a lifex run folder")
+    );
     assert!(d.join("other/keep.txt").exists());
     std::fs::remove_dir_all(&d).unwrap();
 }
@@ -177,7 +182,11 @@ fn wpp_toml(extra: &str) -> String {
 #[test]
 fn a_wpp2019_run_predicts_both_sexes() {
     let d = scratch("wpp");
-    let s = settings(&d, &wpp_toml("[diagnose]\nrun = false\n"), &["lower_bound=20"]);
+    let s = settings(
+        &d,
+        &wpp_toml("[diagnose]\nrun = false\n"),
+        &["lower_bound=20"],
+    );
     lifex_cli::run::run(s, &d.join("run"), false, None).unwrap();
     let run = d.join("run");
     for f in [
@@ -204,7 +213,11 @@ fn a_wpp2019_run_predicts_both_sexes() {
     // the inputs are checked against their SHA-256
     std::fs::write(run.join("inputs/male.txt"), "changed").unwrap();
     assert!(rd.input(&m, "male").is_err());
-    std::fs::copy(root().join("examples/wpp2019/e0M.txt"), run.join("inputs/male.txt")).unwrap();
+    std::fs::copy(
+        root().join("examples/wpp2019/e0M.txt"),
+        run.join("inputs/male.txt"),
+    )
+    .unwrap();
     // the female trajectories kept, then the male prediction from them on its own
     lifex_cli::predict::predict(
         &run,
@@ -267,18 +280,28 @@ fn bad_settings_are_refused_with_a_clear_message() {
     let f = root().join("fixtures/synth_e0.csv");
     let load = |text: &str| {
         std::fs::write(&p, text).unwrap();
-        config::load(&p, None, &[]).map(|_| ()).unwrap_err().to_string()
+        config::load(&p, None, &[])
+            .map(|_| ())
+            .unwrap_err()
+            .to_string()
     };
     let base = format!("[data]\nfemale = \"{}\"\n", f.display());
     assert!(load(&format!("{base}start = 1950\n")).contains("unknown field"));
-    assert!(load(&format!("{base}[mcmc_options]\nTriangle.c.prior.lwo = [0,0,0,0]\n")).contains("unknown setting"));
+    assert!(
+        load(&format!(
+            "{base}[mcmc_options]\nTriangle.c.prior.lwo = [0,0,0,0]\n"
+        ))
+        .contains("unknown setting")
+    );
     assert!(load(&format!("{base}[mcmc_options]\nauto.conf.iter = 5\n")).contains("[mcmc.auto]"));
     assert!(load(&format!("{base}[fixes]\nlower_bnd = 0\n")).contains("unknown fix"));
     assert!(load(&format!("{base}[mcmc]\nthin = 0\n")).contains("thin"));
     // a run's mcmc_options reach the options, by either form of the name
     std::fs::write(
         &p,
-        format!("{base}[mcmc_options]\nnu = 5\n[mcmc_options.Triangle.c]\nprior.up = [90, 95, 45, 95]\n"),
+        format!(
+            "{base}[mcmc_options]\nnu = 5\n[mcmc_options.Triangle.c]\nprior.up = [90, 95, 45, 95]\n"
+        ),
     )
     .unwrap();
     let (s, _, _) = config::load(&p, Some("mdmx"), &[]).unwrap();
@@ -292,12 +315,23 @@ fn bad_settings_are_refused_with_a_clear_message() {
 #[test]
 fn the_program_answers() {
     let exe = env!("CARGO_BIN_EXE_lifex");
-    let out = std::process::Command::new(exe).arg("--version").output().unwrap();
+    let out = std::process::Command::new(exe)
+        .arg("--version")
+        .output()
+        .unwrap();
     let v = String::from_utf8_lossy(&out.stdout);
-    assert!(v.contains("bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0"), "{v}");
-    let out = std::process::Command::new(exe).arg("--help").output().unwrap();
+    assert!(
+        v.contains("bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0"),
+        "{v}"
+    );
+    let out = std::process::Command::new(exe)
+        .arg("--help")
+        .output()
+        .unwrap();
     let h = String::from_utf8_lossy(&out.stdout);
-    for c in ["run", "fit", "continue", "extra", "predict", "gap", "diagnose", "mortcast", "check"] {
+    for c in [
+        "run", "fit", "continue", "extra", "predict", "gap", "diagnose", "mortcast", "check",
+    ] {
         assert!(h.contains(&format!("\n  {c} ")), "--help lists {c}");
     }
     assert!(h.contains("MDMx and development commands") && h.contains("run-job"));
@@ -308,12 +342,68 @@ fn the_program_answers() {
         .args(["--start", "1950"])
         .output()
         .unwrap();
-    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stdout));
+    assert!(
+        ok.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ok.stdout)
+    );
     let d = scratch("check");
     let bad = d.join("bad.csv");
-    std::fs::write(&bad, "country_code,name,include_code,1950,1951,1952\n1,A,-1,40,41,42\n").unwrap();
-    let r = std::process::Command::new(exe).args(["check", "--e0"]).arg(&bad).output().unwrap();
+    std::fs::write(
+        &bad,
+        "country_code,name,include_code,1950,1951,1952\n1,A,-1,40,41,42\n",
+    )
+    .unwrap();
+    let r = std::process::Command::new(exe)
+        .args(["check", "--e0"])
+        .arg(&bad)
+        .output()
+        .unwrap();
     assert!(!r.status.success());
     assert!(String::from_utf8_lossy(&r.stdout).contains("PROBLEM"));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn the_convergence_rules_run_their_loops() {
+    let d = scratch("rules");
+    let f = root().join("fixtures/synth_e0.csv");
+    // bayesLife's iter = "auto": too few draws for Raftery-Lewis, so every loop continues
+    let auto = format!(
+        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+         [mcmc]\niter = \"auto\"\nthin = 1\nseed = 3\n\
+         [mcmc.auto]\nmax_loops = 3\niter = 30\niter_incr = 10\nnr_chains = 2\nthin = 1\nburnin = 0\n",
+        f.display()
+    );
+    let run = fit(settings(&d, &auto, &[]), &d.join("auto"), false, None).unwrap();
+    let (_, m) = RunDir::open(&run).unwrap();
+    assert_eq!(m.chains.len(), 2, "auto.conf's nr_chains");
+    assert_eq!(m.chains[0].iter, 50, "30, then two continuations of 10");
+    let conv = read(&run.join("convergence.csv"));
+    assert_eq!(conv.lines().count(), 4, "{conv}");
+    assert!(run.join("convergence.json").exists());
+    // continue with auto: one more round of loops
+    continue_run(&run, ContinueIter::Auto, None).unwrap();
+    let (_, m) = RunDir::open(&run).unwrap();
+    assert_eq!(m.chains[0].iter, 80, "three more continuations of 10");
+    // MDMx's loop
+    let mdmx = format!(
+        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+         [mcmc]\nnr_chains = 2\niter = 40\nthin = 2\nseed = 3\nconvergence = \"mdmx\"\n\
+         [mcmc.mdmx]\niter_incr = 20\nmax_loops = 2\ndiag_thin = 2\nburnin = 4\ncheck_year = 1970\n\
+         [predict]\nend_year = 1980\nburnin = 4\n",
+        f.display()
+    );
+    let run = fit(
+        settings(&d, &mdmx, &["lower_bound"]),
+        &d.join("mdmx"),
+        false,
+        None,
+    )
+    .unwrap();
+    let rows = read(&run.join("convergence_mdmx.csv"));
+    assert!(rows.starts_with("kind,loop,iter,name,rhat"));
+    let (_, m) = RunDir::open(&run).unwrap();
+    assert!([40, 60].contains(&m.chains[0].iter));
     std::fs::remove_dir_all(&d).unwrap();
 }

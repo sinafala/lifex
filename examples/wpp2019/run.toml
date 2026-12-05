@@ -20,7 +20,7 @@ burnin = 1000
 nr_traj = 1000
 
 [diagnose]
-thin = 10
+thin = 4
 burnin = 1000
 
 [output]

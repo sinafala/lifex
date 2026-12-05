@@ -77,7 +77,6 @@ pub fn summarise(years: &[i32], traj: &[Vec<f64>]) -> Vec<YearSummary> {
         .collect()
 }
 
-
 /// Writes one sex's prediction: `quantiles.csv` (long: country_code, year, quantile, e0),
 /// `mean_sd.csv`, and with `trajectories` every trajectory (`trajectories.csv.gz`).
 fn write_sex(

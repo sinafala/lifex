@@ -103,6 +103,7 @@ enum PriorArg {
 enum GapCmd {
     /// e0.jmale.estimate: the gap model's estimates, written to gap.csv.
     Estimate {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
         #[command(flatten)]
@@ -110,8 +111,10 @@ enum GapCmd {
     },
     /// e0.jmale.predict: male e0 from the stored female trajectories (predict --trajectories).
     Predict {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
+        /// Seed (default: the run's).
         #[arg(long)]
         seed: Option<u64>,
         #[command(flatten)]
@@ -127,47 +130,63 @@ enum Cmd {
     Fit(RunArgs),
     /// continue.e0.mcmc: more iterations on every chain of a run.
     Continue {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
         /// Iterations to add, or auto (bayesLife's iter = "auto").
         #[arg(long)]
         iter: fit::ContinueIter,
+        /// Threads (the results do not depend on them).
         #[arg(long)]
         threads: Option<usize>,
     },
     /// run.e0.mcmc.extra: populations added after the world fit.
     Extra {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
         /// The e0 file (default: the run's female file).
         #[arg(long)]
         e0: Option<PathBuf>,
+        /// The file's layout (default: detected from its header).
         #[arg(long, value_enum)]
         format: Option<FormatArg>,
-        /// Countries asked for (checked to be in the file; bayesLife processes the whole file).
+        /// Countries asked for, comma-separated (checked to be in the file; with a file
+        /// bayesLife processes every population of it that is not in the estimation).
         #[arg(long, value_delimiter = ',')]
         countries: Vec<i64>,
+        /// Burn-in, in iterations, before the world draws are picked (bayesLife's default 0).
         #[arg(long, default_value_t = 0)]
         burnin: u64,
+        /// Thinning of the world draws picked (bayesLife's default 1).
         #[arg(long, default_value_t = 1)]
         thin: u64,
+        /// Per-country bounds for the added populations (bayesLife's country.overwrites).
         #[arg(long)]
         country_overwrites: Option<PathBuf>,
+        /// Seed (default: the run's, plus the number of earlier extra steps).
         #[arg(long)]
         seed: Option<u64>,
+        /// Threads (the results do not depend on them).
         #[arg(long)]
         threads: Option<usize>,
     },
     /// e0.predict: female e0 trajectories and, with male data, male e0 through the gap model.
     Predict {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
+        /// The last year projected (default: [predict] end_year, bayesLife's 2100).
         #[arg(long)]
         end_year: Option<i32>,
+        /// Burn-in, in iterations of each chain (default: [predict] burnin, bayesLife's 10000).
         #[arg(long)]
         burnin: Option<u64>,
+        /// Trajectories (default: [predict] nr_traj, else the smaller of the stored draws after
+        /// burn-in and 2000).
         #[arg(long)]
         nr_traj: Option<usize>,
+        /// Seed (default: [predict] seed, else the run's).
         #[arg(long)]
         seed: Option<u64>,
         /// No male projection (bayesLife's predict.jmale = FALSE).
@@ -187,6 +206,7 @@ enum Cmd {
     Gap(GapCmd),
     /// e0.diagnose (Raftery-Lewis), with R-hat and effective sizes for every parameter.
     Diagnose {
+        /// The run folder (made by fit or run).
         #[arg(long)]
         run: PathBuf,
         /// e0.diagnose's thin (default: [diagnose] thin, bayesLife's 225).
@@ -208,6 +228,7 @@ enum Cmd {
         /// An e0 file.
         #[arg(long, required_unless_present = "config")]
         e0: Option<PathBuf>,
+        /// The file's layout (default: detected from its header).
         #[arg(long, value_enum)]
         format: Option<FormatArg>,
         /// bayesLife's start.year.
@@ -216,10 +237,13 @@ enum Cmd {
         /// bayesLife's present.year.
         #[arg(long, default_value_t = 2020)]
         present: i32,
+        /// Include code 3 joins the estimation (bayesLife's include.hiv.countries).
         #[arg(long)]
         include_hiv_countries: bool,
+        /// bayesLife's constant.variance.
         #[arg(long)]
         constant_variance: bool,
+        /// Per-country bounds (bayesLife's country.overwrites), checked.
         #[arg(long)]
         country_overwrites: Option<PathBuf>,
         /// A male e0 file, checked to cover the run's countries.

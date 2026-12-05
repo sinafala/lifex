@@ -60,6 +60,7 @@ pub struct MortcastArgs {
     /// A target e0 the schedule cannot reach (default: MortCast's ceiling, or the fixes' choice).
     #[arg(long, value_enum)]
     pub unreachable: Option<UnreachableArg>,
+    /// The rule for a_0 in MortCast's life table.
     #[arg(long, value_enum, default_value_t = A0Arg::Ak)]
     pub a0rule: A0Arg,
     /// Male rates at least the female ones at every age (MortCast's constrain.all.ages).

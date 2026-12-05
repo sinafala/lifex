@@ -65,7 +65,10 @@ fn include_code_three_and_the_extra_step_follow_bayeslife() {
             .iter()
             .map(|x| x.0)
             .collect();
-        assert_eq!(processed, rx, "{case}: the populations the extra step processes");
+        assert_eq!(
+            processed, rx,
+            "{case}: the populations the extra step processes"
+        );
         eprintln!("{case}: fit {:?}; extra {:?}", p.codes, processed);
     }
 }
@@ -136,8 +139,18 @@ fn prediction_summaries_are_bayeslifes() {
             parse_r_number(&rec[3]).unwrap(),
         );
         let o = &ours[&key];
-        assert_eq!(o.mean.to_bits(), m.to_bits(), "{key:?} mean: lifex {:e}, R {m:e}", o.mean);
-        assert_eq!(o.sd.to_bits(), s.to_bits(), "{key:?} sd: lifex {:e}, R {s:e}", o.sd);
+        assert_eq!(
+            o.mean.to_bits(),
+            m.to_bits(),
+            "{key:?} mean: lifex {:e}, R {m:e}",
+            o.mean
+        );
+        assert_eq!(
+            o.sd.to_bits(),
+            s.to_bits(),
+            "{key:?} sd: lifex {:e}, R {s:e}",
+            o.sd
+        );
         n += 2;
         identical += 2;
     }

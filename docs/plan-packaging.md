@@ -542,7 +542,7 @@ Not counted below.
 
 | Phase | Content | Estimate | Gate |
 |---|---|---|---|
-| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). **Done 5 December 2026** (branch `phase-1.1`, about a day; below). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
+| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). **Done 5 December 2026** (branch `phase-1.1`, about a day; below). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). **1.2 to 1.4 built 5 December 2026** (branch `phase-1-cli`; below): the gate's independent check is briefed (`docs/brief-independent-check.md`), no tag or release made. | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
 | **2. MDMx on lifex** (in MDMx; any time after phase 1) | The bridge, the switch, the cache keys (4.7); the six US runs through MDMx's pipeline with lifex as an integration check, outside the record; lifex for new runs only, row D2 and the articles' text revised when the first lifex run enters a record (section 2). | **about 1 week** | MDMx's tests pass; the US check matches the parity report |
 | **3. lifexR 0.1, on the Mac** (can start after 1.1) | 3.1 The extendr package, the vendoring script, the `Makevars`, a binary build (3 to 4 days). 3.2 lifex's entry points for R: a chunk of a chain from bayesLife's meta and state, one country's trajectories, the gap estimates, one country's male trajectories, the added countries (about a week). 3.3 The R side: the hook for `run.e0.mcmc` and `continue.e0.mcmc`, the copies of the other five, the annual-only errors, `lifexR.options`, the version check, the rule for unported options, `lifexR.json` (1 to 1.5 weeks). 3.4 The sequential replay, `rng = "R"` (2 to 3 days). 3.5 The acceptance tests of section 6 and CI on macOS (1 to 1.5 weeks). 3.6 README, a vignette ("lifexR in place of bayesLife"), help pages for the seven functions (3 to 4 days). | **4.5 to 6 weeks** | Section 6's criteria |
 | **4. For Hana** | The performance report on public data (bayesLife against lifexR in both modes, and the CLI, on `wpp2019` annual; MDMx's runs only as the parity report's test statistics), with the script that makes it; the binary and source packages; a one-page note on what lifex and lifexR are and are not; a read by a fresh agent as a bayesLife user would read it, and its fixes. Sam reviews, then sends. | **0.5 to 1 week** | Sam's OK |
@@ -601,6 +601,47 @@ at the end of each chunk (`ChainRunner::advance` stores at the end of each call)
 fallback rule covers it); and lifex refuses include codes other than 0, 1 and 2, where bayesLife
 leaves code 3 out (or includes it with `include.hiv.countries = TRUE`), an open choice for 1.2's
 input checks. bayesLife's behaviours found are in `docs/upstream-issues.md`.
+
+**Phase 1.2 to 1.4, built (5 December 2026, branch `phase-1-cli`).** Everything is in the lifex
+program (`crates/cli`, now a library with a thin `main.rs`); **no core API changed**.
+
+* **1.2.** The commands of 4.2 (`run`, `fit`, `continue`, `extra`, `predict`, `gap
+  estimate|predict`, `diagnose`, `mortcast`, `check`) on the run folder of 4.4 (`manifest.json`
+  with the build, every setting and fix, the seeds, the inputs' SHA-256 and each step; copies of
+  the inputs; `populations.csv`, `prepared.csv`; each chain's `world.csv`, `countries.csv` and
+  `state.json`, so that a continued chain goes on exactly as without a stop; `diagnostics.csv`,
+  `convergence.json`; `gap.csv`; `predictions/<sex>/quantiles.csv`, `mean_sd.csv`, optionally
+  `trajectories.csv.gz`). The TOML file of 4.2 with bayesLife's defaults (`[data]`, `[mcmc]` with
+  `convergence = "none" | "bayeslife-auto" | "mdmx"` and `iter = "auto"`, `[mcmc.auto]`,
+  `[mcmc.mdmx]`, `[mcmc_options]` flattened onto `Options::apply`, `[extra]`, `[predict]`, `[gap]`,
+  `[diagnose]`, `[fixes]`, `profile`, `[output]`); unknown keys are errors. The long CSV of 4.3.
+  The fixes of 4.5 by name (`--fix NAME[=VALUE]`, `[fixes]`), `--profile mdmx`; `lifex mortcast`
+  is now faithful by default (MortCast's mean a_x; MDMx passes `--profile mdmx`). `lifex check`.
+  `run-job` and `forecast-from-r` write the same files byte for byte as at `39ae650` (checked on a
+  wpp2019 job with added populations, and on an R run of it), listed after `--help` with the other
+  development commands.
+* **The decisions on 1.1's questions, applied.** Include code 3 is left out, or joins the
+  estimation with `include_hiv_countries = true` (in the CLI's input layer, by bayesLife's rule;
+  `lifex check` lists such rows); supplemental data with `extra` are refused; unknown
+  `country.overwrites` columns are refused, documented as a deliberate difference.
+* **Tested against R** (R 4.5.3, bayesLife 5.3-1 in a private library, synthetic data only;
+  `fixtures/make_fixtures_cli.R`): the run's populations with include code 3 both ways and the
+  populations `run.e0.mcmc.extra` processes; `e0.predict`'s quantiles, means and standard
+  deviations (3,534 values, bit-identical; the standard deviation needs R's fused multiply-add on
+  Apple Silicon); `run.e0.mcmc.extra`'s posterior draws (48 cases). End-to-end tests: a continued
+  chain equals one run, the threads change nothing, the extra step, the convergence rules, the
+  wpp2019 predictions, `run-job`, the settings' errors.
+* **Found:** `run.e0.mcmc.extra(iter = ...)` runs each chain's own total iterations, not `iter`
+  (checked in R; `lifex extra` has no `iter`); its thinning starts at `thin` and stops when `thin`
+  exceeds the draws (reproduced). Both in `docs/upstream-issues.md`, not reported.
+* **1.3.** `README.md` rewritten; `docs/guide.md`, `docs/formats.md`, `docs/fidelity.md`,
+  `CHANGELOG.md`; `--help` for every command and option; `examples/wpp2019/` (wpp2019 through
+  bayesLife's own interpolation, 15 digits, with `make_example.R`).
+* **1.4.** Version 0.1.0; `.github/workflows/release.yml`: four targets (macOS arm64 and Intel,
+  Linux on Ubuntu 22.04, Windows with the C runtime linked in), each tested on its own system and
+  running the example before it is packaged with the documents and the example; `SHA256SUMS`; a
+  **draft** release only when a tag `vX.Y.Z` is pushed, after checking it against the version; a
+  push to `release-check/<name>` rehearses everything but the draft.
 
 **In all: about 9.5 to 12 weeks of agent-assisted work.** Phases 1 and 3 can run side by side in two
 worktrees once 1.1 is done, and phase 2 beside either, so the calendar time is about 6 to 8 weeks.

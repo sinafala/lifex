@@ -164,10 +164,14 @@ pub fn check(a: &CheckArgs) -> Res<bool> {
                     .map(|(c, o)| format!("{c} ({})", p.years[*o.last().expect("observed")]))
                     .collect();
                 if !early.is_empty() {
+                    let shown: Vec<String> = early.iter().take(12).cloned().collect();
                     println!(
-                        "  data ending before the present year (projected from their last \
-                         observation, the missing years filled by medians): {}",
-                        early.join(", ")
+                        "  {} countries' data end before the present year; each is projected \
+                         from its last observation and its missing years are filled by the \
+                         projection's medians: {}{}",
+                        early.len(),
+                        shown.join(", "),
+                        if early.len() > 12 { ", ..." } else { "" }
                     );
                 }
                 if let Some(m) = &a.male {

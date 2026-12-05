@@ -7,3 +7,6 @@
 # snowFT writes these into the working directory when R runs chains in parallel
 .clustersize
 .proc
+# lifex's run folders (the example's, and the default name)
+/examples/*/*.output/
+lifex.output/
