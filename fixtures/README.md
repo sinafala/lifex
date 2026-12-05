@@ -61,6 +61,19 @@ Rscript --vanilla fixtures/make_fixtures_mortcast.R
 Rscript --vanilla fixtures/make_fixtures_raftery.R
 ```
 
+The fixtures of a run's own settings (`settings_*.csv`) come from `make_fixtures_settings.R`
+(R 4.5.3, bayesLife 5.3-1, bayesTFR 7.4-5; session in `sessionInfo_settings.txt`), run with
+bayesLife and bayesTFR installed from their CRAN tarballs into a private library, never R's
+default library:
+
+```
+R CMD INSTALL -l <private library> bayesTFR_7.4-5.tar.gz
+R CMD INSTALL -l <private library> bayesLife_5.3-1.tar.gz
+R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_settings.R
+```
+
+It uses only the synthetic e0 file above and synthetic supplemental values made with a fixed seed.
+
 No data from the Human Mortality Database, from MDMx's data folders or from UNAIDS are used.
 
 ## The files
@@ -98,3 +111,12 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `raftery_series.csv`, `raftery_diag.csv` | coda's `raftery.diag` on fixed series (AR(1) at four dependences, tied, skewed, constant, short) at two thinnings, three quantiles and two accuracies: M, N, Nmin, I, or its "Error" result |
 | `raftery_chains.csv`, `raftery_chains_meta.csv` | The run's stored chains as bayesLife reads them, and each chain's `thin`, `length`, `finished.iter` and the countries' codes |
 | `raftery_e0diag.csv`, `raftery_e0diag_n.csv` | `e0.diagnose()` on the run at several burn-ins and thinnings: status, `iter.needed`, `iter.total`, `use.nr.traj`, the medians and each chain's N, or R's error (too few draws, no iterations, thinning too high, λ_k constant in one chain) |
+| `settings_default_options.csv` | `e0mcmc.options(annual = TRUE)` flattened under lifex's names (nested names joined by dots, a vector's values by `;`), including the options that are not sampler settings |
+| `settings_opt_changes.csv`, `settings_opt_options.csv` | Case O: `mcmc.options` changing every setting lifex reads (priors, starting ranges and values, prior bounds, slice widths, `nu`, `dl.p1`, `dl.p2`, `sumTriangle.lim`, `outliers`), and the options after them |
+| `settings_opt_overwrites.csv` | Case O's `country.overwrites`, with a country not in the run and a country named twice |
+| `settings_{opt,cv,suppl}_dldata.csv`, `settings_{opt,cv,suppl}_summary.csv` | What bayesLife prepares in cases O, C (`constant.variance = TRUE`) and S (supplemental data): every gain, whether it is supplemental, the counts and the shape of omega's full conditional |
+| `settings_{opt,cv,suppl,extra}_bounds.csv` | `meta$country.bounds` of each case (case X: after `run.e0.mcmc.extra` merged its overwrites) |
+| `settings_{opt,cv,suppl}_chain.csv` | Each case's sequential chain (`run.e0.mcmc(nr.chains = 1, parallel = FALSE)`, seeds 11, 12, 13, 200 iterations), every draw |
+| `settings_cv_predict.csv`, `settings_cv_predict_reconstructed.csv` | `e0.predict(seed = 9)` from case C's chain: every trajectory and the reconstructed medians |
+| `settings_suppl_e0.csv` | Case S's synthetic supplemental table (1880-1899), in the e0 file's layout |
+| `settings_extra_overwrites.csv`, `settings_extra_chain.csv` | Case X: the world fit's and `run.e0.mcmc.extra`'s overwrites; both chains' world draws and the draws of the populations the extra step processes (90003, 90007, 90005) |
