@@ -31,7 +31,7 @@ jobs:
       - name: R packages
         run: |
           mkdir -p "$R_LIBS_USER"
-          Rscript -e 'install.packages(c("hett", "coda", "data.table", "car", "wpp2019", "testthat", "withr", "callr", "ggplot2", "maps", "knitr", "rmarkdown"), lib = Sys.getenv("R_LIBS_USER"), repos = "https://cloud.r-project.org")'
+          Rscript -e 'install.packages(c("mvtnorm", "MASS", "lifecycle", "hett", "coda", "data.table", "car", "wpp2019", "testthat", "withr", "callr", "ggplot2", "maps", "knitr", "rmarkdown"), lib = Sys.getenv("R_LIBS_USER"), repos = "https://cloud.r-project.org")'
           # bayesTFR 7.4-5 and bayesLife 5.3-1 from CRAN's sources, checked against CRAN's MD5
           cd "$RUNNER_TEMP"
           for p in "bayesTFR_7.4-5 f0a72eadcde898254e60542c3c331086" "bayesLife_5.3-1 5cb95e72216e7b4e7d71f9e65f7d66fe"; do
