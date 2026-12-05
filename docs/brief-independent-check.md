@@ -13,12 +13,13 @@ You have never seen it before.
 
 ## What you may read
 
-* `docs/guide.md` in the repository, and the documents it points to (`README.md`,
-  `docs/formats.md`, `docs/fidelity.md`, `examples/wpp2019/README.md`), and `lifex --help` and
+* What a release archive holds: `docs/guide.md` and the documents it points to (`README.md`,
+  `CHANGELOG.md`, `docs/formats.md`, `docs/fidelity.md`, `docs/parity-report.md`,
+  `docs/upstream-issues.md`, `examples/wpp2019/README.md`), and `lifex --help` and
   `lifex <command> --help`.
 * **Not** the source code (`crates/`), the tests, `fixtures/`, `bench/`, the other documents in
-  `docs/` (the plans, records and parity report) or the git history. If the guide sends you to
-  one of those, note it as a finding.
+  `docs/` (the plans, briefs and records of the work) or the git history. If the guide sends you
+  to one of those, note it as a finding.
 
 ## Where
 
