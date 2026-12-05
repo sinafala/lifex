@@ -43,7 +43,7 @@ written by `fixtures/make_fixtures_rseed.R`); every earlier test passes unchange
 | bayesLife's own tests | `bayesLife-tests-annual.R`, `test-bayesLife-tests.R`: `test.run.annual.simulation` unchanged; `test.estimate.mcmc`, `test.run.mcmc.simulation.auto`, `test.estimate.mcmc.with.overwrites`, `test.imputation`, `test.reproduce.simulation` in annual versions, each change marked | each passes under bayesLife itself and through lifexR (lifexR: 0.6 to 18 s each; bayesLife: 2 to 58 s) |
 | Readers, plots, tables | `test-readers.R`: every class (ii) and (i-b) function on a lifexR run, and on bayesLife's own run of the same settings | each does the same on both (succeeds, or fails with the same message: `compute.residuals` fails on any annual run with missing e0, `e0.map` and `e0.map.gvis` need rworldmap and googleVis, which are not installed); the plots, `*.plot.all`, converters, stores, median adjustments and annual subnational projections succeed |
 | Same seed, same results (`rng = "R"`, sequential) | `test-replay.R`: bayesLife and lifexR each in its own R process, seed 17: 2 chains of 30 iterations (thin 3), `run.e0.mcmc.extra` (900, 908), `e0.predict` with the male projection (12 trajectories), `continue.e0.mcmc` | **every file identical**: all text files (traces, ASCII trajectories, summaries) byte for byte, every `.rda` object identical but for the folders' paths (Apple Silicon) |
-| Within R's seed-to-seed spread (`rng = "lifex"`) | `bench/lifexR_spread.sh`: three bayesLife and three lifexR runs of wpp2019 annual, compared pairwise | SPREAD |
+| Within R's seed-to-seed spread (`rng = "lifex"`) | `bench/lifexR_spread.sh`: three bayesLife and three lifexR runs of wpp2019 annual (3 chains x 20,000 iterations, thin 10, burn-in 10,000, 2,000 trajectories to 2100, both sexes), compared pairwise | **within it** (below) |
 | Speed | `bench/lifexR_speed.R` | below |
 | CI | `.github/workflows/lifexR.yml` (macos-latest, Apple Silicon, R 4.5.3, `NOT_CRAN=true`) | green at `b355876`: `R CMD check` status 1 NOTE (below), tests 2,209 passed, 0 failed, 1 skipped (the long test); the lifex workspace's own CI (three systems) green too |
 | `R CMD check` | the source package, built offline from a fresh `CARGO_HOME` | tests OK; 1 NOTE: bayesLife's and bayesTFR's internals called with `:::`, most of them inside bayesLife's own copied code (for CRAN later) |
@@ -57,6 +57,38 @@ a message; `rng = "R"` refused with `parallel = TRUE`; the gap model's estimates
 bayesLife's.  `test-fixes.R`: `lower_bound` bounds every projected year (the imputed ones too) and
 is recorded in lifexR.json; `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` change
 what they name; with no fix the estimates are bayesLife's.
+
+### The seed-to-seed comparison
+
+Three bayesLife runs (seeds 1 to 3) and three lifexR runs (lifex's streams, four threads, seeds 11
+to 13) of wpp2019, annual model, 3 chains of 20,000 iterations each (thin 10), predicted with a
+burn-in of 10,000 and 2,000 trajectories to 2100, female and male.  For each pair of runs, the mean
+absolute difference of a quantile of e0 over the countries and years of a horizon band
+(`docs/lifexR-spread-wpp2019.csv`, from `bench/lifexR_spread_compare.R`; derived from wpp2019 only).
+The median, in years (mean over the pairs, and their range):
+
+| Sex | Years ahead | bayesLife vs bayesLife (3 pairs) | lifexR vs bayesLife (9 pairs) | lifexR vs lifexR (3 pairs) |
+|---|---|---|---|---|
+| female | 1-15 | 0.043 (0.018-0.057) | 0.031 (0.018-0.054) | 0.023 (0.018-0.026) |
+| female | 16-50 | 0.061 (0.038-0.076) | 0.051 (0.037-0.073) | 0.045 (0.038-0.051) |
+| female | 51-80 | 0.072 (0.055-0.084) | 0.064 (0.053-0.077) | 0.060 (0.052-0.066) |
+| male | 1-15 | 0.046 (0.021-0.061) | 0.034 (0.021-0.058) | 0.026 (0.021-0.029) |
+| male | 16-50 | 0.073 (0.043-0.093) | 0.062 (0.043-0.091) | 0.056 (0.044-0.064) |
+| male | 51-80 | 0.080 (0.059-0.095) | 0.075 (0.062-0.093) | 0.070 (0.061-0.078) |
+
+In all 30 cells of the full table (two sexes, five quantiles from 2.5 % to 97.5 %, three bands),
+the mean difference between a lifexR run and a bayesLife run is smaller than the mean difference
+between two bayesLife runs and never above their largest pair (in 7 cells it is below even their
+smallest); the largest single lifexR-bayesLife pair is at most 1.8 % above the largest
+bayesLife-bayesLife pair of its cell.  The signed difference of the median,
+lifexR minus bayesLife, is at most 0.008 years on average (sd 0.18 to 0.33 over countries, years
+and pairs): no bias.  bayesLife's runs spread wider than lifexR's because one of them (seed 3)
+differs from all five other runs (0.044 to 0.057 on the female median, 1-15 years), while
+bayesLife's seeds 1 and 2 and the three lifexR runs agree with one another within 0.018 to 0.027:
+at 20,000 iterations that run is most likely still in a slow excursion of the world parameters
+(bayesLife issue #8: lambda_k and k can stay put for long stretches), a property of the sampler,
+which lifex shares draw for draw (the parity report, section 4).  Not checked further.  The six runs took 68 minutes of MCMC and 21 of prediction each in
+bayesLife (three R processes at once), 1.4 and 1.0 minutes in lifexR.
 
 ## Speed
 
