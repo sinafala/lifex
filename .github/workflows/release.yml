@@ -68,6 +68,11 @@ jobs:
           cargo test --locked -p lifex-core --target ${{ matrix.target }} --test gap_exact -- --nocapture --test-threads 1
       - name: Build
         shell: bash
+        # the released program without debug information (the repository's release profile keeps
+        # some, for profiling)
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: cargo build --locked --release -p lifex-cli --target ${{ matrix.target }}
       - name: The released program runs the example
         shell: bash

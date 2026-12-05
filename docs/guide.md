@@ -55,10 +55,10 @@ Each release has an archive per system on the repository's releases page:
 
 | System | Target |
 |---|---|
-| macOS, Apple Silicon (M1 and later) | `aarch64-apple-darwin` |
-| macOS, Intel | `x86_64-apple-darwin` |
-| Linux, x86_64 (glibc 2.35 or later, e.g. Ubuntu 22.04) | `x86_64-unknown-linux-gnu` |
-| Windows, x86_64 | `x86_64-pc-windows-msvc` |
+| macOS 11 or later, Apple Silicon (M1 and later) | `aarch64-apple-darwin` |
+| macOS 10.12 or later, Intel | `x86_64-apple-darwin` |
+| Linux, x86_64, glibc 2.35 or later (Ubuntu 22.04 and later, for example) | `x86_64-unknown-linux-gnu` |
+| Windows 10 or later, x86_64 | `x86_64-pc-windows-msvc` |
 
 Each archive holds the program (`lifex`, or `lifex.exe`), this guide and the other documents, the
 licence, the changelog and the `examples/` folder. Unpack it and run the program from a
@@ -172,7 +172,9 @@ lifex reads the file layout of bayesLife's `my.e0.file`, so that the same file r
 Other columns are ignored. The file is tab-separated, or comma-separated if its name ends in
 `.csv`. Names may be quoted. Every country needs at least two observed years in the run's window.
 Write numbers with up to 15 significant digits, as R's `write.table` does: with more, R and lifex
-can read a number into doubles one unit apart in the last place (`bench/README.md`).
+can read a number into doubles one unit apart in the last place (R's parser accumulates the digits
+in a `long double`, which on Apple Silicon is a `double`), and then their prepared data differ in
+the last bit.
 
 The countries of the estimation are taken in file order, then the prediction-only countries in
 file order, as bayesLife takes them; the order affects nothing but the order of the output.
@@ -529,8 +531,9 @@ MDMx's `settings.json`), `forecast-from-r` (MDMx's final forecast from R bayesLi
 chains, with R's generators), `replay` (one chain with R's generators, compared with R's chain),
 `check-prepared` (lifex's data preparation against bayesLife's, bit for bit), `prepare`, `mcmc`
 (chains without a run folder, for benchmarks) and `geweke` (Geweke's joint-distribution test of
-the sampler). They serve the MDMx project and lifex's own parity checks (`bench/README.md`), and
-keep their names and files so that those scripts keep working.
+the sampler). They serve the MDMx project and lifex's own parity checks (for developers, the
+repository's `bench/README.md` describes those), and keep their names and files so that those
+scripts keep working.
 
 ## 13. When something goes wrong
 
