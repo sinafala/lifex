@@ -43,9 +43,11 @@ unchanged, because they are bayesLife's runs in every respect but who did the ar
 * **Estimate.** About 9.5 to 12 weeks of agent-assisted work in four phases (lifex 0.1, MDMx on
   lifex, lifexR 0.1, the package for Hana), or 6 to 8 weeks of calendar time with the lifex and
   lifexR phases run side by side. Sam's time: about a day per phase.
-* **Open decisions** (section 8): what lifexR does with options it has not ported; where lifexR
-  lives; how and when Hana receives it (and when lifex becomes public); MDMx's comparator of record;
-  what to ask Hana.
+* **No decision is open.** Sam settled the last four the same day (section 2): options lifexR has
+  not ported fall back to bayesLife's own code for that step; lifexR lives in the lifex repository;
+  Hana receives a private release first and lifex goes public after her view; MDMx uses lifex for
+  new runs only. The questions for Hana are kept as a list for later (section 8). Building starts
+  only after the parity verdict.
 
 ## 2. Settled
 
@@ -61,6 +63,11 @@ unchanged, because they are bayesLife's runs in every respect but who did the ar
 | GPL-3 throughout (lifex is a translation of GPL-3 code). MDMx (PolyForm Noncommercial) calls lifex only as a separate program, never linked or imported. | MDMx's CLAUDE.md, row Licence; the scoping report, section 8 |
 | Faithful by default: lifex reproduces bayesLife 5.3-1, bayesTFR 7.4-5 and MortCast 2.8-0 as published; MDMx's fixes are named options. | `docs/upstream-issues.md` |
 | No data from the HMD, WPP (raw files) or UNAIDS, nor values derived from them, in the repository; the public test data are bayesLife's bundled `wpp2019`. | `README.md` |
+| **Options lifexR has not ported** within the annual model (`e0.jmale.estimate` without estimated degrees of freedom, with other starting values or with `constant.gap.eq2 = FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`): lifexR falls back to bayesLife's own R code for that step, with a one-line message. The results are bayesLife's; only that step is slower. The five-year model stays an error. | Sam, 2026-12-05 |
+| **lifexR's home:** inside the lifex repository, as `r/lifexR/` (versions in step, one CI). | Sam, 2026-12-05 |
+| **Hana:** a private release first (the Mac binaries, the source packages, the performance report and a one-page note). lifex goes public only after her view. Her Mac (Apple Silicon or Intel) and her R version are still to be found out. | Sam, 2026-12-05 |
+| **MDMx's comparator of record:** lifex for new runs only. Existing records stay R bayesLife's (lifex reproduces their forecasts exactly from their chains), and the text (CLAUDE.md row D2, the articles) is revised when the first lifex run enters a record. | Sam, 2026-12-05 |
+| **Building starts only after the parity verdict**, when the coordinator says so. | Sam, 2026-12-05 |
 
 ## 3. What exists (at `7d1d791`)
 
@@ -386,7 +393,7 @@ leaves to bayesLife. So in this design the five-year model would be mostly testi
 | `seed` | `set.seed` in R | section 5.5 |
 | `e0.predict`'s arguments (`end.year`, `nr.traj`, `thin`, `burnin`, `use.diagnostics`, `save.as.ascii`, `start.year`, `output.dir`, `subdir`, `low.memory`, `ignore.last.observed`, `seed`, `predict.jmale`) | R setup and output code | supported (the copied code keeps them) |
 | `e0.jmale.estimate` with bayesLife's defaults | R and hett | lifex (bit-identical estimates on Apple Silicon) |
-| `e0.jmale.estimate` with `estDof.eq1` or `estDof.eq2 = FALSE`, other `start` values, `constant.gap.eq2 = FALSE` | R and hett | not ported: open decision 1 (bayesLife's own code for that step, recommended) |
+| `e0.jmale.estimate` with `estDof.eq1` or `estDof.eq2 = FALSE`, other `start` values, `constant.gap.eq2 = FALSE` | R and hett | not ported: bayesLife's own code for that step, with a one-line message (settled) |
 | `e0.jmale.predict` with `resample.outrange = FALSE` | R | not ported: the same rule |
 | `e0.median.adjust.jmale` (its adjustment factors) | R, through bayesLife's internal male projection | bayesLife's own function (class i-b), so bayesLife's code, unchanged |
 | `run.e0.mcmc.extra`'s arguments (`countries`, `my.e0.file`, `iter`, `thin`, `burnin`, `country.overwrites`) | R | supported (the copied code keeps them; lifex's `extra` does the sampling) |
@@ -448,7 +455,7 @@ makes the run repeatable. Results differ from bayesLife's as one R run differs f
 | Licence | GPL-3 package containing GPL-3 code: fine | fine | fine |
 
 **Recommendation: (a), extendr**, built on the Mac. lifexR lives in the lifex repository
-(`r/lifexR/`, open decision 2) and depends on `lifex-core` by path; a script vendors the crates into
+(`r/lifexR/`, settled) and depends on `lifex-core` by path; a script vendors the crates into
 the package before `R CMD build`, so the source package is self-contained. One Mac detail, verified
 here: `Rscript` does not see `~/.cargo/bin` (`Sys.which("cargo")` is empty), and Positron runs
 without the login `PATH`, so the package's `Makevars` must add `$(HOME)/.cargo/bin` to `PATH` (the
@@ -512,7 +519,7 @@ bayesLife's name. Both say, in the README, the DESCRIPTION and the start-up mess
 bayesLife. It is not part of bayesLife and is not endorsed by its authors. It uses bayesLife's own
 R code for its inputs and outputs and lifex, an independent port to Rust, for the computing. Please
 report problems with lifexR to lifex, not to bayesLife's authors." The copied R code is credited to
-bayesLife's authors (open decision 5 on how).
+bayesLife's authors (how is a question for Hana, section 8).
 
 ## 6. C. Acceptance and testing
 
@@ -530,12 +537,13 @@ bayesLife's authors (open decision 5 on how).
 ## 7. D. Phases and estimate
 
 Prerequisite: the parity checks finish and Sam accepts the parity report (the scoping plan's stop
-rule). Not counted below.
+rule). Building starts only after that verdict, when the coordinator says so (Sam, 5 December).
+Not counted below.
 
 | Phase | Content | Estimate | Gate |
 |---|---|---|---|
 | **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
-| **2. MDMx on lifex** (in MDMx; any time after phase 1) | The bridge, the switch, the cache keys (4.7); the six US runs through MDMx's pipeline with lifex as an integration check, outside the record; CLAUDE.md row D2 as Sam decides (open decision 4). | **about 1 week** | MDMx's tests pass; the US check matches the parity report |
+| **2. MDMx on lifex** (in MDMx; any time after phase 1) | The bridge, the switch, the cache keys (4.7); the six US runs through MDMx's pipeline with lifex as an integration check, outside the record; lifex for new runs only, row D2 and the articles' text revised when the first lifex run enters a record (section 2). | **about 1 week** | MDMx's tests pass; the US check matches the parity report |
 | **3. lifexR 0.1, on the Mac** (can start after 1.1) | 3.1 The extendr package, the vendoring script, the `Makevars`, a binary build (3 to 4 days). 3.2 lifex's entry points for R: a chunk of a chain from bayesLife's meta and state, one country's trajectories, the gap estimates, one country's male trajectories, the added countries (about a week). 3.3 The R side: the hook for `run.e0.mcmc` and `continue.e0.mcmc`, the copies of the other five, the annual-only errors, `lifexR.options`, the version check, the rule for unported options, `lifexR.json` (1 to 1.5 weeks). 3.4 The sequential replay, `rng = "R"` (2 to 3 days). 3.5 The acceptance tests of section 6 and CI on macOS (1 to 1.5 weeks). 3.6 README, a vignette ("lifexR in place of bayesLife"), help pages for the seven functions (3 to 4 days). | **4.5 to 6 weeks** | Section 6's criteria |
 | **4. For Hana** | The performance report on public data (bayesLife against lifexR in both modes, and the CLI, on `wpp2019` annual; MDMx's runs only as the parity report's test statistics), with the script that makes it; the binary and source packages; a one-page note on what lifex and lifexR are and are not; a read by a fresh agent as a bayesLife user would read it, and its fixes. Sam reviews, then sends. | **0.5 to 1 week** | Sam's OK |
 
@@ -562,7 +570,7 @@ tool for others and lifexR covers the whole of bayesLife's annual API, not a thi
 
 * **bayesLife's next release.** lifexR copies bayesLife's code and calls roughly twenty of its
   internals with `:::`, which a new release may change. Mitigated by the version check (5.7) and a
-  review of each release's changes; removed if Hana adds hooks (open decision 5).
+  review of each release's changes; removed if Hana adds hooks (section 8).
 * **R overhead.** What stays in R (storage, quantiles, reading traces) limits lifexR's speed-up below
   the CLI's. Measured in phase 3; the remedy (lifex writing the trace files) is known.
 * **Platforms.** The replay is shown on Apple Silicon only; elsewhere lifexR offers lifex's streams.
@@ -572,37 +580,20 @@ tool for others and lifexR covers the whole of bayesLife's annual API, not a thi
 * **Maintenance.** As the scoping report said: agents will maintain most of the code, and few
   demographers read Rust. lifexR's R side is mostly bayesLife's own code, which helps.
 
-## 8. Decisions still open
+## 8. What to raise with Hana (a list for later)
 
-1. **Options lifexR has not ported within the annual model** (`e0.jmale.estimate` without estimated
-   degrees of freedom, with other starting values or with `constant.gap.eq2 = FALSE`;
-   `e0.jmale.predict` with `resample.outrange = FALSE`). (a) lifexR runs bayesLife's own code for that step and says so in one line;
-   the results are bayesLife's, only that step is slower. (b) lifexR stops with an error.
-   **Recommendation: (a).** It keeps every annual script working; the five-year model stays an
-   error, as Sam decided, because there lifexR would do nothing at all.
-2. **Where lifexR lives.** (a) In the lifex repository, `r/lifexR/`, versions in step, one CI.
-   (b) A repository of its own, depending on lifex by version. **Recommendation: (a)**; split later
-   if CRAN or R-universe needs it.
-3. **How Hana receives the two, and when lifex becomes public.** (a) Sam sends a private release:
-   the lifexR binary for her Mac, the lifex binary, both source packages, the performance report and
-   the one-page note. (b) Sam invites her to the private repository. (c) lifex is made public first.
-   **Recommendation: (a)** for her first look, then (c) after her view, with lifex 1.0 when the
-   parity report is accepted and she has seen it. Before then: which Mac and R version she uses
-   (5.6).
-4. **MDMx's comparator of record** (CLAUDE.md row D2 names R bayesLife 5.3-1). Sam has decided that
-   future runs use lifex. Open: which runs count as future, and the wording. **Recommendation:** new
-   runs only (v5 and later, new books); the existing records stay R bayesLife's, whose forecasts
-   lifex reproduces exactly from their chains; the articles say "bayesLife 5.3-1's annual model,
-   computed with lifex, a port verified against R" with the parity report cited; row D2 revised when
-   the first lifex run enters a record.
-5. **What to raise with Hana**, beyond showing the two packages. **Recommendation:** (a) whether she
-   would accept small hooks in bayesLife (a sampler given as a function, a hook for the trajectory
-   loop, the gap model and the added countries), which would let lifexR drop its copies of
-   bayesLife's code; (b) how she wants bayesLife's authors credited for the code lifexR copies (my
-   suggestion: as copyright holders, role `cph`, with a note that they are not involved); (c) whether
-   she wants the five-year model in lifexR (section 5.4 has the estimate); (d) the R-level speed-up
-   already reported (bayesLife #16: `findInterval()` in place of `cut()` in `loess.lookup`, the same
-   results about a quarter faster), which helps bayesLife's own users whatever lifexR does.
+No decision is open: Sam settled the last four on 5 December 2026 (section 2). These are questions
+for Hana's review, to keep until then:
+
+1. Whether she would accept small hooks in bayesLife (a sampler given as a function, a hook for the
+   trajectory loop, the gap model and the added countries), which would let lifexR drop its copies
+   of bayesLife's code (section 5.1 and the risks in section 7).
+2. How she wants bayesLife's authors credited for the code lifexR copies. My suggestion: as
+   copyright holders, role `cph`, with a note that they are not involved in lifexR.
+3. Whether she wants the five-year model in lifexR (section 5.4 has the estimate).
+4. The R-level speed-up already reported (bayesLife #16: `findInterval()` in place of `cut()` in
+   `loess.lookup`, the same results about a quarter faster), which helps bayesLife's own users
+   whatever lifexR does.
 
 ## 9. Evidence: what was verified, and what is from memory
 
