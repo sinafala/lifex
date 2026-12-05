@@ -26,7 +26,12 @@ kill the script and the M4 job (`ssh m4`, `pkill -f usa1990`).
 
 ## Next
 
-* Packaging lifex for MDMx's future runs (a docs-only plan is on branch `packaging-plan`, in its own worktree).
+* Packaging lifex (`docs/plan-packaging.md`, merged into `main`). **Phase 1.1 is done** on branch `phase-1.1`
+  (worktree `../lifex-phase1`; not pushed or merged): options and per-country bounds from settings, supplemental
+  rows in the prepared data, constant variance in the trajectories, the model from parts and one country's
+  trajectories, tested against R on synthetic data (`fixtures/make_fixtures_settings.R`, run with bayesLife in a
+  private library). What it delivered and the API phases 1.2 and 3 build on: the plan, section 7, after the phase
+  table. Next: phase 1.2 (the commands and the TOML file) and phase 3 (lifexR), side by side.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their

@@ -542,10 +542,65 @@ Not counted below.
 
 | Phase | Content | Estimate | Gate |
 |---|---|---|---|
-| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
+| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). **Done 5 December 2026** (branch `phase-1.1`, about a day; below). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
 | **2. MDMx on lifex** (in MDMx; any time after phase 1) | The bridge, the switch, the cache keys (4.7); the six US runs through MDMx's pipeline with lifex as an integration check, outside the record; lifex for new runs only, row D2 and the articles' text revised when the first lifex run enters a record (section 2). | **about 1 week** | MDMx's tests pass; the US check matches the parity report |
 | **3. lifexR 0.1, on the Mac** (can start after 1.1) | 3.1 The extendr package, the vendoring script, the `Makevars`, a binary build (3 to 4 days). 3.2 lifex's entry points for R: a chunk of a chain from bayesLife's meta and state, one country's trajectories, the gap estimates, one country's male trajectories, the added countries (about a week). 3.3 The R side: the hook for `run.e0.mcmc` and `continue.e0.mcmc`, the copies of the other five, the annual-only errors, `lifexR.options`, the version check, the rule for unported options, `lifexR.json` (1 to 1.5 weeks). 3.4 The sequential replay, `rng = "R"` (2 to 3 days). 3.5 The acceptance tests of section 6 and CI on macOS (1 to 1.5 weeks). 3.6 README, a vignette ("lifexR in place of bayesLife"), help pages for the seven functions (3 to 4 days). | **4.5 to 6 weeks** | Section 6's criteria |
 | **4. For Hana** | The performance report on public data (bayesLife against lifexR in both modes, and the CLI, on `wpp2019` annual; MDMx's runs only as the parity report's test statistics), with the script that makes it; the binary and source packages; a one-page note on what lifex and lifexR are and are not; a read by a fresh agent as a bayesLife user would read it, and its fixes. Sam reviews, then sends. | **0.5 to 1 week** | Sam's OK |
+
+**Phase 1.1, delivered (5 December 2026, branch `phase-1.1`).** In `lifex-core`, faithful by
+default (every earlier test passes unchanged):
+
+* **Options from settings.** `Options::set(name, values)` and `Options::apply` take bayesLife's
+  names, nested names joined by dots (`"Triangle.c.prior.low"`), and replace one value as
+  `mcmc.options` does; `Options::get` reads one, `Options::NAMES` lists the 59 settings lifex takes
+  (bayesLife's others, `buffer.size`, `auto.conf`, `include.hiv.countries` and the R functions, are
+  not sampler settings). The world parameters' starting values (`ini`, one per chain or one for
+  all) are honoured as `update.ini.values` and `.match.length.to.nr.chains` honour them
+  (`mcmc::initial_state_for_chain`, `Options::ini_warnings`).
+* **Per-country bounds.** `Options::country_overwrites` holds bayesLife's `country.overwrites`
+  (`options::CountryOverwrite`, R's column names through `CountryBounds::r_name` and
+  `parse_r_name`); `Options::bounds_for(code)` applies the rows in order, and
+  `options::merge_overwrites` merges them as `run.e0.mcmc.extra` does;
+  `lifex_io::read_country_overwrites` reads them in bayesLife's layout. The populations
+  `run.e0.mcmc.extra` processes again get their starting values within the options' bounds, not
+  their own, as in bayesLife (`extra::initial_extra`).
+* **Data settings.** `data::prepare_data(table, &DataSettings, &opts)`: `start_year`,
+  `present_year`, `constant_variance` (every spread 1) and `supplemental` (a table in the e0
+  file's layout, prepared as bayesTFR's `.get.suppl.matrix.and.regions` and bayesLife's
+  `.do.part.e0.mcmc.meta.ini` prepare WPP's: each country's supplemental gains after its others,
+  counted in omega's shape; `Prepared::supplemental` records them). `prepare` and
+  `prepare_with_extra` keep their signatures and bayesLife's defaults; supplemental data with
+  added populations are refused (`DataError::SupplementalWithExtra`; lifexR leaves that case to
+  bayesLife's own code).
+* **The model from parts.** `mcmc::Model::from_parts(data, bounds, &opts)`: the model as
+  lifexR will build it from bayesLife's meta (`get.DLdata.for.estimation`, `meta$country.bounds`,
+  `meta$mcmc.options`).
+* **Trajectories.** `projection::TrajectorySettings` (`dl.p1`, `dl.p2`, `constant_variance`,
+  the lower bound) and `generate_trajectory`; `country_trajectories`, one country's trajectories
+  from given draws, the call lifexR's copy of `e0.predict` makes per country. `project_female`
+  reads the run's constant variance from the prepared data.
+
+Tested against R 4.5.3 with bayesLife 5.3-1 in a private library, on synthetic data only
+(`fixtures/make_fixtures_settings.R`; 25 new tests, 9 of them against R's fixtures): R's options
+under lifex's names, before and after changing every setting but most starting values (each
+starting value is checked against its parameter in a core test); the prepared data, bounds and
+omega's shape with options and overwrites, with constant variance and with supplemental data, bit
+for bit; R's sequential chains in each of those cases replayed draw by draw (200 iterations,
+within R's 15 digits, both from lifex's preparation and from R's meta through
+`Model::from_parts`); `e0.predict` with constant variance (9,300 trajectory values, all
+bit-identical); and `run.e0.mcmc.extra` with overwrites in the fit and in the extra step (2,160
+values within 5.1e-15).
+
+For phases 1.2 and 3: the CLI's TOML maps a `[mcmc_options]` table, flattened with dots, onto
+`Options::apply`, and an overwrites file onto `read_country_overwrites`; lifexR flattens
+`meta$mcmc.options` the same way (`make_fixtures_settings.R`'s `flatten` is a working version) and
+passes `DLdata` and `country.bounds` to `Model::from_parts`. Still to add in 3.2: a chunk of a chain
+must store draws where bayesLife does, at multiples of `thin` and the chain's last iteration, not
+at the end of each chunk (`ChainRunner::advance` stores at the end of each call). Found on the way:
+`e0.jmale.estimate(include.suppl.gap = TRUE)` is another option lifex has not ported (the settled
+fallback rule covers it); and lifex refuses include codes other than 0, 1 and 2, where bayesLife
+leaves code 3 out (or includes it with `include.hiv.countries = TRUE`), an open choice for 1.2's
+input checks. bayesLife's behaviours found are in `docs/upstream-issues.md`.
 
 **In all: about 9.5 to 12 weeks of agent-assisted work.** Phases 1 and 3 can run side by side in two
 worktrees once 1.1 is done, and phase 2 beside either, so the calendar time is about 6 to 8 weeks.
