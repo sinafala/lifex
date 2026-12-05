@@ -45,7 +45,7 @@ written by `fixtures/make_fixtures_rseed.R`); every earlier test passes unchange
 | Same seed, same results (`rng = "R"`, sequential) | `test-replay.R`: bayesLife and lifexR each in its own R process, seed 17: 2 chains of 30 iterations (thin 3), `run.e0.mcmc.extra` (900, 908), `e0.predict` with the male projection (12 trajectories), `continue.e0.mcmc` | **every file identical**: all text files (traces, ASCII trajectories, summaries) byte for byte, every `.rda` object identical but for the folders' paths (Apple Silicon) |
 | Within R's seed-to-seed spread (`rng = "lifex"`) | `bench/lifexR_spread.sh`: three bayesLife and three lifexR runs of wpp2019 annual, compared pairwise | SPREAD |
 | Speed | `bench/lifexR_speed.R` | below |
-| CI | `.github/workflows/lifexR.yml` (macOS, Apple Silicon, R 4.5.3) | CI |
+| CI | `.github/workflows/lifexR.yml` (macos-latest, Apple Silicon, R 4.5.3, `NOT_CRAN=true`) | green at `b355876`: `R CMD check` status 1 NOTE (below), tests 2,209 passed, 0 failed, 1 skipped (the long test); the lifex workspace's own CI (three systems) green too |
 | `R CMD check` | the source package, built offline from a fresh `CARGO_HOME` | tests OK; 1 NOTE: bayesLife's and bayesTFR's internals called with `:::`, most of them inside bayesLife's own copied code (for CRAN later) |
 | Data | | only bayesLife's bundled `wpp2019`, its bundled templates and synthetic data |
 
@@ -67,7 +67,7 @@ run of 3 x 20,000 iterations):
 | Step | bayesLife | lifexR, 1 thread | lifexR, 4 threads | lifexR, `rng = "R"` |
 |---|---|---|---|---|
 | `run.e0.mcmc`, 3 chains x 2,000 iterations, thin 10 | 380 s | 16.0 s (23.7x) | 6.3 s (60x) | 67 s (5.7x) |
-| the same, per chain of 160,000 iterations | 2.81 h | 0.12 h | 0.05 h | 0.50 h |
+| the same, extrapolated to a chain of 160,000 iterations | 2.81 h | 0.12 h | 0.05 h | 0.50 h |
 | `run.e0.mcmc.extra` (900, 908) | 0.49 s | 0.13 s | 0.11 s | 0.16 s |
 | `e0.predict`, 2,000 trajectories to 2100, female | 982 s | 27.9 s (35x) | | 27.5 s (36x) |
 | `e0.jmale.predict` (its default `save.as.ascii = 1000`) | 328 s | 155 s (2.1x) | | 160 s (2.1x) |
