@@ -1,0 +1,56 @@
+name: lifexR
+
+# lifexR, the R package in r/lifexR, on Apple Silicon with the R and bayesLife versions it is
+# tested with: its source package built as tools/build-source.sh builds it (lifex-core and the
+# vendored crates inside, an offline build), then R CMD check, which runs the tests (bayesLife's
+# examples and annual tests through lifexR, the readers on lifexR's runs, and the same-seed
+# comparison with bayesLife in rng = "R" mode).
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  R_LIBS_USER: ${{ github.workspace }}/Rlib
+
+jobs:
+  check:
+    name: lifexR, macOS arm64, R 4.5.3
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (pinned by rust-toolchain.toml)
+        run: rustup show
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.3'
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - name: R packages
+        run: |
+          mkdir -p "$R_LIBS_USER"
+          Rscript -e 'install.packages(c("hett", "coda", "data.table", "car", "wpp2019", "testthat", "withr", "callr", "ggplot2", "maps", "knitr", "rmarkdown"), lib = Sys.getenv("R_LIBS_USER"), repos = "https://cloud.r-project.org")'
+          # bayesTFR 7.4-5 and bayesLife 5.3-1 from CRAN's sources, checked against CRAN's MD5
+          cd "$RUNNER_TEMP"
+          for p in "bayesTFR_7.4-5 f0a72eadcde898254e60542c3c331086" "bayesLife_5.3-1 5cb95e72216e7b4e7d71f9e65f7d66fe"; do
+            set -- $p
+            curl -sSfLO "https://cloud.r-project.org/src/contrib/$1.tar.gz" ||
+              curl -sSfLO "https://cloud.r-project.org/src/contrib/Archive/${1%_*}/$1.tar.gz"
+            echo "$2  $1.tar.gz" | md5sum -c - 2>/dev/null || [ "$(md5 -q $1.tar.gz)" = "$2" ]
+            R CMD INSTALL -l "$R_LIBS_USER" "$1.tar.gz"
+          done
+          Rscript -e 'stopifnot(packageVersion("bayesLife") == "5.3.1", packageVersion("bayesTFR") == "7.4.5")'
+      - name: Source package
+        run: bash r/lifexR/tools/build-source.sh dist
+      - name: R CMD check
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: "false"
+        run: |
+          CARGO_HOME="$RUNNER_TEMP/cargo-home" R CMD check --no-manual dist/lifexR_*.tar.gz
+      - name: Check log
+        if: always()
+        run: |
+          cat lifexR.Rcheck/00check.log || true
+          tail -50 lifexR.Rcheck/tests/testthat.Rout* || true

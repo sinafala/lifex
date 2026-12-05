@@ -1,0 +1,117 @@
+---
+title: "lifexR in place of bayesLife"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{lifexR in place of bayesLife}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+sim.dir <- file.path(tempdir(), "vignette.run")
+```
+
+lifexR runs scripts written for **bayesLife**'s annual model of life expectancy with the computing
+done by **lifex**, an independent port of the model to Rust.  This vignette shows how to switch a
+script, what changes and what does not.
+
+**lifexR is not bayesLife.**  It is not part of bayesLife and is not endorsed by its authors.  It
+uses bayesLife's own R code for its inputs and outputs and lifex for the computing.  Please report
+problems with lifexR to lifex, not to bayesLife's authors.
+
+## Switching a script
+
+Replace `library(bayesLife)` with `library(lifexR)`, and add `annual = TRUE` to `run.e0.mcmc()`
+if the script did not have it:
+
+```{r}
+library(lifexR)
+m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 60, thin = 2, output.dir = sim.dir,
+                 seed = 1, verbose.iter = 0)
+m <- run.e0.mcmc.extra(sim.dir = sim.dir, countries = c(900, 908), burnin = 20)
+pred <- e0.predict(m, burnin = 20, end.year = 2060, seed = 2, verbose = FALSE)
+summary(pred, country = "Japan")
+```
+
+`library(lifexR)` attaches bayesLife and masks seven of its functions: `run.e0.mcmc`,
+`continue.e0.mcmc`, `run.e0.mcmc.extra`, `e0.predict`, `e0.predict.extra`, `e0.jmale.estimate`
+and `e0.jmale.predict`.  They have bayesLife's names, arguments and defaults.  Every other
+function is bayesLife's own, and works on lifexR's runs because they are bayesLife's runs in every
+respect but who did the arithmetic:
+
+```{r, fig.width = 6, fig.height = 4}
+e0.trajectories.plot(pred, "Japan", both.sexes = TRUE)
+head(e0.trajectories.table(pred, "Japan"))
+```
+
+A call written `bayesLife::run.e0.mcmc(...)` runs bayesLife's own function.
+
+## The annual model only
+
+lifexR implements bayesLife's annual model.  `annual = FALSE`, bayesLife's default (the
+five-year model), stops at once, so that a script written for the five-year model cannot quietly
+become an annual run:
+
+```{r, error = TRUE}
+run.e0.mcmc(nr.chains = 1, iter = 10, output.dir = tempfile())
+```
+
+The other six functions stop the same way on a five-year simulation.  Call bayesLife's own
+functions (`bayesLife::run.e0.mcmc()` and so on) for the five-year model.
+
+## What lifexR does
+
+bayesLife's R code reads the data, builds the run's `meta`, draws the starting values, stores the
+draws and writes every output file.  lifexR keeps all of it and replaces only the loops where the
+time goes: the MCMC sweep (through bayesLife's own hook, `mcmc.options$estimation.function`), the
+female trajectories, the gap model's fit and the male trajectories.  The run folder holds
+bayesLife's files, written by bayesLife's code, and one more: `lifexR.json`, lifexR's record of
+what it ran.
+
+```{r}
+list.files(sim.dir)
+```
+
+## Random numbers
+
+By default lifex draws from its own random streams, seeded from R's generator at the start of each
+chain and each prediction.  `set.seed()`, or a `seed` argument, makes a run repeatable, and the
+number of threads does not change it.  The results differ from bayesLife's as one bayesLife run
+differs from another with another seed.
+
+`lifexR.options(rng = "R")` uses R's own generator in bayesLife's order, so that a sequential run
+gives bayesLife's results for the same seed, trace by trace and trajectory by trajectory.  This is
+shown on Apple Silicon, where lifex follows R's arithmetic exactly; it is slower (bayesLife's
+exact kernel on one thread) and works with `parallel = FALSE` only.
+
+## Speed and threads
+
+`parallel = TRUE` keeps bayesLife's meaning, "use more cores": lifexR runs the chains one after
+the other in the R process and updates the countries of each iteration on `nr.nodes` threads.  No
+cluster is started, and snowFT's arguments are accepted and ignored.  `lifexR.options(threads =
+4)` sets the threads directly.
+
+## Options
+
+```{r}
+lifexR.options()
+```
+
+* `engine = "bayesLife"` makes the seven functions call bayesLife's own, to compare the two in one
+  session;
+* `fixes` turns on named fixes of bayesLife's issues, all off by default: `lower_bound`,
+  `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback` (see `?lifexR.options`);
+* `allow.untested = TRUE` lets lifexR run with versions of bayesLife other than 5.3-1, which it was
+  tested with.
+
+## What lifex has not ported
+
+A few settings run bayesLife's own code for that step, with a one-line message:
+`e0.jmale.estimate()` with `estDof.eq1 = FALSE`, other starting values or `constant.gap.eq2 =
+FALSE`, and `e0.jmale.predict()` with `resample.outrange = FALSE`.  The results are bayesLife's;
+only that step is slower.
+
+```{r, include = FALSE}
+unlink(sim.dir, recursive = TRUE)
+```

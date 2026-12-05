@@ -32,7 +32,8 @@ version=$(cd "$repo" && cargo metadata --no-deps --format-version 1 |
 tar xzf "$repo/target/package/lifex-core-$version.crate" -C "$rust"
 mv "$rust/lifex-core-$version" "$rust/lifex-core"
 # the tests and their fixtures stay in the repository
-rm -rf "$rust/lifex-core/tests" "$rust/lifex-core/Cargo.toml.orig" "$rust/lifex-core/Cargo.lock"
+rm -rf "$rust/lifex-core/tests" "$rust/lifex-core/Cargo.toml.orig" "$rust/lifex-core/Cargo.lock" \
+    "$rust/lifex-core/.cargo_vcs_info.json"
 python3 -I - "$rust/lifex-core/Cargo.toml" <<'PY'
 import re, sys
 p = sys.argv[1]; s = open(p).read()
@@ -58,7 +59,7 @@ TOML
 (cd "$rust" && tar -cJf vendor.tar.xz vendor && rm -rf vendor)
 
 echo "lifexR: R CMD build"
-(cd "$out" && R CMD build --no-build-vignettes "$stage/lifexR")
+(cd "$out" && R CMD build "$stage/lifexR")
 tarball=$(ls -t "$out"/lifexR_*.tar.gz | head -1)
 echo "lifexR: $tarball"
 shasum -a 256 "$tarball"
