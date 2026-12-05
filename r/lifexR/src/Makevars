@@ -1,0 +1,33 @@
+# lifexR's Rust code (src/rust) is built by cargo into a static library that R links.
+#
+# In the lifex repository the crate depends on ../../../../crates/core and cargo fetches the
+# crates.io dependencies; a source package made by tools/build-source.sh carries everything in
+# rust/vendor (lifex-core and the vendored crates) and builds offline.
+
+TARGET_DIR = $(CURDIR)/rust/target
+LIBDIR = $(TARGET_DIR)/release
+STATLIB = $(LIBDIR)/liblifexr.a
+PKG_LIBS = -L$(LIBDIR) -llifexr
+
+all: $(SHLIB)
+
+$(SHLIB): $(STATLIB)
+
+# cargo decides what to rebuild
+.PHONY: $(STATLIB)
+
+$(STATLIB):
+	@# Rscript and Positron run without the login PATH, so ~/.cargo/bin is added (last, so that
+	@# a cargo already on the PATH wins).
+	export PATH="$(PATH):$(HOME)/.cargo/bin" && \
+	if [ -f rust/vendor-config.toml ]; then \
+	  if [ ! -d rust/vendor ]; then (cd rust && tar -xJf vendor.tar.xz); fi && \
+	  mkdir -p rust/.cargo && cp rust/vendor-config.toml rust/.cargo/config.toml && \
+	  OFFLINE=--offline; \
+	else OFFLINE=; fi && \
+	cargo --version && rustc --version && \
+	cargo build --lib --release --locked $$OFFLINE -j 2 \
+	  --manifest-path=rust/Cargo.toml --target-dir=$(TARGET_DIR)
+
+clean:
+	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR) rust/vendor rust/.cargo

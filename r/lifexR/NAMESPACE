@@ -1,0 +1,9 @@
+# lifexR masks seven of bayesLife's functions (same names, arguments and defaults); everything
+# else is bayesLife's, attached through Depends.
+export(run.e0.mcmc, continue.e0.mcmc, run.e0.mcmc.extra, e0.predict, e0.predict.extra,
+       e0.jmale.estimate, e0.jmale.predict)
+export(lifexR.options)
+importFrom(bayesLife, e0mcmc.options)
+importFrom(stats, model.frame, model.matrix, model.response, runif)
+importFrom(utils, packageVersion)
+useDynLib(lifexR, .registration = TRUE)
