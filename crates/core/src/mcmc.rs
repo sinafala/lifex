@@ -19,7 +19,7 @@ use crate::dl::{
     logdens_lambda, logdens_world_mean, par_integral,
 };
 use crate::nmath::{dnorm, pnorm};
-use crate::options::{CountryBounds, Options};
+use crate::options::{CountryBounds, Options, ini_value};
 use crate::rng::{Slot, Stream, stream};
 use crate::rrng::RRng;
 use crate::samplers::{
@@ -27,6 +27,7 @@ use crate::samplers::{
     slice_sample, unif,
 };
 use rayon::prelude::*;
+use thiserror::Error;
 
 /// The maximum number of steps of the slice sampler (bayesLife's `maxit = 50`).
 pub const SLICE_MAXIT: usize = 50;
@@ -141,7 +142,8 @@ impl Model {
         }
     }
 
-    /// A model from country data directly (synthetic data, tests).
+    /// A model from country data directly (synthetic data, tests), every country with the
+    /// options' bounds.
     pub fn from_data(data: Vec<CountryData>, opts: &Options) -> Self {
         let n_obs: usize = data.iter().map(|d| d.len()).sum();
         Model {
@@ -152,9 +154,53 @@ impl Model {
         }
     }
 
+    /// A model from data prepared elsewhere, as bayesLife's meta holds them: each country's
+    /// gains in `get.DLdata.for.estimation`'s order (supplemental gains last), each country's
+    /// bounds (`meta$country.bounds`) and the options (`meta$mcmc.options`).  Omega's shape is
+    /// computed from the gains, as `get.psi.shape` does.
+    pub fn from_parts(
+        data: Vec<CountryData>,
+        bounds: Vec<CountryBounds>,
+        opts: &Options,
+    ) -> Result<Self, ModelError> {
+        if data.is_empty() {
+            return Err(ModelError::NoCountries);
+        }
+        if bounds.len() != data.len() {
+            return Err(ModelError::Bounds {
+                countries: data.len(),
+                bounds: bounds.len(),
+            });
+        }
+        for (c, d) in data.iter().enumerate() {
+            let n = d.dct.len();
+            if d.e0.len() != n || d.loess.len() != n || d.years.len() != n {
+                return Err(ModelError::Lengths(c));
+            }
+        }
+        let n_obs: usize = data.iter().map(|d| d.len()).sum();
+        Ok(Model {
+            data,
+            bounds,
+            opts: opts.clone(),
+            psi_shape: (n_obs as f64 - 1.0) / 2.0,
+        })
+    }
+
     pub fn n_countries(&self) -> usize {
         self.data.len()
     }
+}
+
+/// Data that [`Model::from_parts`] refuses.
+#[derive(Debug, Error, Clone, PartialEq)]
+pub enum ModelError {
+    #[error("no countries")]
+    NoCountries,
+    #[error("{countries} countries but {bounds} sets of bounds")]
+    Bounds { countries: usize, bounds: usize },
+    #[error("country {0} (0-based): its years, e0, gains and spreads differ in length")]
+    Lengths(usize),
 }
 
 /// The random streams and workspaces of one chain.
@@ -191,36 +237,53 @@ pub fn scale_triangle(t: [f64; 4], lim: [f64; 2]) -> [f64; 4] {
 }
 
 /// Starting values as bayesLife draws them: the world parameters uniform on their starting
-/// ranges (their midpoints when there is one chain), the country parameters from their starting
-/// normal distributions, clamped to the bounds, with each Delta vector scaled into the sum limits.
+/// ranges (their midpoints when there is one chain) unless the options give them, the country
+/// parameters from their starting normal distributions, clamped to the bounds, with each Delta
+/// vector scaled into the sum limits.
 pub fn initial_state(model: &Model, seed: u64, chain: usize, nr_chains: usize) -> State {
     let mut rng = stream(seed, chain, Slot::Init);
-    initial_state_with(model, &mut rng, nr_chains)
+    initial_state_for_chain(model, &mut rng, chain, nr_chains)
 }
 
 /// [`initial_state`] from a given source, in R's order of draws (D1 for every country, then D2,
-/// D3, D4, k and z), so that with R's generators it gives R's starting values.
+/// D3, D4, k and z), so that with R's generators it gives R's starting values; the starting
+/// values the options give are chain 1's.
 pub fn initial_state_with<S: RandomSource + ?Sized>(
     model: &Model,
     rng: &mut S,
     nr_chains: usize,
 ) -> State {
+    initial_state_for_chain(model, rng, 0, nr_chains)
+}
+
+/// [`initial_state_with`] for chain `chain` (0-based) of `nr_chains`: a world parameter whose
+/// starting value the options give (`ini`) takes the chain's value and draws nothing, as
+/// bayesLife's `update.ini.values` and `.match.length.to.nr.chains` do.
+pub fn initial_state_for_chain<S: RandomSource + ?Sized>(
+    model: &Model,
+    rng: &mut S,
+    chain: usize,
+    nr_chains: usize,
+) -> State {
     let o = &model.opts;
-    let mut ini = |low: f64, up: f64| -> f64 {
-        if nr_chains == 1 {
+    let mut ini = |given: &Option<Vec<f64>>, low: f64, up: f64| -> f64 {
+        if let Some(v) = ini_value(given, chain, nr_chains) {
+            v
+        } else if nr_chains == 1 {
             (low + up) / 2.0
         } else {
             runif(rng, low, up)
         }
     };
-    let triangle: [f64; 4] =
-        std::array::from_fn(|i| ini(o.triangle.ini_low[i], o.triangle.ini_up[i]));
-    let k = ini(o.k.ini_low, o.k.ini_up);
-    let z = ini(o.z.ini_low, o.z.ini_up);
-    let lambda: [f64; 4] = std::array::from_fn(|i| ini(o.lambda.ini_low[i], o.lambda.ini_up[i]));
-    let lambda_k = ini(o.lambda_k.ini_low, o.lambda_k.ini_up);
-    let lambda_z = ini(o.lambda_z.ini_low, o.lambda_z.ini_up);
-    let omega = ini(o.omega.ini_low, o.omega.ini_up);
+    let t = &o.triangle;
+    let triangle: [f64; 4] = std::array::from_fn(|i| ini(&t.ini[i], t.ini_low[i], t.ini_up[i]));
+    let k = ini(&o.k.ini, o.k.ini_low, o.k.ini_up);
+    let z = ini(&o.z.ini, o.z.ini_low, o.z.ini_up);
+    let l = &o.lambda;
+    let lambda: [f64; 4] = std::array::from_fn(|i| ini(&l.ini[i], l.ini_low[i], l.ini_up[i]));
+    let lambda_k = ini(&o.lambda_k.ini, o.lambda_k.ini_low, o.lambda_k.ini_up);
+    let lambda_z = ini(&o.lambda_z.ini, o.lambda_z.ini_low, o.lambda_z.ini_up);
+    let omega = ini(&o.omega.ini, o.omega.ini_low, o.omega.ini_up);
     let world = World {
         triangle: scale_triangle(triangle, o.sum_triangle_lim),
         k,

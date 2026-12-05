@@ -7,6 +7,9 @@
 //! (bayesLife issue #9, <https://github.com/PPgp/bayesLife/issues/9>).  [`LowerBound`] is MDMx's
 //! fix (its BL-16): an error that would take e0 below the bound is redrawn, up to `max_tries`
 //! draws in all, and e0 is set to the bound if every draw fails.
+//!
+//! With bayesLife's `constant.variance` the error's sd is omega at every level, so the spread
+//! table is not read and a trajectory never stops ([`TrajectorySettings::constant_variance`]).
 
 use crate::dl::{DlPars, g_dl};
 use crate::samplers::{RandomSource, rnorm};
@@ -25,6 +28,8 @@ pub enum ProjectionError {
     NoDraws,
     #[error("present year {0} is not a year of the data")]
     PresentYear(i32),
+    #[error("{pars} draws of the country parameters but {omega} of omega")]
+    DrawLengths { pars: usize, omega: usize },
 }
 
 /// MDMx's lower bound on female e0 trajectories (its patch BL-16, a fix of bayesLife issue #9).
@@ -43,6 +48,31 @@ pub struct BoundCounts {
     pub clamped: u64,
 }
 
+/// What a trajectory needs besides its draw: the double-logistic's `dl.p1` and `dl.p2`,
+/// bayesLife's `constant.variance`, and MDMx's lower bound if any.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrajectorySettings {
+    pub p1: f64,
+    pub p2: f64,
+    /// bayesLife's `constant.variance` (`meta$constant.variance`): the error's sd is omega, not
+    /// omega s(e0).
+    pub constant_variance: bool,
+    /// MDMx's fix of bayesLife issue #9; `None` is bayesLife's behaviour.
+    pub lower_bound: Option<LowerBound>,
+}
+
+impl TrajectorySettings {
+    /// bayesLife's trajectories with these `dl.p1` and `dl.p2`.
+    pub fn new(p1: f64, p2: f64) -> Self {
+        TrajectorySettings {
+            p1,
+            p2,
+            constant_variance: false,
+            lower_bound: None,
+        }
+    }
+}
+
 /// `generate.e0.trajectory(x, l.start, kap, n.proj, p1, p2)`: `n_proj` annual steps from
 /// `l_start`, each the previous level plus its expected gain plus a normal error with sd
 /// `kap * s(level)`, evaluated in bayesLife's order, `(previous + gain) + error`.
@@ -58,14 +88,38 @@ pub fn generate_e0_trajectory<S: RandomSource + ?Sized>(
     rng: &mut S,
     counts: &mut BoundCounts,
 ) -> Result<Vec<f64>, f64> {
+    let settings = TrajectorySettings {
+        lower_bound: bound,
+        ..TrajectorySettings::new(p1, p2)
+    };
+    generate_trajectory(x, l_start, kap, n_proj, &settings, rng, counts)
+}
+
+/// `generate.e0.trajectory(x, l.start, kap, n.proj, p1, p2, const.var)` with the settings of
+/// [`TrajectorySettings`]: with constant variance the error's sd is `kap`.  Fails with the level
+/// at which the spread table has no value (without constant variance).
+pub fn generate_trajectory<S: RandomSource + ?Sized>(
+    x: &DlPars,
+    l_start: f64,
+    kap: f64,
+    n_proj: usize,
+    settings: &TrajectorySettings,
+    rng: &mut S,
+    counts: &mut BoundCounts,
+) -> Result<Vec<f64>, f64> {
+    let (p1, p2) = (settings.p1, settings.p2);
     let mut proj = Vec::with_capacity(n_proj);
     let mut prev = l_start;
     for _ in 0..n_proj {
-        let s = spread::lookup(prev).ok_or(prev)?;
+        let s = if settings.constant_variance {
+            1.0
+        } else {
+            spread::lookup(prev).ok_or(prev)?
+        };
         let step = prev + g_dl(x, prev, p1, p2);
         let sd = kap * s;
         let mut v = step + rnorm(rng, 0.0, sd);
-        if let Some(b) = bound {
+        if let Some(b) = settings.lower_bound {
             let mut tries = 1;
             while v < b.lower && tries < b.max_tries {
                 v = step + rnorm(rng, 0.0, sd);
@@ -83,6 +137,39 @@ pub fn generate_e0_trajectory<S: RandomSource + ?Sized>(
         prev = v;
     }
     Ok(proj)
+}
+
+/// Country `code`'s trajectories, as the loop over draws of `run.e0.projection.for.all.countries`
+/// makes them: for each draw `j`, `n_proj` steps from `l_start` with that draw's parameters
+/// `pars[j]` and omega `omega[j]`, the draws in order from one random stream.  Returns
+/// `traj[t][j]`, year `t` (the first projected year is 0) of draw `j`; bayesLife puts `l_start`
+/// in the row before.
+#[allow(clippy::too_many_arguments)]
+pub fn country_trajectories<S: RandomSource + ?Sized>(
+    code: i64,
+    pars: &[DlPars],
+    omega: &[f64],
+    l_start: f64,
+    n_proj: usize,
+    settings: &TrajectorySettings,
+    rng: &mut S,
+    counts: &mut BoundCounts,
+) -> Result<Vec<Vec<f64>>, ProjectionError> {
+    if pars.len() != omega.len() {
+        return Err(ProjectionError::DrawLengths {
+            pars: pars.len(),
+            omega: omega.len(),
+        });
+    }
+    let mut traj: Vec<Vec<f64>> = vec![Vec::with_capacity(pars.len()); n_proj];
+    for (x, &kap) in pars.iter().zip(omega) {
+        let path = generate_trajectory(x, l_start, kap, n_proj, settings, rng, counts)
+            .map_err(|value| ProjectionError::OutsideSpreadTable { code, value })?;
+        for (t, v) in path.into_iter().enumerate() {
+            traj[t].push(v);
+        }
+    }
+    Ok(traj)
 }
 
 /// One chain's stored draws, in storage order, as bayesLife keeps them: the starting state is
@@ -207,7 +294,8 @@ pub struct CountryTrajectories {
 /// each country's trajectories from its last observed e0 to `end_year`, one per selected draw,
 /// with the years between its last observation and the present year projected too and then
 /// summarised by their medians.  The countries, the draws and the years are visited in
-/// bayesLife's order, so that with R's generators the trajectories are R's.
+/// bayesLife's order, so that with R's generators the trajectories are R's.  The run's
+/// `constant.variance` is read from `prepared`.
 #[allow(clippy::too_many_arguments)]
 pub fn project_female<S: RandomSource + ?Sized>(
     prepared: &crate::data::Prepared,
@@ -223,6 +311,13 @@ pub fn project_female<S: RandomSource + ?Sized>(
     let present_year = *prepared.years.last().expect("years");
     let le0 = prepared.years.len() - 1; // 0-based index of the present year
     let nr_project = (end_year - present_year).max(0) as usize;
+    let settings = TrajectorySettings {
+        p1,
+        p2,
+        constant_variance: prepared.constant_variance,
+        lower_bound: bound,
+    };
+    let omega: Vec<f64> = draws.iter().map(|&(ch, d)| chains[ch].omega[d]).collect();
     let mut out = Vec::with_capacity(prepared.n_countries());
     for (c, &code) in prepared.codes.iter().enumerate() {
         let all_e0 = &prepared.e0[c];
@@ -231,17 +326,15 @@ pub fn project_female<S: RandomSource + ?Sized>(
         let nmissing = le0 - t_end;
         let this_nr = nr_project + nmissing;
         let start = all_e0[t_end];
-        let mut traj: Vec<Vec<f64>> = vec![Vec::with_capacity(draws.len()); this_nr + 1];
-        for &(ch, d) in draws {
-            let x = chains[ch].countries[c][d];
-            let kap = chains[ch].omega[d];
-            let path = generate_e0_trajectory(&x, start, kap, this_nr, p1, p2, bound, rng, counts)
-                .map_err(|value| ProjectionError::OutsideSpreadTable { code, value })?;
-            traj[0].push(start);
-            for (t, v) in path.into_iter().enumerate() {
-                traj[t + 1].push(v);
-            }
-        }
+        let pars: Vec<DlPars> = draws
+            .iter()
+            .map(|&(ch, d)| chains[ch].countries[c][d])
+            .collect();
+        let projected =
+            country_trajectories(code, &pars, &omega, start, this_nr, &settings, rng, counts)?;
+        let mut traj = Vec::with_capacity(this_nr + 1);
+        traj.push(vec![start; draws.len()]);
+        traj.extend(projected);
         let mut reconstructed = Vec::new();
         if nmissing > 0 {
             for k in 1..=nmissing {

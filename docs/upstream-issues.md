@@ -80,3 +80,27 @@ the comment on MortCast #7 and as MortCast #10; the others have not been reporte
   rounding, which differs from `sprintf("%.15g")` in the last digit for some values (313 of 3,880
   in one test). Parity checks therefore compare R's results written with 17 digits
   (`bench/r_mortcast_17.R`), or read the very file R read.
+
+## Behaviours found while porting bayesLife's settings (phase 1.1)
+
+Not reported. lifex reproduces the first two; the third is read in the code, not run.
+
+* `e0.mcmc.ini.extra` clamps the starting values of the populations that `run.e0.mcmc.extra`
+  processes again to the options' bounds (`opts$Triangle.c$prior.low` and the like), and those of
+  the appended populations to their own (`meta$country.bounds`). With `country.overwrites` a
+  population processed again can therefore start outside its own bounds; its first update moves
+  k and z inside, while its D's can stay outside theirs for some iterations, because the slice
+  for a D is widened to include the current value. lifex does the same (`extra::initial_extra`),
+  and the test `settings` replays R's draws in such a case.
+* `.do.country.specific.ini` calls `warnings()`, which prints the last warnings, where it means
+  `warning()`: a column of `country.overwrites` that is not a bound, or a country that is not in
+  the run, is ignored without a message. lifex ignores rows of other countries too, but
+  `options::CountryOverwrite::from_r_columns` refuses a column that is not a bound.
+* `e0.mcmc.meta.ini.extra`, with supplemental data (WPP 2022 and later), appears to index the
+  appended populations by their position among all the populations it processes
+  (`seq(meta$nr.countries + 1, new.meta$nr.countries)[suppl.is.new]` and
+  `index.from.all.countries[meta$nr.countries + suppl.is.new]`), which would be off by the number
+  of populations processed again that come before them in the file, and could drop or misplace
+  their supplemental gains. Not tested: it needs `wpp2022` or `wpp2024`. lifex's own preparation
+  refuses supplemental data with added populations (`data::DataError::SupplementalWithExtra`);
+  through lifexR, bayesLife's own code prepares them, so lifexR would reproduce whatever it does.

@@ -28,9 +28,14 @@ pub fn extra_indices(n_estimation: usize, n_main: usize, n_all: usize) -> (Vec<u
 }
 
 /// `e0.mcmc.ini.extra`: starting values from the parameters' starting normal distributions,
-/// clamped to the bounds (without the scaling of the D's that the world fit's starting values
-/// get), first for the populations processed again (D1 for each, then D2, ..., k, z), then for
-/// the appended ones.  Returns them in the order `replace` then `new`.
+/// clamped to bounds (without the scaling of the D's that the world fit's starting values get),
+/// first for the populations processed again (D1 for each, then D2, ..., k, z), then for the
+/// appended ones.  Returns them in the order `replace` then `new`.
+///
+/// bayesLife clamps the populations processed again to the options' bounds
+/// ([`crate::options::Options::country_bounds`]) and the appended ones to their own
+/// (`meta$country.bounds`); they differ only with `country.overwrites`, and then a starting value
+/// can lie outside the population's own bounds, from where its first update moves it inside.
 pub fn initial_extra<S: RandomSource + ?Sized>(
     model: &Model,
     replace: &[usize],
@@ -38,25 +43,27 @@ pub fn initial_extra<S: RandomSource + ?Sized>(
     rng: &mut S,
 ) -> Vec<DlPars> {
     let o = &model.opts;
+    let options_bounds = o.country_bounds();
     let mut out = Vec::with_capacity(replace.len() + new.len());
-    for set in [replace, new] {
+    for (set, own) in [(replace, false), (new, true)] {
+        let bounds = |c: usize| if own { model.bounds[c] } else { options_bounds };
         let mut p = vec![[0.0; 6]; set.len()];
         for i in 0..4 {
             for (k, &c) in set.iter().enumerate() {
-                let b = &model.bounds[c];
+                let b = &bounds(c);
                 p[k][i] = rnorm(rng, o.triangle_c.ini_mean[i], o.triangle_c.ini_sd[i])
                     .max(b.low[i])
                     .min(b.up[i]);
             }
         }
         for (k, &c) in set.iter().enumerate() {
-            let b = &model.bounds[c];
+            let b = &bounds(c);
             p[k][4] = rnorm(rng, o.k_c.ini_mean[0], o.k_c.ini_sd[0])
                 .max(b.low[4])
                 .min(b.up[4]);
         }
         for (k, &c) in set.iter().enumerate() {
-            let b = &model.bounds[c];
+            let b = &bounds(c);
             p[k][5] = rnorm(rng, o.z_c.ini_mean[0], o.z_c.ini_sd[0])
                 .max(b.low[5])
                 .min(b.up[5]);

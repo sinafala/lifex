@@ -1,8 +1,10 @@
-//! lifex-io: reading e0 files in bayesLife's `my.e0.file` layout, reading the starting values
-//! of R bayesLife's stored chains, and writing lifex's chains as CSV.
+//! lifex-io: reading e0 files in bayesLife's `my.e0.file` layout and per-country bounds in
+//! `country.overwrites`'s, reading the starting values of R bayesLife's stored chains, and
+//! writing lifex's chains as CSV.
 
 use lifex_core::data::E0Table;
 use lifex_core::mcmc::{COUNTRY_NAMES, Draws, State, WORLD_NAMES, World};
+use lifex_core::options::CountryOverwrite;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -127,6 +129,50 @@ pub fn read_e0_table(path: &Path) -> Result<E0Table, IoError> {
         t.values.push(vals);
     }
     Ok(t)
+}
+
+/// Reads per-country bounds in the layout of bayesLife's `country.overwrites`: a column
+/// `country_code` and columns named as bayesLife names the bounds (`Triangle_1.c.prior.low` to
+/// `Triangle_4.c.prior.up`, `k.c.prior.low`, `k.c.prior.up`, `z.c.prior.low`, `z.c.prior.up`),
+/// one row per country (the rows apply in order); `NA` or an empty field leaves a bound as it is.
+/// Comma-separated for `.csv`, tab-separated otherwise.
+pub fn read_country_overwrites(path: &Path) -> Result<Vec<CountryOverwrite>, IoError> {
+    let delim = if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("csv"))
+    {
+        b','
+    } else {
+        b'\t'
+    };
+    let mut rdr = csv::ReaderBuilder::new()
+        .delimiter(delim)
+        .from_path(path)
+        .map_err(csv_err(path))?;
+    let headers = rdr.headers().map_err(csv_err(path))?.clone();
+    let i_code = headers
+        .iter()
+        .position(|h| h == "country_code")
+        .ok_or_else(|| format_err(path, "no country_code column"))?;
+    let mut rows = Vec::new();
+    for (line, rec) in rdr.records().enumerate() {
+        let rec = rec.map_err(csv_err(path))?;
+        let row = line + 2;
+        let mut values = Vec::with_capacity(headers.len());
+        for (i, h) in headers.iter().enumerate() {
+            let v = parse_r_number(rec.get(i).unwrap_or(""))
+                .map_err(|e| format_err(path, format!("row {row}, {h}: {e}")))?;
+            values.push((h, v));
+        }
+        let code = values[i_code].1;
+        if !(code.is_finite() && code.fract() == 0.0) {
+            return Err(format_err(path, format!("row {row}: bad country_code")));
+        }
+        let ow = CountryOverwrite::from_r_columns(code as i64, values)
+            .map_err(|e| format_err(path, e.to_string()))?;
+        rows.push(ow);
+    }
+    Ok(rows)
 }
 
 /// Reads the first row of one of bayesLife's chain files (`<par>.txt`, tab-separated).
