@@ -1,0 +1,319 @@
+//! The lifex program end to end, on the synthetic e0 file and on wpp2019 (the example's files):
+//! a continued chain equals one run without a stop, the threads do not change the draws, the
+//! extra step, the predictions and the gap model write their files, the fixes are recorded, and
+//! MDMx's `run-job` still runs.
+
+use lifex_cli::config;
+use lifex_cli::fit::{ContinueIter, continue_run, fit};
+use lifex_cli::runfolder::RunDir;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// A fresh folder for one test.
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("lifex-test-{name}-{}", std::process::id()));
+    if d.exists() {
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// Writes a TOML file in `dir` and loads it.
+fn settings(dir: &Path, toml: &str, fixes: &[&str]) -> config::Settings {
+    let p = dir.join("run.toml");
+    std::fs::write(&p, toml).unwrap();
+    let f: Vec<String> = fixes.iter().map(|s| s.to_string()).collect();
+    config::load(&p, None, &f).unwrap().0
+}
+
+fn synth_toml(iter: u64, threads: usize) -> String {
+    format!(
+        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+         [mcmc]\nnr_chains = 2\niter = {iter}\nthin = 4\nseed = 7\nthreads = {threads}\n\
+         [predict]\nend_year = 1980\nburnin = 20\n",
+        root().join("fixtures/synth_e0.csv").display()
+    )
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+#[test]
+fn a_continued_chain_equals_one_run() {
+    let d = scratch("continue");
+    let one = fit(
+        settings(&d, &synth_toml(100, 2), &[]),
+        &d.join("one"),
+        false,
+        None,
+    )
+    .unwrap();
+    let two = fit(
+        settings(&d, &synth_toml(40, 2), &[]),
+        &d.join("two"),
+        false,
+        None,
+    )
+    .unwrap();
+    continue_run(&two, ContinueIter::N(60), None).unwrap();
+    for k in 1..=2 {
+        for f in ["world.csv", "countries.csv"] {
+            let a = read(&one.join(format!("chains/{k}/{f}")));
+            let b = read(&two.join(format!("chains/{k}/{f}")));
+            assert_eq!(a, b, "chain {k}, {f}");
+        }
+    }
+    let (_, m) = RunDir::open(&two).unwrap();
+    assert_eq!(m.chains[0].iter, 100);
+    assert_eq!(m.steps.len(), 2);
+    // the threads do not change the draws
+    let three = fit(
+        settings(&d, &synth_toml(100, 5), &[]),
+        &d.join("three"),
+        false,
+        None,
+    )
+    .unwrap();
+    for f in ["world.csv", "countries.csv"] {
+        assert_eq!(
+            read(&one.join(format!("chains/2/{f}"))),
+            read(&three.join(format!("chains/2/{f}")))
+        );
+    }
+    // a run folder is not replaced without --replace, and only a lifex run folder is
+    let again = fit(
+        settings(&d, &synth_toml(10, 1), &[]),
+        &d.join("one"),
+        false,
+        None,
+    );
+    assert!(again.unwrap_err().to_string().contains("not empty"));
+    std::fs::create_dir_all(d.join("other")).unwrap();
+    std::fs::write(d.join("other/keep.txt"), "x").unwrap();
+    let other = fit(
+        settings(&d, &synth_toml(10, 1), &[]),
+        &d.join("other"),
+        true,
+        None,
+    );
+    assert!(other.unwrap_err().to_string().contains("not a lifex run folder"));
+    assert!(d.join("other/keep.txt").exists());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn the_extra_step_adds_and_reprocesses_populations() {
+    let d = scratch("extra");
+    let run = fit(
+        settings(&d, &synth_toml(60, 2), &[]),
+        &d.join("run"),
+        false,
+        None,
+    )
+    .unwrap();
+    let cfg = config::ExtraConfig {
+        e0: None,
+        format: None,
+        countries: vec![90005],
+        burnin: 8,
+        thin: 1,
+        country_overwrites: None,
+        seed: None,
+    };
+    lifex_cli::extra_cmd::extra(&run, &cfg, None).unwrap();
+    let pops = read(&run.join("populations.csv"));
+    // the prediction-only populations are processed again; the left-out one is appended
+    assert!(pops.contains(",90003,Synthetic 3,extra,1,"), "{pops}");
+    assert!(pops.contains(",90007,Synthetic 7,extra,1,"), "{pops}");
+    assert!(pops.contains(",90005,Synthetic 5,extra,0,"), "{pops}");
+    assert!(pops.contains(",90001,Synthetic 1,estimation,2,"), "{pops}");
+    let (rd, m) = RunDir::open(&run).unwrap();
+    assert_eq!(m.extra_steps.len(), 1);
+    assert_eq!(m.extra_steps[0].added, [90005]);
+    let data = lifex_cli::rundata::load(&rd, &m).unwrap();
+    let chains = lifex_cli::fit::load_chains(&rd, &m, &data.full.codes).unwrap();
+    // four in the estimation, two predicted only (processed again), one added
+    assert_eq!(chains[0].n_countries, 7);
+    // the world fit's draws are unchanged by the extra step
+    let main = lifex_cli::fit::load_chains(&rd, &m, &data.main.codes).unwrap();
+    let nf = data.full.n_countries();
+    let nm = data.main.n_countries();
+    for k in 0..main[0].len() {
+        assert_eq!(chains[0].world[k], main[0].world[k]);
+        assert_eq!(
+            chains[0].countries[k * nf],
+            main[0].countries[k * nm],
+            "the first estimation population"
+        );
+    }
+    // continuing after an extra step is refused, as lifex does not port it
+    assert!(continue_run(&run, ContinueIter::N(10), None).is_err());
+    // predictions of every population, without male data
+    lifex_cli::predict::predict(&run, &Default::default()).unwrap();
+    let q = read(&run.join("predictions/female/quantiles.csv"));
+    let lines = q.lines().count() - 1;
+    // 7 populations, 1958-1980, 17 quantiles
+    assert_eq!(lines, 7 * 23 * 17);
+    assert!(!run.join("predictions/male").exists());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+fn wpp_toml(extra: &str) -> String {
+    let ex = root().join("examples/wpp2019");
+    format!(
+        "[data]\nfemale = \"{}\"\nmale = \"{}\"\nstart_year = 1950\npresent_year = 2020\n\
+         [mcmc]\nnr_chains = 2\niter = 30\nthin = 1\nseed = 11\n\
+         [predict]\nend_year = 2040\nburnin = 10\nnr_traj = 30\n{extra}",
+        ex.join("e0F.txt").display(),
+        ex.join("e0M.txt").display()
+    )
+}
+
+#[test]
+fn a_wpp2019_run_predicts_both_sexes() {
+    let d = scratch("wpp");
+    let s = settings(&d, &wpp_toml("[diagnose]\nrun = false\n"), &["lower_bound=20"]);
+    lifex_cli::run::run(s, &d.join("run"), false, None).unwrap();
+    let run = d.join("run");
+    for f in [
+        "manifest.json",
+        "populations.csv",
+        "prepared.csv",
+        "gap.csv",
+        "predictions/female/quantiles.csv",
+        "predictions/female/mean_sd.csv",
+        "predictions/male/quantiles.csv",
+        "predictions/male/mean_sd.csv",
+        "inputs/female.txt",
+        "inputs/male.txt",
+    ] {
+        assert!(run.join(f).exists(), "{f}");
+    }
+    let (rd, m) = RunDir::open(&run).unwrap();
+    assert_eq!(m.settings.fixes.lower_bound.unwrap().value, 20.0);
+    let predict = m.steps.iter().find(|s| s.command == "predict").unwrap();
+    assert!(
+        predict.details["fixes"].to_string().contains("lower_bound"),
+        "the fixes in force are recorded"
+    );
+    // the inputs are checked against their SHA-256
+    std::fs::write(run.join("inputs/male.txt"), "changed").unwrap();
+    assert!(rd.input(&m, "male").is_err());
+    std::fs::copy(root().join("examples/wpp2019/e0M.txt"), run.join("inputs/male.txt")).unwrap();
+    // the female trajectories kept, then the male prediction from them on its own
+    lifex_cli::predict::predict(
+        &run,
+        &lifex_cli::predict::PredictArgs {
+            trajectories: true,
+            replace: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(run.join("predictions/female/trajectories.csv.gz").exists());
+    lifex_cli::predict::gap_predict(&run, Some(5), &[]).unwrap();
+    assert!(run.join("predictions/male/trajectories.csv.gz").exists());
+    let q = read(&run.join("predictions/male/quantiles.csv"));
+    // 180 countries, 2020-2040, 17 quantiles
+    assert_eq!(q.lines().count() - 1, 180 * 21 * 17);
+    // a prediction is not replaced without --replace
+    assert!(lifex_cli::predict::predict(&run, &Default::default()).is_err());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn run_job_still_runs_mdmx_jobs() {
+    let d = scratch("runjob");
+    let ex = root().join("examples/wpp2019");
+    let settings = r#"{"nr_chains": 2, "iter": 30, "thin": 2, "burnin": 10, "iter_incr": 10,
+        "max_loops": 2, "rhat_max": 1.05, "tol_median": 0.1, "tol_bounds": 0.2, "seed": 3,
+        "origin": 2020, "end_year": 2030, "start_year": 1950, "extra": [], "e0_lower": 0.0,
+        "e0_max_tries": 50, "jmale": true, "diag_thin": 2}"#;
+    std::fs::write(d.join("settings.json"), settings).unwrap();
+    lifex_cli::job::run_job(
+        &ex.join("e0F.txt"),
+        &ex.join("e0M.txt"),
+        &d.join("settings.json"),
+        2,
+        &d.join("out"),
+    )
+    .unwrap();
+    for f in [
+        "forecasts.csv",
+        "diagnostics.csv",
+        "gap.csv",
+        "redraws.csv",
+        "lowtail.csv",
+        "timing.csv",
+    ] {
+        assert!(d.join("out").join(f).exists(), "{f}");
+    }
+    let fc = read(&d.join("out/forecasts.csv"));
+    assert!(fc.starts_with("country_code,sex,year,median,q10,q90,q025,q975\n"));
+    // 180 countries, 3 sexes, 2021-2030
+    assert_eq!(fc.lines().count() - 1, 180 * 3 * 10);
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn bad_settings_are_refused_with_a_clear_message() {
+    let d = scratch("bad");
+    let p = d.join("run.toml");
+    let f = root().join("fixtures/synth_e0.csv");
+    let load = |text: &str| {
+        std::fs::write(&p, text).unwrap();
+        config::load(&p, None, &[]).map(|_| ()).unwrap_err().to_string()
+    };
+    let base = format!("[data]\nfemale = \"{}\"\n", f.display());
+    assert!(load(&format!("{base}start = 1950\n")).contains("unknown field"));
+    assert!(load(&format!("{base}[mcmc_options]\nTriangle.c.prior.lwo = [0,0,0,0]\n")).contains("unknown setting"));
+    assert!(load(&format!("{base}[mcmc_options]\nauto.conf.iter = 5\n")).contains("[mcmc.auto]"));
+    assert!(load(&format!("{base}[fixes]\nlower_bnd = 0\n")).contains("unknown fix"));
+    assert!(load(&format!("{base}[mcmc]\nthin = 0\n")).contains("thin"));
+    // a run's mcmc_options reach the options, by either form of the name
+    std::fs::write(
+        &p,
+        format!("{base}[mcmc_options]\nnu = 5\n[mcmc_options.Triangle.c]\nprior.up = [90, 95, 45, 95]\n"),
+    )
+    .unwrap();
+    let (s, _, _) = config::load(&p, Some("mdmx"), &[]).unwrap();
+    let o = s.options(Vec::new()).unwrap();
+    assert_eq!(o.nu, 5.0);
+    assert_eq!(o.triangle_c.prior_up, [90.0, 95.0, 45.0, 95.0]);
+    assert_eq!(s.fixes, lifex_cli::fixes::Fixes::mdmx());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn the_program_answers() {
+    let exe = env!("CARGO_BIN_EXE_lifex");
+    let out = std::process::Command::new(exe).arg("--version").output().unwrap();
+    let v = String::from_utf8_lossy(&out.stdout);
+    assert!(v.contains("bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0"), "{v}");
+    let out = std::process::Command::new(exe).arg("--help").output().unwrap();
+    let h = String::from_utf8_lossy(&out.stdout);
+    for c in ["run", "fit", "continue", "extra", "predict", "gap", "diagnose", "mortcast", "check"] {
+        assert!(h.contains(&format!("\n  {c} ")), "--help lists {c}");
+    }
+    assert!(h.contains("MDMx and development commands") && h.contains("run-job"));
+    // check: wpp2019 passes; a file with a bad include code fails
+    let ok = std::process::Command::new(exe)
+        .args(["check", "--e0"])
+        .arg(root().join("examples/wpp2019/e0F.txt"))
+        .args(["--start", "1950"])
+        .output()
+        .unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stdout));
+    let d = scratch("check");
+    let bad = d.join("bad.csv");
+    std::fs::write(&bad, "country_code,name,include_code,1950,1951,1952\n1,A,-1,40,41,42\n").unwrap();
+    let r = std::process::Command::new(exe).args(["check", "--e0"]).arg(&bad).output().unwrap();
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stdout).contains("PROBLEM"));
+    std::fs::remove_dir_all(&d).unwrap();
+}

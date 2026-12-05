@@ -77,23 +77,55 @@ fn yes() -> bool {
     true
 }
 
+/// What MDMx's convergence check reads: the chains' thinning and the burn-in of its predictions,
+/// the seed of its common random numbers, its tolerances, Raftery-Lewis's thinning and the year
+/// at which the chains' forecasts are compared.
+#[derive(Clone, Debug)]
+pub struct MdmxCheck {
+    pub thin: u64,
+    pub burnin: u64,
+    pub seed: u64,
+    pub rhat_max: f64,
+    pub tol_median: f64,
+    pub tol_bounds: f64,
+    pub diag_thin: u64,
+    pub check_year: i32,
+    pub raftery: RafteryOptions,
+}
+
+impl MdmxCheck {
+    fn from_settings(s: &Settings, check_year: i32) -> Self {
+        MdmxCheck {
+            thin: s.thin,
+            burnin: s.burnin,
+            seed: s.seed as u64,
+            rhat_max: s.rhat_max,
+            tol_median: s.tol_median,
+            tol_bounds: s.tol_bounds,
+            diag_thin: s.diag_thin,
+            check_year,
+            raftery: RafteryOptions::default(),
+        }
+    }
+}
+
 /// One row of MDMx's diagnostics.csv.
-struct DiagRow {
-    kind: &'static str,
-    loop_: usize,
-    iter: u64,
-    name: String,
-    rhat: f64,
-    ess: f64,
-    min_distinct: f64,
-    median_spread: f64,
-    lower_spread: f64,
-    upper_spread: f64,
-    n_traj: f64,
+pub struct DiagRow {
+    pub kind: &'static str,
+    pub loop_: usize,
+    pub iter: u64,
+    pub name: String,
+    pub rhat: f64,
+    pub ess: f64,
+    pub min_distinct: f64,
+    pub median_spread: f64,
+    pub lower_spread: f64,
+    pub upper_spread: f64,
+    pub n_traj: f64,
     /// Raftery-Lewis (world rows): `status["green"]`, `iter.needed`, MDMx's note.
-    raftery_ok: Option<bool>,
-    raftery_iter_needed: f64,
-    note: String,
+    pub raftery_ok: Option<bool>,
+    pub raftery_iter_needed: f64,
+    pub note: String,
 }
 
 impl DiagRow {
@@ -143,15 +175,15 @@ fn by_country(r: &ChainRunner) -> Vec<Vec<DlPars>> {
 }
 
 /// MDMx's convergence check after a loop.
-fn convergence(
-    s: &Settings,
+pub fn convergence(
+    s: &MdmxCheck,
     main: &Prepared,
     runners: &[ChainRunner],
     loop_: usize,
-    check_year: i32,
     bound: Option<LowerBound>,
     opts: &Options,
 ) -> Res<(Vec<DiagRow>, bool)> {
+    let check_year = s.check_year;
     let iter = runners[0].iter;
     let tb = thinned_burnin(s.thin, s.burnin);
     let mut rows = Vec::new();
@@ -165,7 +197,7 @@ fn convergence(
         &main.codes[..n_c],
         s.burnin,
         s.diag_thin,
-        &RafteryOptions::default(),
+        &s.raftery,
     ) {
         Ok(d) => (d.green, d.iter_needed, String::new()),
         Err(e) => match e.mdmx_note() {
@@ -216,7 +248,7 @@ fn convergence(
             let chains = std::slice::from_ref(&cd);
             let all = stored_after_burnin(chains, s.burnin);
             let draws = select_draws(chains, s.burnin, Some(all))?;
-            let mut rng = stream(s.seed as u64, 0, Slot::Predict);
+            let mut rng = stream(s.seed, 0, Slot::Predict);
             let mut counts = BoundCounts::default();
             let traj = project_female(
                 main,
@@ -302,10 +334,11 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
     timing.push(("mcmc".into(), t0.elapsed().as_secs_f64()));
     let mut diag: Vec<DiagRow> = Vec::new();
     let mut converged = false;
+    let check = MdmxCheck::from_settings(&s, check_year);
     for loop_ in 1..=s.max_loops {
         let t0 = std::time::Instant::now();
         let (rows, ok) =
-            pool.install(|| convergence(&s, &main, &runners, loop_, check_year, bound, &opts))?;
+            pool.install(|| convergence(&check, &main, &runners, loop_, bound, &opts))?;
         timing.push((format!("check {loop_}"), t0.elapsed().as_secs_f64()));
         diag.extend(rows);
         converged = ok;
@@ -416,44 +449,8 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
         let q: Vec<String> = r.q.iter().map(|v| format!("{v:e}")).collect();
         writeln!(f, "{},{},{},{}", r.code, r.sex, r.year, q.join(","))?;
     }
-    let num = |v: f64| {
-        if v.is_nan() {
-            "NA".to_string()
-        } else {
-            format!("{v:e}")
-        }
-    };
     let mut f = File::create(out.join("diagnostics.csv"))?;
-    writeln!(
-        f,
-        "kind,loop,iter,name,rhat,ess,min_distinct,median_spread,raftery_ok,raftery_iter_needed,note,lower_spread,upper_spread,n_traj,converged"
-    )?;
-    for d in &diag {
-        let conv = d.loop_ == last_loop && converged;
-        writeln!(
-            f,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
-            d.kind,
-            d.loop_,
-            d.iter,
-            d.name,
-            num(d.rhat),
-            num(d.ess),
-            num(d.min_distinct),
-            num(d.median_spread),
-            match d.raftery_ok {
-                Some(true) => "TRUE",
-                Some(false) => "FALSE",
-                None => "NA",
-            },
-            num(d.raftery_iter_needed),
-            d.note,
-            num(d.lower_spread),
-            num(d.upper_spread),
-            num(d.n_traj),
-            if conv { "TRUE" } else { "FALSE" }
-        )?;
-    }
+    write_diag_rows(&mut f, &diag, last_loop, converged)?;
     writeln!(
         f,
         "final,{last_loop},{last_iter},trajectories,NA,NA,NA,NA,NA,NA,,NA,NA,{},{}",
@@ -510,6 +507,53 @@ pub fn run_job(e0: &Path, male: &Path, settings: &Path, threads: usize, out: &Pa
         low.first().map_or(0, |l| l.n_traj / nc),
         timing.iter().map(|t| t.1).sum::<f64>()
     );
+    Ok(())
+}
+
+/// Writes MDMx's diagnostics rows (`diagnostics.csv` without its final row), with their header.
+pub fn write_diag_rows(
+    f: &mut dyn Write,
+    diag: &[DiagRow],
+    last_loop: usize,
+    converged: bool,
+) -> std::io::Result<()> {
+    let num = |v: f64| {
+        if v.is_nan() {
+            "NA".to_string()
+        } else {
+            format!("{v:e}")
+        }
+    };
+    writeln!(
+        f,
+        "kind,loop,iter,name,rhat,ess,min_distinct,median_spread,raftery_ok,raftery_iter_needed,note,lower_spread,upper_spread,n_traj,converged"
+    )?;
+    for d in diag {
+        let conv = d.loop_ == last_loop && converged;
+        writeln!(
+            f,
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            d.kind,
+            d.loop_,
+            d.iter,
+            d.name,
+            num(d.rhat),
+            num(d.ess),
+            num(d.min_distinct),
+            num(d.median_spread),
+            match d.raftery_ok {
+                Some(true) => "TRUE",
+                Some(false) => "FALSE",
+                None => "NA",
+            },
+            num(d.raftery_iter_needed),
+            d.note,
+            num(d.lower_spread),
+            num(d.upper_spread),
+            num(d.n_traj),
+            if conv { "TRUE" } else { "FALSE" }
+        )?;
+    }
     Ok(())
 }
 
