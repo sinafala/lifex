@@ -104,10 +104,12 @@ pub fn create_run(
     if settings.mcmc.seed.is_none() {
         settings.mcmc.seed = Some(fresh_seed());
     }
-    // read everything before the folder is made, so that a bad input leaves nothing behind
+    // read and prepare everything before the folder is made, so that a bad input leaves nothing
+    // behind
     let d = &settings.data;
     let (female_raw, _) = crate::input::read_e0(&d.female, d.format)?;
     crate::input::check_include_codes(&female_raw, &d.female)?;
+    rundata::check_inputs(&settings)?;
     let run = RunDir::create(out, replace)?;
     let mut inputs = BTreeMap::new();
     inputs.insert("female".to_string(), run.copy_input("female", &d.female)?);

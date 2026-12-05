@@ -69,6 +69,32 @@ pub fn read_female(
     Ok(input::resolve_include_codes(&t, include_hiv))
 }
 
+/// Reads and prepares a run's inputs from where the settings say they are, as [`load`] will from
+/// the run's copies: the female data, the bounds, the supplemental data, and the male data's
+/// coverage of the run's populations.
+pub fn check_inputs(s: &crate::config::Settings) -> Res<()> {
+    let d = &s.data;
+    let (female, _) = read_female(&d.female, d.format, d.include_hiv_countries)?;
+    let opts = s.options(read_overwrites(d.country_overwrites.as_deref())?)?;
+    let suppl = match &d.supplemental {
+        Some(p) => Some(input::read_e0(p, None)?.0),
+        None => None,
+    };
+    let ds = DataSettings {
+        start_year: d.start_year,
+        present_year: d.present_year,
+        constant_variance: d.constant_variance,
+        supplemental: suppl.as_ref(),
+    };
+    let main =
+        prepare_data(&female, &ds, &opts).map_err(|e| format!("{}: {e}", d.female.display()))?;
+    if let Some(m) = &d.male {
+        let (male, _) = input::read_e0(m, None)?;
+        lifex_core::data::align(&male, &main).map_err(|e| format!("{}: {e}", m.display()))?;
+    }
+    Ok(())
+}
+
 /// The run's data settings.
 fn data_settings<'a>(m: &Manifest, supplemental: Option<&'a E0Table>) -> DataSettings<'a> {
     let d = &m.settings.data;
