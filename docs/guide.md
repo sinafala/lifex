@@ -272,7 +272,9 @@ A run's settings are a TOML file. Every key has bayesLife's default, so a file c
 female = "e0F.txt"
 ```
 
-Paths are relative to the settings file's folder. A misspelt key is an error, not ignored. The
+Paths are relative to the settings file's folder. On Windows, write a path with forward slashes
+(`"C:/data/e0F.txt"`) or in single quotes (`'C:\data\e0F.txt'`): inside double quotes TOML reads
+a backslash as the start of an escape. A misspelt key is an error, not ignored. The
 tables and their keys, with bayesLife's argument and default:
 
 ```toml

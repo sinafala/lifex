@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-15
           - target: x86_64-apple-darwin
             os: macos-15-intel
           # the oldest Ubuntu the runners offer, so that the binary runs on older glibc

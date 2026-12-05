@@ -22,7 +22,8 @@ fn scratch(name: &str) -> PathBuf {
     d
 }
 
-/// Writes a TOML file in `dir` and loads it.
+/// Writes a TOML file in `dir` and loads it.  The tests write paths as TOML literal strings
+/// (single quotes), in which a Windows path's backslashes are not escapes.
 fn settings(dir: &Path, toml: &str, fixes: &[&str]) -> config::Settings {
     let p = dir.join("run.toml");
     std::fs::write(&p, toml).unwrap();
@@ -32,7 +33,7 @@ fn settings(dir: &Path, toml: &str, fixes: &[&str]) -> config::Settings {
 
 fn synth_toml(iter: u64, threads: usize) -> String {
     format!(
-        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+        "[data]\nfemale = '{}'\nstart_year = 1905\npresent_year = 1958\n\
          [mcmc]\nnr_chains = 2\niter = {iter}\nthin = 4\nseed = 7\nthreads = {threads}\n\
          [predict]\nend_year = 1980\nburnin = 20\n",
         root().join("fixtures/synth_e0.csv").display()
@@ -171,7 +172,7 @@ fn the_extra_step_adds_and_reprocesses_populations() {
 fn wpp_toml(extra: &str) -> String {
     let ex = root().join("examples/wpp2019");
     format!(
-        "[data]\nfemale = \"{}\"\nmale = \"{}\"\nstart_year = 1950\npresent_year = 2020\n\
+        "[data]\nfemale = '{}'\nmale = '{}'\nstart_year = 1950\npresent_year = 2020\n\
          [mcmc]\nnr_chains = 2\niter = 30\nthin = 1\nseed = 11\n\
          [predict]\nend_year = 2040\nburnin = 10\nnr_traj = 30\n{extra}",
         ex.join("e0F.txt").display(),
@@ -285,7 +286,7 @@ fn bad_settings_are_refused_with_a_clear_message() {
             .unwrap_err()
             .to_string()
     };
-    let base = format!("[data]\nfemale = \"{}\"\n", f.display());
+    let base = format!("[data]\nfemale = '{}'\n", f.display());
     assert!(load(&format!("{base}start = 1950\n")).contains("unknown field"));
     assert!(
         load(&format!(
@@ -370,7 +371,7 @@ fn the_convergence_rules_run_their_loops() {
     let f = root().join("fixtures/synth_e0.csv");
     // bayesLife's iter = "auto": too few draws for Raftery-Lewis, so every loop continues
     let auto = format!(
-        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+        "[data]\nfemale = '{}'\nstart_year = 1905\npresent_year = 1958\n\
          [mcmc]\niter = \"auto\"\nthin = 1\nseed = 3\n\
          [mcmc.auto]\nmax_loops = 3\niter = 30\niter_incr = 10\nnr_chains = 2\nthin = 1\nburnin = 0\n",
         f.display()
@@ -388,7 +389,7 @@ fn the_convergence_rules_run_their_loops() {
     assert_eq!(m.chains[0].iter, 80, "three more continuations of 10");
     // MDMx's loop
     let mdmx = format!(
-        "[data]\nfemale = \"{}\"\nstart_year = 1905\npresent_year = 1958\n\
+        "[data]\nfemale = '{}'\nstart_year = 1905\npresent_year = 1958\n\
          [mcmc]\nnr_chains = 2\niter = 40\nthin = 2\nseed = 3\nconvergence = \"mdmx\"\n\
          [mcmc.mdmx]\niter_incr = 20\nmax_loops = 2\ndiag_thin = 2\nburnin = 4\ncheck_year = 1970\n\
          [predict]\nend_year = 1980\nburnin = 4\n",
