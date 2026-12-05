@@ -1,0 +1,27 @@
+[package]
+name = "lifexr"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+description = "lifexR's Rust side: lifex's loops for bayesLife's R code"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+extendr-api = "=0.9.0"
+# In the repository lifex-core is the workspace's own crate; tools/build-source.sh copies it into
+# the source package and points this path there.
+lifex-core = { path = "../../../../crates/core" }
+rayon = "1.10"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+
+# lifexR's crate is built by R CMD INSTALL, not by the lifex workspace (whose CI has no R).
+[workspace]

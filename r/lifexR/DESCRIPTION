@@ -1,0 +1,26 @@
+Package: lifexR
+Type: Package
+Title: Bayesian Projection of Life Expectancy, Annual Model, Computed by 'lifex'
+Version: 0.1.0
+Authors@R: c(
+    person("Samuel J.", "Clark", role = c("aut", "cre"), email = "work@samclark.net"),
+    person("Hana", "Sevcikova", role = "cph",
+           comment = "author of bayesLife's R code that lifexR copies; not involved in lifexR"),
+    person("Adrian", "Raftery", role = "cph",
+           comment = "author of bayesLife's R code that lifexR copies; not involved in lifexR"),
+    person("Jennifer", "Chunn", role = "cph",
+           comment = "author of bayesLife's R code that lifexR copies; not involved in lifexR"))
+Description: Runs scripts written for the annual model of 'bayesLife' 5.3-1
+    (Raftery, Chunn, Gerland and Sevcikova (2013) <doi:10.1007/s13524-012-0193-x>) with
+    the computing done by 'lifex', an independent port of the model to Rust. 'bayesLife's
+    own R code reads the inputs and writes the outputs, so its readers, plots and tables
+    work on 'lifexR's runs. 'lifexR' is not 'bayesLife', is not part of it and is not
+    endorsed by its authors.
+License: GPL-3
+Depends: R (>= 4.5.0), bayesLife (>= 5.3-1)
+Imports: bayesTFR, stats, utils
+Suggests: testthat (>= 3.0.0), withr, callr, wpp2019, ggplot2, knitr, rmarkdown
+SystemRequirements: Cargo (Rust's package manager), rustc
+Encoding: UTF-8
+Config/testthat/edition: 3
+VignetteBuilder: knitr

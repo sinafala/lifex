@@ -34,7 +34,60 @@ pub struct RRng {
     c: f64,
 }
 
+/// R's code of its default kinds in `.Random.seed[1]`: Mersenne-Twister (3), Inversion (4 x 100)
+/// and `sample.kind = "Rejection"` (1 x 10,000).
+pub const R_DEFAULT_KINDS: i32 = 10403;
+
+/// A `.Random.seed` that [`RRng::from_r_seed`] cannot use.
+#[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
+pub enum RSeedError {
+    #[error(".Random.seed has {0} values; R's Mersenne-Twister has 626")]
+    Length(usize),
+    #[error(
+        "the random-number kinds are not R's defaults (.Random.seed[1] is {0}, not 10403: \
+         Mersenne-Twister, Inversion, Rejection)"
+    )]
+    Kinds(i32),
+    #[error("the Mersenne-Twister state in .Random.seed has not been seeded")]
+    Unseeded,
+}
+
 impl RRng {
+    /// The generator in the state R keeps in `.Random.seed` (626 integers: the kinds, the
+    /// position in the state, then the 624 words), so that lifex draws exactly what R would draw
+    /// next.  As R's `FixupSeeds` does, a position of 0 or below is read as 624 (a new block),
+    /// and a state of zeros is refused.
+    pub fn from_r_seed(seed: &[i32]) -> Result<Self, RSeedError> {
+        if seed.len() != N + 2 {
+            return Err(RSeedError::Length(seed.len()));
+        }
+        if seed[0] != R_DEFAULT_KINDS {
+            return Err(RSeedError::Kinds(seed[0]));
+        }
+        let mut mti = seed[1];
+        if mti == (N + 1) as i32 || seed[2..].iter().all(|&w| w == 0) {
+            return Err(RSeedError::Unseeded);
+        }
+        if mti <= 0 || mti > N as i32 {
+            mti = N as i32;
+        }
+        let mut rng = RRng::set_seed(0);
+        for (m, &w) in rng.mt.iter_mut().zip(&seed[2..]) {
+            *m = w as u32;
+        }
+        rng.mti = mti as usize;
+        Ok(rng)
+    }
+
+    /// The generator's state as R's `.Random.seed` (see [`RRng::from_r_seed`]).
+    pub fn to_r_seed(&self) -> Vec<i32> {
+        let mut out = Vec::with_capacity(N + 2);
+        out.push(R_DEFAULT_KINDS);
+        out.push(self.mti as i32);
+        out.extend(self.mt.iter().map(|&w| w as i32));
+        out
+    }
+
     /// `set.seed(seed)` with R's default kinds.
     pub fn set_seed(seed: i32) -> Self {
         let mut s = seed as u32;

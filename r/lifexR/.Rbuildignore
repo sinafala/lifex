@@ -1,0 +1,7 @@
+^src/rust/target$
+^src/rust/\.cargo$
+^tools/copy_bayesLife\.py$
+^.*\.Rproj$
+^\.Rproj\.user$
+^tools/build-source\.sh$
+^tools/extract_examples\.R$

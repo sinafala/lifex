@@ -8,6 +8,9 @@
 //! [`raftery`] coda's Raftery-Lewis diagnostic and bayesLife's `e0.diagnose`.  This crate does no
 //! input or output.
 
+/// lifex-core's version (the workspace's).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod data;
 pub mod diagnostics;
 pub mod dl;

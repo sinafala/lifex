@@ -454,6 +454,72 @@ pub struct MaleInputs<'a> {
     pub male: &'a [f64],
 }
 
+/// One male trajectory of `.do.jmale.predict` (its `predict.one.trajectory`): from the gap
+/// `gprev0` of the year before, for each year the gap by equation 1 (female e0 at most
+/// `opts.max_e0_eq1_pred`) or equation 2, redrawn until it lies in [min(previous gap,
+/// gap_lim[0]), gap_lim[1]], and male e0 = female e0 - gap.  `e53` is the country's female e0 in
+/// the covariate's year.  With `determ` the gaps are the equations' deterministic parts and
+/// nothing is drawn (bayesLife's imputation of the years before the present year).
+#[allow(clippy::too_many_arguments)]
+pub fn male_path<S: RandomSource + ?Sized>(
+    gprev0: f64,
+    e53: f64,
+    ftraj: &[f64],
+    determ: bool,
+    est: &GapEstimates,
+    opts: &GapOptions,
+    rng: &mut S,
+) -> Result<Vec<f64>, GapError> {
+    const MAX_DRAWS: usize = 10_000_000;
+    let c = &est.eq1_coef;
+    let maxe0 = opts.max_e0_eq1_pred;
+    let mut gprev = gprev0;
+    let mut m = Vec::with_capacity(ftraj.len());
+    for &f in ftraj {
+        let gt;
+        if f <= maxe0 {
+            let det = c[0] + c[2] * gprev + c[1] * e53 + c[3] * f + c[4] * (f - 75.0).max(0.0);
+            if determ {
+                gt = det;
+            } else {
+                let mut g = det + est.eq1_sigma * rt(rng, est.eq1_dof);
+                let mut n = 1;
+                while g < gprev.min(opts.gap_lim[0]) || g > opts.gap_lim[1] {
+                    g = det + est.eq1_sigma * rt(rng, est.eq1_dof);
+                    n += 1;
+                    if n > MAX_DRAWS {
+                        return Err(GapError::Resample(MAX_DRAWS));
+                    }
+                }
+                gt = g;
+            }
+        } else {
+            let det = est.eq2_gprev * gprev;
+            if determ {
+                gt = det;
+            } else {
+                let err = |rng: &mut S| match est.eq2_dof {
+                    None => rnorm(rng, 0.0, est.eq2_sigma),
+                    Some(d) => est.eq2_sigma * rt(rng, d),
+                };
+                let mut g = det + err(rng);
+                let mut n = 1;
+                while g < gprev.min(opts.gap_lim[0]) || g > opts.gap_lim[1] {
+                    g = det + err(rng);
+                    n += 1;
+                    if n > MAX_DRAWS {
+                        return Err(GapError::Resample(MAX_DRAWS));
+                    }
+                }
+                gt = g;
+            }
+        }
+        m.push(f - gt);
+        gprev = gt;
+    }
+    Ok(m)
+}
+
 /// `.do.jmale.predict`: male e0 trajectories from the female ones, country by country, in
 /// bayesLife's order of draws.  Returns the male trajectories and each country's male e0 with
 /// the years between its last observation and the present year filled deterministically.
@@ -467,9 +533,6 @@ pub fn predict_male<S: RandomSource + ?Sized>(
     opts: &GapOptions,
     rng: &mut S,
 ) -> Result<(Vec<CountryTrajectories>, Vec<Vec<f64>>), GapError> {
-    const MAX_DRAWS: usize = 10_000_000;
-    let c = &est.eq1_coef;
-    let maxe0 = opts.max_e0_eq1_pred;
     let mut out = Vec::with_capacity(inputs.len());
     let mut male_rec = Vec::with_capacity(inputs.len());
     for (k, inp) in inputs.iter().enumerate() {
@@ -484,57 +547,8 @@ pub fn predict_male<S: RandomSource + ?Sized>(
             .position(|&y| y == first_year)
             .ok_or(GapError::RefYear(first_year))?;
         let e53 = inp.female[fy];
-        let one = |gprev0: f64,
-                   ftraj: &[f64],
-                   determ: bool,
-                   rng: &mut S|
-         -> Result<Vec<f64>, GapError> {
-            let mut gprev = gprev0;
-            let mut m = Vec::with_capacity(ftraj.len());
-            for &f in ftraj {
-                let gt;
-                if f <= maxe0 {
-                    let det =
-                        c[0] + c[2] * gprev + c[1] * e53 + c[3] * f + c[4] * (f - 75.0).max(0.0);
-                    if determ {
-                        gt = det;
-                    } else {
-                        let mut g = det + est.eq1_sigma * rt(rng, est.eq1_dof);
-                        let mut n = 1;
-                        while g < gprev.min(opts.gap_lim[0]) || g > opts.gap_lim[1] {
-                            g = det + est.eq1_sigma * rt(rng, est.eq1_dof);
-                            n += 1;
-                            if n > MAX_DRAWS {
-                                return Err(GapError::Resample(MAX_DRAWS));
-                            }
-                        }
-                        gt = g;
-                    }
-                } else {
-                    let det = est.eq2_gprev * gprev;
-                    if determ {
-                        gt = det;
-                    } else {
-                        let err = |rng: &mut S| match est.eq2_dof {
-                            None => rnorm(rng, 0.0, est.eq2_sigma),
-                            Some(d) => est.eq2_sigma * rt(rng, d),
-                        };
-                        let mut g = det + err(rng);
-                        let mut n = 1;
-                        while g < gprev.min(opts.gap_lim[0]) || g > opts.gap_lim[1] {
-                            g = det + err(rng);
-                            n += 1;
-                            if n > MAX_DRAWS {
-                                return Err(GapError::Resample(MAX_DRAWS));
-                            }
-                        }
-                        gt = g;
-                    }
-                }
-                m.push(f - gt);
-                gprev = gt;
-            }
-            Ok(m)
+        let one = |gprev0: f64, ftraj: &[f64], determ: bool, rng: &mut S| {
+            male_path(gprev0, e53, ftraj, determ, est, opts, rng)
         };
         let mut male = inp.male.to_vec();
         let tc = male.iter().rposition(|v| !v.is_nan()).expect("male data");

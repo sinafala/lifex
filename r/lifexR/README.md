@@ -1,0 +1,120 @@
+# lifexR
+
+lifexR runs R scripts written for the **annual model of bayesLife 5.3-1** (Bayesian projection of
+life expectancy) with the computing done by **lifex**, an independent port of the model to Rust.
+Replace `library(bayesLife)` with `library(lifexR)`, add `annual = TRUE` to `run.e0.mcmc()` if
+the script did not have it, and run the script as before.
+
+**lifexR is not bayesLife.** It is not part of bayesLife and is not endorsed by its authors. It
+uses bayesLife's own R code for its inputs and outputs and lifex, an independent port to Rust, for
+the computing. Please report problems with lifexR to lifex, not to bayesLife's authors.
+
+**Status: version 0.1.0, private, for Sam Clark and Hana Ševčíková.** Built and tested on Apple
+Silicon with R 4.5.3, bayesLife 5.3-1 and bayesTFR 7.4-5. CRAN, Linux and Windows are later work.
+
+## How it works
+
+`library(lifexR)` attaches bayesLife and masks seven of its functions with versions of the same
+name, arguments and defaults: `run.e0.mcmc`, `continue.e0.mcmc`, `run.e0.mcmc.extra`,
+`e0.predict`, `e0.predict.extra`, `e0.jmale.estimate` and `e0.jmale.predict`. Every other
+function is bayesLife's own.
+
+bayesLife's R code reads the data, builds the run's `meta`, draws the starting values, stores the
+draws and writes every output file. lifexR keeps all of it and replaces only the loops where the
+time goes:
+
+* the MCMC sweep, through bayesLife's own hook `mcmc.options$estimation.function` (lifex runs a
+  chunk of iterations, bayesLife's `store.e0.mcmc` stores each draw where bayesLife stores one);
+* the trajectories of the female projection, the gap model's fit (hett's `tlm`) and the male
+  trajectories, in copies of bayesLife's functions (`R/bayesLife-copies.R`) that are verbatim but
+  for the lines marked `# lifexR`.
+
+A lifexR run is therefore a bayesLife run in every respect but who did the arithmetic: bayesLife's
+readers, plots, maps and tables work on it, and bayesLife alone can read and continue it. The one
+extra file is `lifexR.json`, lifexR's record of what it ran.
+
+## What differs from bayesLife
+
+* **The annual model only.** `annual = FALSE` (bayesLife's default, the five-year model) stops
+  with a message; so do the other six functions on a five-year simulation. Call
+  `bayesLife::run.e0.mcmc()` and the like for the five-year model.
+* **Random numbers.** By default lifex draws from its own streams, seeded from R's generator, so
+  `set.seed()` or a `seed` argument makes a run repeatable and the number of threads does not
+  change it; results differ from bayesLife's as one bayesLife run differs from another with another
+  seed. `lifexR.options(rng = "R")` uses R's generator in bayesLife's order: a sequential run then
+  gives bayesLife's results for the same seed, every file the same (tested on Apple Silicon).
+* **Threads, not workers.** `parallel = TRUE` and `nr.nodes` update the countries of each
+  iteration on `nr.nodes` threads in the R process; no snowFT cluster is started.
+* **Progress and warnings.** Progress lines are printed after each chunk of iterations, and
+  bayesLife's warnings "Maximum iterations reached in rnorm.trunc" (and `rgamma.ltrunc`) come once
+  per chunk with their count. With `verbose = TRUE`, `e0.jmale.estimate` prints lifex's fit, not
+  hett's summary.
+* **Not ported** (bayesLife's own code runs that step, with a one-line message):
+  `e0.jmale.estimate` with `estDof.eq1 = FALSE`, other starting values or `constant.gap.eq2 =
+  FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`.
+* **Fixes, off by default:** `lifexR.options(fixes = list(...))` with `lower_bound`,
+  `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife issues #9-#11).
+
+## Installing
+
+From the binary package built for your Mac and R version (no Rust needed):
+
+```r
+install.packages("bayesLife")                       # 5.3-1
+install.packages("lifexR_0.1.0.tgz", repos = NULL, type = "binary")
+```
+
+From the source package (`lifexR_0.1.0.tar.gz`, self-contained: lifex and every Rust crate it
+uses are inside, and it builds offline), with Rust installed by <https://rustup.rs>:
+
+```r
+install.packages("lifexR_0.1.0.tar.gz", repos = NULL, type = "source")
+```
+
+The build finds `cargo` in `~/.cargo/bin` even when R does not have it on its `PATH`.
+
+## Building the packages (in the lifex repository)
+
+```sh
+# the source package, and with --binary the binary package for this Mac's R
+R_LIBS=~/Library/R/lifexR-dev/4.5 bash r/lifexR/tools/build-source.sh <output folder> --binary
+# or install straight from the repository (fetches the crates; needs Rust)
+R CMD INSTALL -l ~/Library/R/lifexR-dev/4.5 r/lifexR
+```
+
+The development library `~/Library/R/lifexR-dev/4.5` holds bayesLife 5.3-1, bayesTFR 7.4-5 and
+wpp2019 1.1-1, installed from CRAN's tarballs (their MD5 checked against CRAN's index), and
+lifexR; R's other packages come from R's own library, which lifexR's work never writes to.
+
+`tools/copy_bayesLife.py` writes `R/bayesLife-copies.R` from bayesLife's source and stops at any
+edit that no longer applies, so a new bayesLife release shows what to review.
+`tools/extract_examples.R` writes bayesLife's examples into the tests.
+
+## Tests
+
+`R CMD check` runs them (`tests/testthat/`), and CI runs `R CMD check` on Apple Silicon
+(`.github/workflows/lifexR.yml`):
+
+* the seven functions have bayesLife's arguments and defaults; five-year runs stop with the
+  message; a lifexR run has bayesLife's default sampler in its `meta` and is continued by
+  bayesLife, and the other way round;
+* bayesLife's documented examples: the 8 that run the MCMC stop as written (five-year) and run with
+  `annual = TRUE`; the other 21 do with lifexR attached what they do with bayesLife;
+* bayesLife's own tests of its runs in annual versions (`bayesLife-tests-annual.R`, each change
+  marked), each passing under bayesLife and through lifexR;
+* every reader, plot, table, converter, diagnostic, median adjustment and subnational function of
+  bayesLife does on a lifexR run what it does on bayesLife's own run of the same settings;
+* with `rng = "R"`, a sequential run (two chains, added countries, predictions with the male
+  projection, a continuation) is bayesLife's for the same seed: every text file byte for byte,
+  every `.rda` object identical but for the folder's path.
+
+The examples and the same-seed comparison run when `NOT_CRAN=true` (as in CI; `R CMD check`
+without it skips them), and `LIFEXR_LONG_TESTS=true` adds the longer checks.
+
+## Licence and credit
+
+GPL-3. The R code in `R/bayesLife-copies.R` and the examples in `tests/testthat/examples-bayesLife/`
+are bayesLife's, by Hana Ševčíková, Adrian Raftery and Jennifer Chunn (GPL-3), copied with the
+changes marked. The methods are described in Raftery, Chunn, Gerland and Ševčíková (2013),
+*Demography* 50(3), 777-801, and Raftery, Lalic and Gerland (2014), *Demographic Research* 30,
+795-822.

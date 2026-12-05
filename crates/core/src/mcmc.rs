@@ -840,7 +840,71 @@ impl ChainRunner {
         }
     }
 
-    /// `n` more iterations, storing every `thin`-th and the last.
+    /// A chain at `state` after `iter` finished iterations (bayesLife's `finished.iter`), with no
+    /// draw stored: for a caller that has stored the earlier draws itself, as lifexR does when
+    /// bayesLife's `e0.mcmc.sampling` hands it a chain to continue.
+    pub fn resume(
+        model: &Model,
+        state: State,
+        iter: u64,
+        thin: u64,
+        seed: u64,
+        chain: usize,
+        cfg: SweepConfig,
+    ) -> Self {
+        let c = model.n_countries();
+        ChainRunner {
+            state,
+            rng: ChainRng::new(seed, chain, c),
+            work: vec![FastWork::default(); c],
+            draws: Draws {
+                n_countries: c,
+                ..Default::default()
+            },
+            events: Events::default(),
+            iter,
+            thin,
+            cfg,
+            seconds: 0.0,
+        }
+    }
+
+    /// The iterations up to `end`, storing a draw where bayesLife's `store.sample.to.disk` does:
+    /// at every multiple of `thin` and at `last`, the chain's final iteration.  Unlike
+    /// [`ChainRunner::advance`], a call may end between stored draws, so a chain can be run in
+    /// chunks that together store exactly bayesLife's draws.
+    pub fn advance_to(&mut self, model: &Model, end: u64, last: u64) -> Result<(), SamplerError> {
+        let t0 = std::time::Instant::now();
+        for it in self.iter + 1..=end {
+            sweep(
+                model,
+                &mut self.state,
+                &mut self.rng,
+                &mut self.work,
+                self.cfg,
+                &mut self.events,
+            )?;
+            self.iter = it;
+            if it % self.thin == 0 || it == last {
+                self.draws.push(it, &self.state);
+            }
+        }
+        self.seconds += t0.elapsed().as_secs_f64();
+        Ok(())
+    }
+
+    /// The draws stored since the last call, leaving none.
+    pub fn take_draws(&mut self) -> Draws {
+        std::mem::replace(
+            &mut self.draws,
+            Draws {
+                n_countries: self.state.countries.len(),
+                ..Default::default()
+            },
+        )
+    }
+
+    /// `n` more iterations, storing every `thin`-th and the last of this call.
     pub fn advance(&mut self, model: &Model, n: u64) -> Result<(), SamplerError> {
         let t0 = std::time::Instant::now();
         let end = self.iter + n;

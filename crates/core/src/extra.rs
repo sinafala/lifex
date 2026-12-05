@@ -91,11 +91,27 @@ pub fn sample_extra_chain<S: RandomSource + ?Sized>(
     events: &mut Events,
 ) -> Result<Vec<Vec<DlPars>>, SamplerError> {
     let picks: Vec<usize> = (0..niter).map(|_| rng.unif_index(pick_from)).collect();
+    let worlds: Vec<World> = picks.iter().map(|&i| world_pool[i]).collect();
+    update_extra(model, extra, &worlds, init, kernel, rng, events)
+}
+
+/// The updates of `e0.mcmc.sampling.extra` given each iteration's world parameters (`worlds`,
+/// one per iteration, drawn from the posterior by the caller): one update of every added
+/// population per iteration, from `init`.  Returns the added populations' parameters after every
+/// iteration.  lifexR calls it on worlds that bayesLife's own R code picked.
+pub fn update_extra<S: RandomSource + ?Sized>(
+    model: &Model,
+    extra: &[usize],
+    worlds: &[World],
+    init: &[DlPars],
+    kernel: Kernel,
+    rng: &mut S,
+    events: &mut Events,
+) -> Result<Vec<Vec<DlPars>>, SamplerError> {
     let mut pars = init.to_vec();
     let mut work = vec![FastWork::default(); extra.len()];
-    let mut out = Vec::with_capacity(niter);
-    for &i in &picks {
-        let world = &world_pool[i];
+    let mut out = Vec::with_capacity(worlds.len());
+    for world in worlds {
         for (k, &c) in extra.iter().enumerate() {
             update_country(
                 &mut pars[k],
