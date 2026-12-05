@@ -187,6 +187,23 @@ fn read_trajectories(path: &Path, codes: &[i64]) -> Res<Vec<CountryTrajectories>
     Ok(out)
 }
 
+/// Reads `reconstructed.csv` back into the trajectories' `reconstructed` years.
+fn read_reconstructed(path: &Path, traj: &mut [CountryTrajectories]) -> Res<()> {
+    let mut rdr = csv::Reader::from_path(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    for rec in rdr.records() {
+        let rec = rec?;
+        let code: i64 = rec[0].parse()?;
+        let year: i32 = rec[1].parse()?;
+        let v = lifex_io::parse_r_number(&rec[2])?;
+        let t = traj
+            .iter_mut()
+            .find(|t| t.code == code)
+            .ok_or_else(|| format!("{}: population {code} is not in the run", path.display()))?;
+        t.reconstructed.push((year, v));
+    }
+    Ok(())
+}
+
 /// The chains' draws in the projection's form.
 struct Pooled {
     omega: Vec<Vec<f64>>,
@@ -566,10 +583,13 @@ pub fn gap_predict(dir: &Path, seed: Option<u64>, fixes_args: &[String]) -> Res<
         e
     };
     let pdir = run.file("predictions");
-    let female = read_trajectories(
+    let mut female = read_trajectories(
         &pdir.join("female").join("trajectories.csv.gz"),
         &d.full.codes,
     )?;
+    // the medians that filled the years between a population's last observation and the present
+    // year: the male projection starts from female e0 in those years too
+    read_reconstructed(&pdir.join("female").join("reconstructed.csv"), &mut female)?;
     // a stream of its own: e0.jmale.predict run on its own does not continue e0.predict's draws
     let seed = seed.unwrap_or(m.settings.seed());
     let mut rng = stream(seed, 1, Slot::Predict);

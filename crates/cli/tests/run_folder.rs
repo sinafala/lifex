@@ -233,8 +233,20 @@ fn a_wpp2019_run_predicts_both_sexes() {
     lifex_cli::predict::gap_predict(&run, Some(5), &[]).unwrap();
     assert!(run.join("predictions/male/trajectories.csv.gz").exists());
     let q = read(&run.join("predictions/male/quantiles.csv"));
-    // 180 countries, 2020-2040, 17 quantiles
+    // 180 countries, 2020-2040, 17 quantiles; wpp2019's data end in 2018, so the male projection
+    // starts from the female medians that fill 2019 and 2020
     assert_eq!(q.lines().count() - 1, 180 * 21 * 17);
+    assert!(!q.contains("NA"), "every male quantile is a number");
+    // the male medians of gap predict are those of predict, but for the random numbers
+    let med = |p: &Path| -> f64 {
+        read(p)
+            .lines()
+            .filter(|l| l.starts_with("392,2040,0.5,"))
+            .map(|l| l.rsplit(',').next().unwrap().parse::<f64>().unwrap())
+            .next()
+            .unwrap()
+    };
+    assert!(med(&run.join("predictions/male/quantiles.csv")) > 70.0);
     // a prediction is not replaced without --replace
     assert!(lifex_cli::predict::predict(&run, &Default::default()).is_err());
     std::fs::remove_dir_all(&d).unwrap();
