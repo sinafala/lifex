@@ -25,8 +25,10 @@ You have never seen it before.
 * The repository: `~/Documents/GitHub/lifex-cli` (branch `phase-1-cli`), or the commit the person
   who started you names. Do not change anything in it, and do not commit or push.
 * Work in a scratch folder of your own outside the repository (your session's scratchpad).
-* Rust's `cargo` is at `~/.cargo/bin/cargo` (it is not on the non-login `PATH`). If the release
-  workflow's archives are available to you, you may use the macOS one instead of building.
+* Rust's `cargo` is at `~/.cargo/bin/cargo` (it is not on the non-login `PATH`). You may instead
+  use the release rehearsal's macOS archive, as a user without Rust would:
+  `gh run download 47573371575 --repo sinafala/lifex -n lifex-release -D <your scratch folder>`
+  gives the four archives and `SHA256SUMS` built from commit `443ec40`.
 * Keep runs moderate: at most four threads (`--threads 4`) and about fifteen minutes in all.
 * Use only the data the guide gives you (`examples/wpp2019/`). No other data.
 
