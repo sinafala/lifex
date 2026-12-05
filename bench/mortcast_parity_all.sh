@@ -24,7 +24,7 @@ one() {
         echo "R failed in $d: $(tail -3 "$d/r-stderr.txt")" >&2
     fi
     t1=$(python3 -c 'import time; print(time.time())')
-    if ! "$LIFEX" mortcast "$d" --out "$d/lifex" 2> "$d/lifex-stderr.txt"; then
+    if ! "$LIFEX" mortcast "$d" --profile mdmx --out "$d/lifex" 2> "$d/lifex-stderr.txt"; then
         echo "lifex failed in $d: $(tail -3 "$d/lifex-stderr.txt")" >&2
     fi
     t2=$(python3 -c 'import time; print(time.time())')

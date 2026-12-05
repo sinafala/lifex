@@ -1,0 +1,159 @@
+name: Release
+
+# Builds, tests and packages the lifex program for four systems.
+#
+# * A tag vX.Y.Z (pushed by the maintainer) makes a DRAFT release with the archives and
+#   SHA256SUMS; the maintainer reads it and publishes it by hand.
+# * A push to a branch release-check/<anything> rehearses the whole release without a draft: the
+#   archives are kept as the run's artifacts.
+# * It can also be started by hand (Actions, "Run workflow"), as a rehearsal.
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["release-check/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          # the oldest Ubuntu the runners offer, so that the binary runs on older glibc
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: x86_64-pc-windows-msvc
+            os: windows-2022
+            # the C runtime linked in, so that the program runs without the Visual C++
+            # redistributable
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        shell: bash
+        run: |
+          rustup show
+          rustup target add ${{ matrix.target }}
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$version" ]]; then
+            echo "the tag ${GITHUB_REF#refs/tags/} does not match the workspace version $version" >&2
+            exit 1
+          fi
+          echo "LIFEX_GIT_COMMIT=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+      - name: Tests on this system (with the exact tests against R printed)
+        shell: bash
+        run: |
+          cargo test --locked --workspace --target ${{ matrix.target }}
+          cargo test --locked -p lifex-core --target ${{ matrix.target }} --test exact -- --nocapture --test-threads 1
+          cargo test --locked -p lifex-core --target ${{ matrix.target }} --test gap_exact -- --nocapture --test-threads 1
+      - name: Build
+        shell: bash
+        # the released program without debug information (the repository's release profile keeps
+        # some, for profiling)
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
+          CARGO_PROFILE_RELEASE_STRIP: debuginfo
+        run: cargo build --locked --release -p lifex-cli --target ${{ matrix.target }}
+      - name: The released program runs the example
+        shell: bash
+        run: |
+          exe=target/${{ matrix.target }}/release/lifex
+          [[ -f "$exe.exe" ]] && exe="$exe.exe"
+          "$exe" --version
+          "$exe" check --config examples/wpp2019/run.toml
+          "$exe" run --config examples/wpp2019/run.toml --out "$RUNNER_TEMP/example"
+          test -s "$RUNNER_TEMP/example/predictions/male/quantiles.csv"
+      - name: Package
+        shell: bash
+        run: |
+          name=lifex-${{ steps.version.outputs.version }}-${{ matrix.target }}
+          mkdir -p "dist/$name/docs" "dist/$name/examples/wpp2019"
+          exe=target/${{ matrix.target }}/release/lifex
+          if [[ -f "$exe.exe" ]]; then cp "$exe.exe" "dist/$name/"; else cp "$exe" "dist/$name/"; fi
+          cp README.md CHANGELOG.md LICENSE "dist/$name/"
+          cp docs/guide.md docs/formats.md docs/fidelity.md docs/parity-report.md \
+             docs/upstream-issues.md "dist/$name/docs/"
+          cp examples/wpp2019/README.md examples/wpp2019/run.toml examples/wpp2019/e0F.txt \
+             examples/wpp2019/e0M.txt examples/wpp2019/make_example.R "dist/$name/examples/wpp2019/"
+          cd dist
+          if [[ "${{ matrix.target }}" == *windows* ]]; then
+            7z a -tzip "$name.zip" "$name" > /dev/null
+          else
+            tar -czf "$name.tar.gz" "$name"
+          fi
+          rm -r "$name"
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifex-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  collect:
+    name: archives and SHA256SUMS
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum lifex-* > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifex-release
+          path: dist/*
+          if-no-files-found: error
+
+  draft:
+    name: draft release (tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: collect
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lifex-release
+          path: dist
+      - name: The notes, from CHANGELOG.md
+        run: |
+          version=${GITHUB_REF#refs/tags/v}
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: A draft release (published by hand)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF#refs/tags/}" --draft --verify-tag \
+            --title "lifex ${GITHUB_REF#refs/tags/v}" --notes-file notes.md dist/*

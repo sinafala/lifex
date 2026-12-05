@@ -1,6 +1,8 @@
-//! `lifex mortcast DIR`: MortCast 2.8-0's coherent rotated Lee-Carter schedules for MDMx's work
-//! folder, as `R/mortcast_schedules.R` makes them (`lileecarter.estimate(mxM, mxF, nx = 1,
-//! ax.index = ncol(mx))`, then `mortcast(e0m, e0f, lc, rotate)` with MortCast's other defaults).
+//! `lifex mortcast DIR`: MortCast 2.8-0's coherent rotated Lee-Carter schedules for a work folder
+//! in MDMx's layout: `lileecarter.estimate(mxM, mxF, nx = 1, ax.index)`, then
+//! `mortcast(e0m, e0f, lc, rotate)` with MortCast's other defaults.  By default a_x is MortCast's
+//! own (the mean over every year); `--profile mdmx` (or `--fix mortcast_ax=last`) takes it from
+//! the last year, as MDMx's `R/mortcast_schedules.R` does (`ax.index = ncol(mx)`).
 //!
 //! Reads `rates.csv` and `e0.csv` (and `settings.json`'s `rotate` unless `--rotate` is given);
 //! writes `mx.csv`, `failures.csv` and `warnings.csv` (a `message` column, as the R script
@@ -52,10 +54,13 @@ pub struct MortcastArgs {
     /// default).
     #[arg(long)]
     pub rotate: Option<bool>,
-    #[arg(long, value_enum, default_value_t = AxIndexArg::Last)]
-    pub ax_index: AxIndexArg,
-    #[arg(long, value_enum, default_value_t = UnreachableArg::Ceiling)]
-    pub unreachable: UnreachableArg,
+    /// a_x (default: MortCast's mean, or the fixes' choice).
+    #[arg(long, value_enum)]
+    pub ax_index: Option<AxIndexArg>,
+    /// A target e0 the schedule cannot reach (default: MortCast's ceiling, or the fixes' choice).
+    #[arg(long, value_enum)]
+    pub unreachable: Option<UnreachableArg>,
+    /// The rule for a_0 in MortCast's life table.
     #[arg(long, value_enum, default_value_t = A0Arg::Ak)]
     pub a0rule: A0Arg,
     /// Male rates at least the female ones at every age (MortCast's constrain.all.ages).
@@ -64,6 +69,12 @@ pub struct MortcastArgs {
     /// Where to write (default: the work folder).
     #[arg(long)]
     pub out: Option<PathBuf>,
+    /// A set of fixes (mdmx: a_x from the last year).
+    #[arg(long)]
+    pub profile: Option<String>,
+    /// A fix, NAME[=VALUE] (mortcast_ax, mortcast_unreachable); repeatable.
+    #[arg(long = "fix", value_name = "NAME[=VALUE]")]
+    pub fixes: Vec<String>,
 }
 
 /// settings.json's "rotate", read as R's `isTRUE(cfg$rotate)`.
@@ -96,6 +107,13 @@ pub fn run(a: MortcastArgs) -> Res<()> {
         Some(r) => r,
         None => settings_rotate(&a.dir)?.unwrap_or(true),
     };
+    let mut fixes = match &a.profile {
+        Some(p) => crate::fixes::Fixes::profile(p)?,
+        None => crate::fixes::Fixes::default(),
+    };
+    for f in &a.fixes {
+        fixes.set_arg(f)?;
+    }
     let opts = MortcastOptions {
         rotate,
         a0rule: match a.a0rule {
@@ -104,15 +122,17 @@ pub fn run(a: MortcastArgs) -> Res<()> {
         },
         constrain_all_ages: a.constrain_all_ages,
         unreachable: match a.unreachable {
-            UnreachableArg::Ceiling => UnreachableTarget::Ceiling,
-            UnreachableArg::Report => UnreachableTarget::Report,
-            UnreachableArg::Error => UnreachableTarget::Error,
+            Some(UnreachableArg::Ceiling) => UnreachableTarget::Ceiling,
+            Some(UnreachableArg::Report) => UnreachableTarget::Report,
+            Some(UnreachableArg::Error) => UnreachableTarget::Error,
+            None => fixes.unreachable(),
         },
         ..Default::default()
     };
     let ax_index = match a.ax_index {
-        AxIndexArg::Last => AxIndex::Last,
-        AxIndexArg::Mean => AxIndex::All,
+        Some(AxIndexArg::Last) => AxIndex::Last,
+        Some(AxIndexArg::Mean) => AxIndex::All,
+        None => fixes.ax_index(),
     };
     let t0 = std::time::Instant::now();
     let result: Res<(Vec<lifex_io::MortcastPopulation>, Vec<Mortcast>)> = (|| {
@@ -227,10 +247,12 @@ pub fn schedules_after_forecast(
     run(MortcastArgs {
         dir: dir.clone(),
         rotate: Some(true),
-        ax_index: AxIndexArg::Last,
-        unreachable: UnreachableArg::Ceiling,
+        ax_index: Some(AxIndexArg::Last),
+        unreachable: Some(UnreachableArg::Ceiling),
         a0rule: A0Arg::Ak,
         constrain_all_ages: false,
         out: None,
+        profile: None,
+        fixes: Vec::new(),
     })
 }

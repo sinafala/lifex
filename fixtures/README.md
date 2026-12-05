@@ -74,6 +74,17 @@ R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_settings.R
 
 It uses only the synthetic e0 file above and synthetic supplemental values made with a fixed seed.
 
+The fixtures of the lifex program's own behaviour where bayesLife defines the answer
+(`cli_*.csv`: include code 3 with and without `include.hiv.countries` and the populations
+`run.e0.mcmc.extra` processes; `e0.predict`'s quantiles, means and standard deviations;
+`run.e0.mcmc.extra`'s choice of posterior draws) come from `make_fixtures_cli.R` (R 4.5.3,
+bayesLife 5.3-1, bayesTFR 7.4-5; session in `sessionInfo_cli.txt`), run the same way, on the
+synthetic file only:
+
+```
+R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_cli.R
+```
+
 No data from the Human Mortality Database, from MDMx's data folders or from UNAIDS are used.
 
 ## The files

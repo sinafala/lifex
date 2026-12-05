@@ -22,6 +22,16 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 
 ## Next
 
+* **Phase 1.2 to 1.4 built on branch `phase-1-cli`** (worktree `../lifex-cli`, 5 December; the plan,
+  section 7, after the phase table): the program's commands, TOML settings, run folder, fixes and
+  `lifex check`; the guide, formats, fidelity notes and changelog; version 0.1.0 and the release
+  workflow (a draft release only on a tag; `release-check/<name>` rehearses it). Not merged, no tag,
+  no release. Left for the gate: the independent check of the guide (`docs/brief-independent-check.md`,
+  for the coordinator to run), then the merge (Sam's word), then a tag and the draft release (Sam's
+  word). CI is green on macOS, Linux and Windows at `443ec40` (run 47573369703), and the release
+  rehearsal (branch `release-check/phase-1-cli`, run 47573371575) built, tested and packaged all four
+  targets; its archives are that run's artifact `lifex-release`. R fixtures of this phase: `fixtures/make_fixtures_cli.R` (a private library with bayesLife
+  5.3-1 from the CRAN tarballs in MDMx's `work/rust-scoping/src/`).
 * Packaging lifex (`docs/plan-packaging.md`). **Phase 1.1 is done and merged into `main`** (5 December):
   options and per-country bounds from settings, supplemental rows in the prepared data, constant variance in the
   trajectories, the model from parts and one country's trajectories, tested against R on synthetic data
