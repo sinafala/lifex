@@ -120,3 +120,4 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `settings_cv_predict.csv`, `settings_cv_predict_reconstructed.csv` | `e0.predict(seed = 9)` from case C's chain: every trajectory and the reconstructed medians |
 | `settings_suppl_e0.csv` | Case S's synthetic supplemental table (1880-1899), in the e0 file's layout |
 | `settings_extra_overwrites.csv`, `settings_extra_chain.csv` | Case X: the world fit's and `run.e0.mcmc.extra`'s overwrites; both chains' world draws and the draws of the populations the extra step processes (90003, 90007, 90005) |
+| `r_random_seed.csv` | R's `.Random.seed` after `set.seed(42)`, after 1,000 uniform and 7 normal draws, and the 5 uniform draws that follow (`make_fixtures_rseed.R`; no data): lifexR passes R's generator to lifex and back in this form |
