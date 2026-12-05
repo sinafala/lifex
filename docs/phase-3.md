@@ -37,12 +37,78 @@ written by `fixtures/make_fixtures_rseed.R`); every earlier test passes unchange
 
 ## Acceptance (plan, section 6)
 
-ACCEPTANCE
+| Criterion (section 6) | How | Result |
+|---|---|---|
+| bayesLife's documented examples run through lifexR | `tests/testthat/test-examples.R`: the examples of all 29 help pages with examples (`tools/extract_examples.R`, `\dontrun` included), each in its own R process | the 8 that call lifexR's functions (all on the five-year default) stop with the annual-only message as written and run with `annual = TRUE` added (the two that compute on bayesLife's bundled five-year run use a short annual run instead); the other 21 do with lifexR attached exactly what they do with bayesLife alone |
+| bayesLife's own tests | `bayesLife-tests-annual.R`, `test-bayesLife-tests.R`: `test.run.annual.simulation` unchanged; `test.estimate.mcmc`, `test.run.mcmc.simulation.auto`, `test.estimate.mcmc.with.overwrites`, `test.imputation`, `test.reproduce.simulation` in annual versions, each change marked | each passes under bayesLife itself and through lifexR (lifexR: 0.6 to 18 s each; bayesLife: 2 to 58 s) |
+| Readers, plots, tables | `test-readers.R`: every class (ii) and (i-b) function on a lifexR run, and on bayesLife's own run of the same settings | each does the same on both (succeeds, or fails with the same message: `compute.residuals` fails on any annual run with missing e0, `e0.map` and `e0.map.gvis` need rworldmap and googleVis, which are not installed); the plots, `*.plot.all`, converters, stores, median adjustments and annual subnational projections succeed |
+| Same seed, same results (`rng = "R"`, sequential) | `test-replay.R`: bayesLife and lifexR each in its own R process, seed 17: 2 chains of 30 iterations (thin 3), `run.e0.mcmc.extra` (900, 908), `e0.predict` with the male projection (12 trajectories), `continue.e0.mcmc` | **every file identical**: all text files (traces, ASCII trajectories, summaries) byte for byte, every `.rda` object identical but for the folders' paths (Apple Silicon) |
+| Within R's seed-to-seed spread (`rng = "lifex"`) | `bench/lifexR_spread.sh`: three bayesLife and three lifexR runs of wpp2019 annual, compared pairwise | SPREAD |
+| Speed | `bench/lifexR_speed.R` | below |
+| CI | `.github/workflows/lifexR.yml` (macOS, Apple Silicon, R 4.5.3) | CI |
+| `R CMD check` | the source package, built offline from a fresh `CARGO_HOME` | tests OK; 1 NOTE (bayesLife's and bayesTFR's internals called with `:::`, most of them inside bayesLife's own copied code); 1 WARNING (`_abort` in the compiled code, from Rust's standard library; for CRAN later) |
+| Data | | only bayesLife's bundled `wpp2019`, its bundled templates and synthetic data |
+
+Also tested (`test-api.R`): the seven functions have bayesLife's formals; a lifexR run has
+bayesLife's default sampler in its meta and options after the call, also after an error inside the
+sampler; bayesLife continues a lifexR run and lifexR a bayesLife run; `engine = "bayesLife"`; the
+version check; the fallback rule (with the results bayesLife's own); snowFT's arguments ignored with
+a message; `rng = "R"` refused with `parallel = TRUE`; the gap model's estimates identical to
+bayesLife's.  `test-fixes.R`: `lower_bound` bounds every projected year (the imputed ones too) and
+is recorded in lifexR.json; `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` change
+what they name; with no fix the estimates are bayesLife's.
 
 ## Speed
 
-SPEED
+`bench/lifexR_speed.R` on this Mac (M1 Max), wpp2019, annual model, 180 estimation countries;
+every engine on its own run with the same settings, the projections on the same chains (a lifexR
+run of 3 x 20,000 iterations):
+
+| Step | bayesLife | lifexR, 1 thread | lifexR, 4 threads | lifexR, `rng = "R"` |
+|---|---|---|---|---|
+| `run.e0.mcmc`, 3 chains x 2,000 iterations, thin 10 | 380 s | 16.0 s (23.7x) | 6.3 s (60x) | 67 s (5.7x) |
+| the same, per chain of 160,000 iterations | 2.81 h | 0.12 h | 0.05 h | 0.50 h |
+| `run.e0.mcmc.extra` (900, 908) | 0.49 s | 0.13 s | 0.11 s | 0.16 s |
+| `e0.predict`, 2,000 trajectories to 2100, female | 982 s | 27.9 s (35x) | | 27.5 s (36x) |
+| `e0.jmale.predict` (its default `save.as.ascii = 1000`) | 328 s | 155 s (2.1x) | | 160 s (2.1x) |
+
+What stays in R (the plan's R-overhead risk), from lifexR.json's split of each chain and from
+`Rprof`:
+
+* **The MCMC:** bayesLife's storage of the draws takes 1.0 s of the 15.5 s that the sampler took
+  for 600 stored draws (thin 10), and 9.6 s of 58.8 s for 6,000 (about 1.6 ms per stored draw for
+  180 countries): 6 to 16 % of the time at one to four threads.  The plan's estimate of about 30 s
+  per chain of 160,000 iterations holds (16,000 draws x 1.6 ms = 26 s against lifex's 131 s on
+  four threads), so on four threads lifexR's MCMC is about 60 times bayesLife's (60x measured at
+  2,000 iterations, 64x extrapolated to 160,000), below the CLI's 76.
+* **The male projection:** 87.5 % of lifexR's 153 s is bayesTFR's `do.convert.trajectories`
+  (`store.traj.ascii`, which grows a table with `rbind` in a loop) writing 1,000 ASCII trajectories
+  per country, the default of `e0.jmale.predict`; bayesLife spends the same.  lifex's part is 1.9 s.
+  Without the conversion (`save.as.ascii = 0`, as `e0.predict` calls it) the male step is about
+  19 s against bayesLife's 194 s (10x).  A faster `store.traj.ascii` in bayesTFR would help bayesLife's
+  users as much as lifexR's (a candidate for the list of section 8).
+* **The female projection:** lifexR's 28 s are bayesLife's own setup, quantiles and files.
 
 ## Found on the way
 
-FOUND
+* **lifex-core's projection and R differ in one case (a method question, below).**  When a
+  trajectory falls below e0 0 at the second-to-last projected year, R's
+  `generate.e0.trajectory` returns NaN for the last year with the warning "NAs produced" (the
+  spread look-up gives NA, `rnorm` returns NaN, and no later step calls the compiled `g.dl6`),
+  and `e0.predict` goes on, its quantiles ignoring the NaN; lifex stops the prediction with an
+  error, as R does when the trajectory falls below 0 earlier.  Checked with R's generator (seed 10
+  of a search, `x = (10, 40, 10, 20, 0.2, 0.05)`, `l.start = 1`, `kap = 3`, 4 years): R gives
+  `1.05 0.64 -2.47 NaN`, lifex an error.  It predates lifexR (`projection::generate_trajectory`
+  looks the spread up before each step) and shows only where bayesLife issue #9 bites.
+* **bayesLife 5.3-1 cannot merge a user's e0 file with WPP's data in an annual run.**  bayesTFR's
+  `get.observed.time.matrix.and.regions` stops with "missing value where TRUE/FALSE needed" for
+  bayesLife's five-year template, for a file of `last.observed` only and for an annual file alike
+  (`run.e0.mcmc(annual = TRUE, my.e0.file = ...)` with WPP's data, `run.e0.mcmc.extra(my.e0.file
+  = ...)`, `e0.predict.extra(my.e0.file = ...)` for a male file).  An annual run from user files
+  alone (`use.wpp.data = FALSE`, MDMx's way) works.  bayesLife's own tests of these cases are
+  five-year only; lifexR fails as bayesLife does.  Not reported upstream.
+* **bayesLife's `compute.residuals` fails on an annual run with missing e0** (here the aggregates
+  900 and 908): `g.dl6` is called on NA.  lifexR's runs behave the same.
+* **bayesTFR's `store.traj.ascii` dominates the male projection's time** (above).
+* **Two runs of bayesLife in one R session differ in their meta** (bayesLife #18: the first run's
+  starting values stay in the options), so the same-seed test runs each engine in its own process.

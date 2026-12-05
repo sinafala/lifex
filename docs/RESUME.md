@@ -28,6 +28,16 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   (`fixtures/make_fixtures_settings.R`, run with bayesLife in a private library). What it delivered and the API
   phases 1.2 and 3 build on: the plan, section 7, after the phase table. Next: phase 1.2 (the commands and the
   TOML file) and phase 3 (lifexR), side by side.
+* **Phase 3, lifexR 0.1, is done on branch `phase-3-lifexr`** (5 December; pushed for CI, not merged; record
+  `docs/phase-3.md`). `r/lifexR/` masks bayesLife's seven compute functions; bayesLife's own R code does the inputs
+  and outputs, lifex the loops. Acceptance: bayesLife's examples and run tests (annual versions) pass through
+  lifexR; every reader, plot and table does on lifexR's runs what it does on bayesLife's; with `rng = "R"` a
+  sequential run is bayesLife's for the same seed, every file. Speed on wpp2019 annual: MCMC 24x bayesLife on one
+  thread, 60x on four; the female projection 35x; the male projection 2.1x (bayesTFR's ASCII conversion is 87 % of
+  it). The development library is `~/Library/R/lifexR-dev/4.5` (bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019 1.1-1 from
+  CRAN's tarballs, and lifexR); build with `bash r/lifexR/tools/build-source.sh <out> --binary`. For Sam: the
+  projection's edge case (lifex errors where R gives NaN in the last year; `docs/phase-3.md`, "Found on the way").
+  Core changes are additive (listed there). Next: phase 4 (for Hana) after Sam's review and the merge.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their

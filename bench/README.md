@@ -18,6 +18,8 @@ public test set and can be used anywhere.
 | `r_mortcast_17.R` | The same MortCast calls as MDMx's script, writing the rates at 17 significant digits (MDMx's `fwrite` writes 15) |
 | `compare_mortcast.py` | Compares lifex's `mx.csv` with R's in every run folder: largest differences, rates beyond 1e-12, rates equal at R's 15 digits and bit-identical to R's full precision (`mortcast_parity.csv`) |
 | `parity_zstats.R` | Compares lifex's chains with R's stored chains: means, sds and quantiles of every world and country parameter, by z-statistics with Monte Carlo standard errors from coda's effective sample sizes |
+| `lifexR_speed.R` | Times bayesLife and lifexR (lifex's streams on one and four threads; R's random numbers) step by step on wpp2019, annual model: the MCMC, the added aggregates, the female and male projections (the performance report's table; needs R with bayesLife 5.3-1 and lifexR) |
+| `lifexR_spread.sh`, `lifexR_spread.R`, `lifexR_spread_compare.R` | Three bayesLife runs and three lifexR runs of wpp2019 annual with different seeds, forecast, and compared pairwise as R is compared with itself (plan, section 6) |
 | `kblock_runs.R`, `r_replay_run.R` | R's chains for the k-block question and for lifex's replay mode (`lifex replay`) |
 | `r_gap_estimates.R` | R's gap-model estimates of a run (with MDMx's patches where its driver applies them) |
 | `compare_forecasts.R` | Compares two `forecasts.csv` quantile by quantile (R's 15 digits) |
