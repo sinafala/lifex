@@ -19,7 +19,7 @@ Description: Runs scripts written for the annual model of 'bayesLife' 5.3-1
 License: GPL-3
 Depends: R (>= 4.5.0), bayesLife (>= 5.3-1)
 Imports: bayesTFR, stats, utils
-Suggests: testthat (>= 3.0.0), wpp2019, knitr, rmarkdown
+Suggests: testthat (>= 3.0.0), withr, callr, wpp2019, ggplot2, knitr, rmarkdown
 SystemRequirements: Cargo (Rust's package manager), rustc
 Encoding: UTF-8
 Config/testthat/edition: 3

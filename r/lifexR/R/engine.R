@@ -69,9 +69,12 @@ lifexR.options <- function(...) {
 
 .lx_tested <- c(bayesLife = "5.3.1", bayesTFR = "7.4.5")
 
+.lx_installed_versions <- function()
+    vapply(names(.lx_tested), function(p) as.character(utils::packageVersion(p)), "")
+
 .lx_check_version <- function(fun) {
     if (isTRUE(.lx_opt("allow.untested"))) return(invisible())
-    have <- vapply(names(.lx_tested), function(p) as.character(utils::packageVersion(p)), "")
+    have <- .lx_installed_versions()
     if (any(have != .lx_tested))
         stop(sprintf(paste0(
             "lifexR %s was tested with bayesLife 5.3-1 and bayesTFR 7.4-5; bayesLife %s and ",

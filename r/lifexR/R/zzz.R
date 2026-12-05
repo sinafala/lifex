@@ -32,8 +32,7 @@
         "It uses bayesLife's own R code for its inputs and outputs and lifex, an independent port\n",
         "to Rust, for the computing. Please report problems with lifexR to lifex, not to\n",
         "bayesLife's authors.")
-    have <- c(bayesLife = as.character(utils::packageVersion("bayesLife")),
-              bayesTFR = as.character(utils::packageVersion("bayesTFR")))
+    have <- .lx_installed_versions()
     if (any(have != .lx_tested))
         packageStartupMessage("lifexR was tested with bayesLife 5.3-1 and bayesTFR 7.4-5; ",
                               "bayesLife ", have[1], " and bayesTFR ", have[2], " are installed ",
