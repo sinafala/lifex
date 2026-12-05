@@ -28,3 +28,18 @@ tab[5:7] <- round(tab[5:7], 4)
 utils::write.csv(tab, file.path(out, "compare.csv"), row.names = FALSE)
 print(tab, row.names = FALSE)
 for (r in runs) cat(readLines(file.path(out, r, "time.txt")), "\n")
+
+# Bias: the mean signed difference of the median, lifexR minus bayesLife, over the 9 cross pairs,
+# beside the spread of the same between bayesLife's runs.
+med <- lapply(q, function(d) d[d$quantile == 0.5, ])
+cross <- list()
+for (a in grep("^bayesLife", runs, value = TRUE)) for (b in grep("^lifex", runs, value = TRUE)) {
+    x <- med[[a]]; y <- med[[b]]
+    cross[[length(cross) + 1]] <- data.frame(sex = x$sex, band = band(x$year), d = y$e0 - x$e0)
+}
+if (length(cross) > 0) {
+    cr <- do.call(rbind, cross)
+    bias <- stats::aggregate(d ~ sex + band, cr, function(v) round(c(mean = mean(v), sd = stats::sd(v)), 4))
+    cat("\nlifexR minus bayesLife, median e0 (mean and sd over countries, years and the 9 pairs):\n")
+    print(do.call(data.frame, bias), row.names = FALSE)
+}

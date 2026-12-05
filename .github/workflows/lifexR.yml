@@ -42,6 +42,11 @@ jobs:
             R CMD INSTALL -l "$R_LIBS_USER" "$1.tar.gz"
           done
           Rscript -e 'stopifnot(packageVersion("bayesLife") == "5.3.1", packageVersion("bayesTFR") == "7.4.5")'
+      - name: Format and lint lifexR's crate (not in the workspace, whose CI has no R)
+        working-directory: r/lifexR/src/rust
+        run: |
+          cargo fmt --check
+          cargo clippy --release -- -D warnings
       - name: Source package
         run: bash r/lifexR/tools/build-source.sh dist
       - name: R CMD check
