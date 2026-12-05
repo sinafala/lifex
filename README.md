@@ -105,9 +105,24 @@ MortCast 2.8-0 as published on CRAN, function by function; each Rust function na
 function it mirrors. The normal distribution and density functions are ported from R 4.5.3's
 `nmath` library (R Core Team, GPL ≥ 2), so that the deterministic parts agree with R to rounding.
 
+## Authors and contributors
+
+| Person | Roles | Affiliation, ORCID, contact |
+|---|---|---|
+| Samuel J. Clark | author, maintainer, copyright holder (aut, cre, cph) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
+| Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of the bayesLife code lifex ports (cph); not involved in lifex | the authors of bayesLife 5.3-1 |
+| Hana Sevcikova, Nan Li, Patrick Gerland | copyright holders of the MortCast code lifex ports (cph); not involved in lifex | the authors of MortCast 2.8-0 |
+
+The roles are R's (aut, cre, cph). The names are as the packages' DESCRIPTION files give them.
+How to cite lifex: `CITATION.cff`.
+
+Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
+decision is the author's, and the author reviewed everything it produced.
+
 ## Licence
 
-GPL-3 (see `LICENSE`). lifex is a translation of GPL-3 code, so it is GPL-3 too. The spread table
+GPL-3 (see `LICENSE`); the copyright notice and the authors of the code lifex derives from are in
+`NOTICE`. lifex is a translation of GPL-3 code, so it is GPL-3 too. The spread table
 in `crates/core/data/loess_sd.csv` is bayesLife's `loess_sd` data set (GPL-3). The test fixtures in
 `fixtures/` and the example in `examples/wpp2019/` hold values computed by the R packages from the
 `wpp2019` data package (United Nations Population Division, *World Population Prospects 2019*),

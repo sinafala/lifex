@@ -113,6 +113,19 @@ edit that no longer applies, so a new bayesLife release shows what to review.
 The examples and the same-seed comparison run when `NOT_CRAN=true` (as in CI; `R CMD check`
 without it skips them), and `LIFEXR_LONG_TESTS=true` adds the longer checks.
 
+## Authors and contributors
+
+| Person | Roles | Affiliation, ORCID, contact |
+|---|---|---|
+| Samuel J. Clark | author, maintainer (aut, cre) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
+| Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of bayesLife's R code that lifexR copies (cph); not involved in lifexR | the authors of bayesLife 5.3-1 |
+
+The roles are R's (aut, cre, cph), as in the DESCRIPTION file; the names are as bayesLife's
+DESCRIPTION gives them.
+
+Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
+decision is the author's, and the author reviewed everything it produced.
+
 ## Licence and credit
 
 GPL-3. The R code in `R/bayesLife-copies.R` and the examples in `tests/testthat/examples-bayesLife/`

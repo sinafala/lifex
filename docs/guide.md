@@ -61,8 +61,8 @@ Each release has an archive per system on the repository's releases page:
 | Windows 10 or later, x86_64 | `x86_64-pc-windows-msvc` |
 
 Each archive holds the program (`lifex`, or `lifex.exe`), this guide and the other documents, the
-licence, the changelog and the `examples/` folder. Unpack it and run the program from a
-terminal:
+licence and copyright notice (`LICENSE`, `NOTICE`), how to cite lifex (`CITATION.cff`), the
+changelog and the `examples/` folder. Unpack it and run the program from a terminal:
 
 ```sh
 tar -xzf lifex-0.1.0-aarch64-apple-darwin.tar.gz

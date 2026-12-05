@@ -20,6 +20,12 @@ script, what changes and what does not.
 uses bayesLife's own R code for its inputs and outputs and lifex for the computing.  Please report
 problems with lifexR to lifex, not to bayesLife's authors.
 
+lifexR is by Samuel J. Clark (author and maintainer; Department of Sociology, The Ohio State
+University; ORCID 0000-0002-4929-6231; work@samclark.net).  The bayesLife code it copies is by
+Hana Sevcikova, Adrian Raftery and Jennifer Chunn (copyright holders, not involved in lifexR).
+Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
+decision is the author's, and the author reviewed everything it produced.
+
 ## Switching a script
 
 Replace `library(bayesLife)` with `library(lifexR)`, and add `annual = TRUE` to `run.e0.mcmc()`

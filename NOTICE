@@ -1,0 +1,15 @@
+lifex
+Copyright (C) 2026 Samuel J. Clark (https://samclark.net; ORCID 0000-0002-4929-6231)
+Contact: work@samclark.net
+
+lifex is a port to Rust of the R packages bayesLife and MortCast. Their authors, named as in
+the packages' DESCRIPTION files, hold the copyright of the code from which lifex derives, and
+are not involved in lifex:
+
+  bayesLife 5.3-1: Hana Sevcikova, Adrian Raftery, Jennifer Chunn
+  MortCast 2.8-0:  Hana Sevcikova, Nan Li, Patrick Gerland
+
+lifex is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License, version 3, as published by the Free Software Foundation (the file
+LICENSE). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

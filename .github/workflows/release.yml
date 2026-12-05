@@ -90,7 +90,7 @@ jobs:
           mkdir -p "dist/$name/docs" "dist/$name/examples/wpp2019"
           exe=target/${{ matrix.target }}/release/lifex
           if [[ -f "$exe.exe" ]]; then cp "$exe.exe" "dist/$name/"; else cp "$exe" "dist/$name/"; fi
-          cp README.md CHANGELOG.md LICENSE "dist/$name/"
+          cp README.md CHANGELOG.md LICENSE NOTICE CITATION.cff "dist/$name/"
           cp docs/guide.md docs/formats.md docs/fidelity.md docs/parity-report.md \
              docs/upstream-issues.md "dist/$name/docs/"
           cp examples/wpp2019/README.md examples/wpp2019/run.toml examples/wpp2019/e0F.txt \

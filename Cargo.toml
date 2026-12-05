@@ -8,7 +8,7 @@ edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-only"
 repository = "https://github.com/sinafala/lifex"
-authors = ["Samuel J. Clark"]
+authors = ["Samuel J. Clark <work@samclark.net>"]
 publish = false
 
 [workspace.dependencies]

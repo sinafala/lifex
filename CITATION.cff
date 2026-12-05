@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: >-
+  If you use lifex, please cite it as below, together with bayesLife and MortCast, whose models
+  it ports. Developed with the assistance of Claude (Anthropic) as a research assistant; every
+  scientific decision is the author's.
+title: "lifex: bayesLife's annual model of life expectancy, its gap model and MortCast's mortcast(), ported to Rust"
+type: software
+version: 0.1.0
+license: GPL-3.0-only
+repository-code: "https://github.com/sinafala/lifex"
+authors:
+  - family-names: Clark
+    given-names: Samuel J.
+    email: work@samclark.net
+    affiliation: "Department of Sociology, The Ohio State University"
+    orcid: "https://orcid.org/0000-0002-4929-6231"
+references:
+  - type: software
+    title: "bayesLife: Bayesian Projection of Life Expectancy"
+    version: 5.3-1
+    authors:
+      - family-names: Sevcikova
+        given-names: Hana
+      - family-names: Raftery
+        given-names: Adrian
+      - family-names: Chunn
+        given-names: Jennifer
+    license: GPL-3.0-only
+    url: "https://CRAN.R-project.org/package=bayesLife"
+    notes: "The software lifex ports: its annual life-expectancy model and gap model."
+  - type: software
+    title: "MortCast: Estimation and Projection of Age-Specific Mortality Rates"
+    version: 2.8-0
+    authors:
+      - family-names: Sevcikova
+        given-names: Hana
+      - family-names: Li
+        given-names: Nan
+      - family-names: Gerland
+        given-names: Patrick
+    license: GPL-2.0-or-later
+    url: "https://CRAN.R-project.org/package=MortCast"
+    notes: "The software lifex ports: its mortcast() and life tables."
