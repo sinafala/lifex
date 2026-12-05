@@ -1,45 +1,58 @@
-# Where to resume (4 December 2026, afternoon)
+# Where to resume (5 December 2026)
 
-Everything is committed on `main`; the commits of 4 December afternoon are not pushed (CI was
-green on macOS, Linux and Windows at `02da430`). The `mortcast` branch is merged (its worktree
-removed, the branch kept). Nothing runs on the M1.
+Everything is committed on `main` (not pushed: pushed after review). The parity testing is finished:
+`docs/parity-report.md` section 9 gives the evaluation's scores from lifex's forecasts and the stop rule's verdict.
+**Verdict: lifex passes.** Nothing in its forecasts or scores differs from R by more than R differs from itself
+without a match in R's own runs; three findings beyond a single R rerun are each matched (section 9.6).
+
+Still running when this was committed (not needed for the verdict): R's seed + 4 rerun of US `full-1990` on the
+M4 (`~/lifex-yardstick/usa1990-s4`, in its third convergence loop, its k block stuck: section 9.4), and on the M1
+the waiting script `MDMx/work/lifex/scores/lane_usa1990.sh` (log `scores/logs/lane-usa1990.log`), which collects
+R's seed + 2 to + 5 reruns when that run ends (`~/lifex-yardstick/usa1990-ALL-DONE`) and scores each; then
+`python scores/f1990_summary.py scores` (MDMx's Python) prints the row for section 9.4's table. To drop it instead:
+kill the script and the M4 job (`ssh m4`, `pkill -f usa1990`).
 
 ## Done
 
-* R's `nlm`, `lgammafn` and LINPACK least squares: the gap model is bit-identical to R.
-* MortCast 2.8-0 and the Raftery-Lewis diagnostic (from the `mortcast` branch); `run-job` reports
-  Raftery-Lewis as MDMx does and, with `--rates`, writes MortCast's schedules.
-* `docs/parity-report.md`: exact pieces; forecasts from R's chains exact on 48 HMD, 6 US and all
-  11 distinct WPP runs (of 14: three are copies); MortCast exact on 48 HMD and 14 WPP runs;
-  Raftery-Lewis equal to R's last check on 65 runs; lifex's own runs against R and against R's
-  reruns (8 HMD, all 6 US); the e0 errors; speed.
-* `bench/r_gap_estimates.R` applies MDMx's whole gap-patch rule (BL-5 and BL-19), so R's gap
-  estimates of WPP `win-2005` and `win-2010` no longer fail (their chains copied from the M4 to
-  `MDMx/work/lifex/r-chains-wpp`); `lifex forecast-from-r` writes the reference year it used to
-  `gap.csv` (it wrote 1953 in those two runs); `bench/summarise_native.py` reads lifex's run times
-  from the native outputs when summarising R's reruns.
-* `docs/upstream-issues.md` links the issues and comments posted on 4 December.
+* Every deterministic piece of bayesLife 5.3-1, its gap model, MortCast 2.8-0's `mortcast()` and the
+  Raftery-Lewis check is exact (sections 3 and 5); the sampler is R's (section 4).
+* The forecasts from R's chains are exact on all 48 HMD, 6 US and 11 distinct WPP runs (section 5).
+* lifex alone against R and against R's reruns, forecast by forecast: 48 HMD, 6 US and 3 WPP runs; R's
+  reruns of 8 HMD jobs (twice), all 6 US runs and WPP `full-2010` (section 6).
+* The evaluation's scores (section 9): `bench/ch12_scores.py` runs each MDMx book's chapter 12 read only with
+  lifex's forecasts, or R's reruns', in place of R's; it reproduces every published number of the three
+  chapters from R's forecasts; `bench/ch12_compare.py` and `bench/ch12_verdict.py` summarise. Outputs in
+  `MDMx/work/lifex/scores/` (its `README.md`).
 
-## Still running on the M4 (it needs nothing from the M1)
+## Next
 
-* `~/lifex-yardstick/wpp/full-2010`: R's rerun (seed + 1) of WPP `full-2010`, started about 06:40
-  on 4 December with `caffeinate -ims taskpolicy -a`, about 14 hours, so done this evening
-  (`DONE` or `FAILED` in that folder; R's log `run.log` there).
+* Packaging lifex for MDMx's future runs (a docs-only plan is on branch `packaging-plan`, in its own worktree).
+* Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
+  the US book's national runs end to end.
+* If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their
+  last digit (section 9.5).
 
-## To resume (with the M4 reachable)
+## What may be deleted (Sam's rule: testing materials go once tested and summarised)
 
-1. Check: `ssh m4 'ls ~/lifex-yardstick/wpp/full-2010; tail -3 ~/lifex-yardstick/wpp/full-2010/run.log'`.
-2. WPP `full-2010`'s rerun as the yardstick (`<WPP results>` below):
-   `bash bench/collect_reruns.sh <WPP results> lifex-yardstick/wpp <MDMx>/work/lifex/r-reruns-wpp full-2010`
-   (copies its files and chains, about 1.2 GB, some 20 minutes over ssh, and forecasts them with R's seeds, which must equal
-   the rerun's own forecast, and with unrelated seeds), then
-   `bash bench/yardstick_reruns.sh <WPP results> <MDMx>/work/lifex/native-wpp/runs <MDMx>/work/lifex/r-reruns-wpp <MDMx>/work/lifex/yardstick-reruns-wpp`
-   and `python3 -I bench/summarise_native.py <MDMx>/work/lifex/yardstick-reruns-wpp <...>/summary.csv <WPP results> <MDMx>/work/lifex/native-wpp/runs`.
-   Add a WPP rerun table to the report's section 6 (one run, beside the three-run table there) and
-   take the item off sections 1 and 9.
-3. Left after that: the evaluation's scores in full (MDMx's Python; the e0 errors are done), and
-   lifex's own runs of the other eight distinct WPP runs if wanted (section 9).
+Nothing has been deleted. Safe to delete now that sections 6 and 9 are committed:
 
-`<WPP results>` is `MDMx-wpp/work/companion-wpp/bayeslife/chapter-12-input/results`; the US results
-are `MDMx-USA/work/companion-usa/bayeslife/chapter-12-input/results`. Local outputs and their index:
-`MDMx/work/lifex/README.md`.
+* **On the M4, all of `~/lifex-yardstick`** (5.4 GB): R's reruns (8 HMD jobs twice, 6 US runs, US
+  `full-1990` four more times, WPP `full-2010`), the WPP forecast parity, a stale copy of lifex's binary and
+  scripts, the queue scripts and logs. Everything was copied to the M1. (MDMx's own batches there are MDMx's
+  records, not lifex's.)
+* **On the M1, in `MDMx/work/lifex/`:** `scores/scratch/` (8.7 GB, R's MortCast work folders); `replay/`
+  (589 MB) and `parity/` (372 MB, section 4); `mortcast-runjob/` and `mortcast/` (118 MB) and `forecast-from-r/`,
+  `forecast-parity-*` (105 MB, section 5); `prepared-*` (13 MB, section 3); `bench/` (38 MB, section 7);
+  `run-job/` (5 MB, superseded by `native-hmd/`); `yardstick-reruns*`, `logs/`, `chains-local/` (a link),
+  `scores/determinism/`; and the chains of R's reruns, `r-reruns*/*/sims/` and `r-reruns*/*/*/sims/` (3.9 GB).
+* **Keep while the packaging work needs them:** `r-chains/` (4.7 GB) and `r-chains-wpp/` (4.0 GB), R's stored
+  chains (copies of MDMx's batches on the M4), the fixtures of `lifex forecast-from-r`, exact to R's 15 digits;
+  lifex's own runs (`native-hmd/`, `native-usa/`, `native-wpp/`, `scores/lifex-seeds-*`, 80 MB), which
+  `run-job` reproduces byte for byte from the same seed; R's reruns without their chains (their forecasts and
+  run files, a few MB: the R-against-R yardstick, some 60 hours of R to remake).
+* **Keep until Sam has read section 9:** `scores/` but its scratch (about 0.7 GB, mostly per-point frames).
+
+`<WPP results>` is `MDMx-wpp/work/companion-wpp/bayeslife/chapter-12-input/results`; the US results are
+`MDMx-USA/work/companion-usa/bayeslife/chapter-12-input/results`; the HMD's
+`MDMx/work/bayeslife/chapter-12-input/results`. Local outputs and their index: `MDMx/work/lifex/README.md` and
+`MDMx/work/lifex/scores/README.md`.

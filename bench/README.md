@@ -26,10 +26,13 @@ public test set and can be used anywhere.
 | `native_all.sh` | `lifex run-job` on every run of a batch, with R's chains forecast again with other trajectory seeds as a yardstick |
 | `r_rerun_job.sh` | MDMx's own R driver on one job with another seed (run where the batch is), the whole-run R-against-R yardstick |
 | `yardstick_reruns.sh` | lifex, R's rerun and R's same chains against R's stored forecast, on the rerun jobs |
-| `collect_reruns.sh` | Copies R's reruns back from the M4 and forecasts their chains with R's seeds (exactness) and unrelated seeds (the yardstick) |
+| `collect_reruns.sh` | Copies R's reruns back from the M4 and forecasts their chains with R's seeds (exactness) and unrelated seeds (the yardstick); `OFFSET=n` for a rerun made with seed + n |
 | `e0_scores.py` | The e0 errors of R's, lifex's and R's same chains' forecasts against the e0 observed after each origin |
 | `compare_raftery.py` | lifex's Raftery-Lewis on R's chains against the R driver's last check |
 | `summarise_native.py` | Pools the per-run yardsticks into one table, with lifex's and R's loops and run times |
+| `ch12_scores.py` | MDMx's chapter 12 (the forecast evaluation) run cell by cell in a book's own checkout, read only, with the forecasts of named bayesLife runs replaced (lifex's, or R's rerun); every number the chapter reports, the per-point measures of the bayesLife entries and every overall comparison (run with the book's Python) |
+| `ch12_compare.py` | A reference run of `ch12_scores.py` against the book's published numbers, and the variants against the reference |
+| `ch12_verdict.py` | The stop rule on the scores: per run and per job, lifex against R beside R against itself, with a permutation test |
 
 ## Typical use (from the repository root)
 
@@ -57,7 +60,25 @@ W=<MDMx>/work/lifex/mortcast
 (cd <MDMx> && MDMX_PROJECT=companion MDMX_SCRATCH=$W/scratch \
     .venv/bin/python <lifex>/bench/mortcast_inputs.py --out $W/hmd)
 bash bench/mortcast_parity_all.sh $W/hmd <MDMx> 2
+
+# chapter 12's scores with lifex's forecasts (from the book's checkout, with its Python; read only)
+S=<MDMx>/work/lifex/scores
+(cd <MDMx> && MDMX_PROJECT=companion MDMX_SCRATCH=$S/scratch/hmd-reference .venv/bin/python \
+    <lifex>/bench/ch12_scores.py --chapter companion/analysis/12-evaluation.qmd --out $S/hmd/reference \
+    --mode reference --verify-recompute)
+(cd <MDMx> && MDMX_PROJECT=companion MDMX_SCRATCH=$S/scratch/hmd-lifex .venv/bin/python \
+    <lifex>/bench/ch12_scores.py --chapter companion/analysis/12-evaluation.qmd --out $S/hmd/lifex \
+    --mode variant --ref $S/hmd/reference --sub '<native outdir>/{run}/native/forecasts.csv' --runs all)
+<MDMx>/.venv/bin/python bench/ch12_compare.py --published <MDMx>/companion/results/numbers.json \
+    --ref $S/hmd/reference --variant lifex=$S/hmd/lifex --out $S/hmd/compare
+<MDMx>/.venv/bin/python bench/ch12_verdict.py --book $S/hmd --all lifex:rsame \
+    --matched lifex8:rerun8:rsame8 --runs <the rerun jobs>
 ```
+
+`ch12_scores.py` replaces `mdmx.artifacts.stage` with a version that loads a stored step when its
+cache key is the reference run's and otherwise computes it in memory, only for the steps keyed on
+bayesLife's forecasts (MortCast's schedules); every writer of the book (tables, figures, numbers,
+provenance, the store) is disabled. Each run needs its own `MDMX_SCRATCH` (R's work folders).
 
 **Give lifex the file that bayesLife read.** MDMx's runs pass bayesLife a tab-separated file
 written by data.table's `fwrite`, with 15 significant digits. Read from that file, lifex's prepared
