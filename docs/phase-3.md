@@ -132,6 +132,11 @@ What stays in R (the plan's R-overhead risk), from lifexR.json's split of each c
   of a search, `x = (10, 40, 10, 20, 0.2, 0.05)`, `l.start = 1`, `kap = 3`, 4 years): R gives
   `1.05 0.64 -2.47 NaN`, lifex an error.  It predates lifexR (`projection::generate_trajectory`
   looks the spread up before each step) and shows only where bayesLife issue #9 bites.
+  **Resolved after the merge (5 December 2026, Sam's rule: faithful by default):** lifex and
+  lifexR now leave the last year NaN with R's warning, and the male projection stops where
+  bayesLife's does; the error is the fix `stop_negative_e0` (`docs/fidelity.md`, section 2;
+  `tests/testthat/test-negative.R`: with `rng = "R"` every trajectory, summary, warning and the
+  male step's error are bayesLife's).
 * **bayesLife 5.3-1 cannot merge a user's e0 file with WPP's data in an annual run.**  bayesTFR's
   `get.observed.time.matrix.and.regions` stops with "missing value where TRUE/FALSE needed" for
   bayesLife's five-year template, for a file of `last.observed` only and for an annual file alike

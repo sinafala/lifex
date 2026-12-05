@@ -18,9 +18,9 @@ lx_extra_new <- function(e0, dct, loess, n, low, up, opt_names, opt_values, init
 lx_extra_advance <- function(extra, worlds) .Call(wrap__lx_extra_advance, extra, worlds)
 
 lx_trajectories <- function(code, pars, omega, l_start, n_proj, p1, p2, constant_variance,
-                            lower, max_tries, rng, seed, r_seed, stream_id)
+                            lower, max_tries, stop_negative_e0, rng, seed, r_seed, stream_id)
     .Call(wrap__lx_trajectories, code, pars, omega, l_start, n_proj, p1, p2, constant_variance,
-          lower, max_tries, rng, seed, r_seed, stream_id)
+          lower, max_tries, stop_negative_e0, rng, seed, r_seed, stream_id)
 
 lx_tlm <- function(x, y, start_dof) .Call(wrap__lx_tlm, x, y, start_dof)
 

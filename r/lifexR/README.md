@@ -53,7 +53,9 @@ extra file is `lifexR.json`, lifexR's record of what it ran.
   `e0.jmale.estimate` with `estDof.eq1 = FALSE`, other starting values or `constant.gap.eq2 =
   FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`.
 * **Fixes, off by default:** `lifexR.options(fixes = list(...))` with `lower_bound`,
-  `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife issues #9-#11).
+  `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife
+  issues #9-#11).  By default, as in bayesLife, a female trajectory below e0 0 in the year before
+  its last is `NaN` in its last year, with bayesLife's warning "NAs produced".
 
 ## Installing
 

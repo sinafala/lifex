@@ -188,7 +188,9 @@ The gap model's estimates (`e0.jmale.estimate`), as `name,value` rows:
 `quantiles.csv`: `country_code`, `year`, `quantile`, `e0`: bayesLife's 17 quantiles (0, 0.025,
 0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 0.95, 0.975, 1) of each year's
 trajectories, by R's type-7 rule, as `e0.predict` stores them; the years run from the present
-year (where every trajectory starts) to the end year.
+year (where every trajectory starts) to the end year.  NaN trajectory-years (a trajectory below e0
+0 in the year before its last, as in bayesLife) are left out, as `na.rm = TRUE` leaves them out;
+a year with no other value is `NA`.
 
 `mean_sd.csv`: `country_code`, `year`, `mean`, `sd` of each year's trajectories (bayesLife's
 `traj.mean.sd`).
@@ -198,7 +200,8 @@ end before the present year, the projection's medians that fill the years betwee
 (`e0.matrix.reconstructed`).
 
 `trajectories.csv.gz` (with `--trajectories`; gzip-compressed): `country_code`, `year`,
-`trajectory` (1 to the number of trajectories), `e0`.
+`trajectory` (1 to the number of trajectories), `e0` (`NA` where bayesLife's projection gives
+NaN).
 
 ## 3. MDMx's files
 

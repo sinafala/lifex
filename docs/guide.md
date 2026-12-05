@@ -423,7 +423,11 @@ and thinned to `nr_traj` trajectories as bayesLife thins them, each country is p
 last observation, the years between it and the present year are filled by the projection's
 medians, and, with male data, the gap model is estimated (`gap.csv`) and male e0 projected from
 each female trajectory. The command-line values override `[predict]`. `--trajectories` also
-writes every trajectory (large: countries x years x trajectories values per sex).
+writes every trajectory (large: countries x years x trajectories values per sex). As in
+bayesLife, a trajectory that falls below e0 0 in the year before its last is `NA` (NaN) in its
+last year: lifex warns "NAs produced", counts such years in the manifest
+(`nan_trajectory_years`) and leaves them out of the summaries, and the male projection stops at
+them, as bayesLife's does (section 13).
 
 **`lifex gap estimate --run DIR`** estimates the gap model alone; **`lifex gap predict --run DIR
 [--seed S]`** projects male e0 from the female trajectories a `predict --trajectories` kept, with
@@ -474,7 +478,8 @@ tied to the issue reported upstream:
 
 | Fix | What it changes | Issue |
 |---|---|---|
-| `lower_bound=VALUE[:TRIES]` | a projected female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then set to VALUE (bayesLife stops the prediction when a trajectory falls below 0) | bayesLife #9 |
+| `lower_bound=VALUE[:TRIES]` | a projected female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then set to VALUE (bayesLife stops the prediction when a trajectory falls below 0, or leaves the last year NaN when it falls below 0 the year before) | bayesLife #9 |
+| `stop_negative_e0` | a trajectory below 0 in the year before its last stops the prediction, rather than leaving its last year NaN as bayesLife does | bayesLife #9 |
 | `gap_ref_year=YEAR` or `=mdmx` | the gap model's covariate year when the data begin after 1953 or end before it (`mdmx`: MDMx's rule) | bayesLife #10 |
 | `gap_min_e0d75=N` or `=mdmx` | equation 1 without its (e0F - 75)+ term when fewer than N population-years have it | bayesLife #11 |
 | `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma when the data cannot estimate it (default value bayesLife's annual 0.3429213) | bayesLife #11 |
@@ -545,6 +550,12 @@ scripts keep working.
   (each chain needs some 600 draws after burn-in and thinning); lower `--thin` or run longer.
 * **"a trajectory reached e0 ..., outside the spread table"**: bayesLife stops here too (bayesLife
   issue #9); the fix `lower_bound` keeps trajectories above a bound.
+* **"NAs produced"**, and then **"female e0 is NaN in population ..."** from the male projection:
+  some trajectories fell below e0 0 in the year before the last projected year, which bayesLife
+  leaves NaN in the last year (its male projection then stops with "missing value where
+  TRUE/FALSE needed"). The female prediction is written; `--no-male` predicts without the male
+  projection, the fix `lower_bound` keeps trajectories above a bound, and `stop_negative_e0`
+  stops at once instead.
 * **"the gap model's covariate year ... is not in the data"** or **"equation 1 cannot be
   fitted"**: bayesLife issues #10 and #11; see the fixes `gap_ref_year` and `gap_min_e0d75`, or
   predict with `--no-male`.

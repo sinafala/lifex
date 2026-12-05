@@ -40,9 +40,9 @@ struct Cli {
 /// The fixes a command on an existing run takes.
 #[derive(Args, Clone, Default)]
 struct FixArgs {
-    /// A fix, NAME[=VALUE]; repeatable (lower_bound, gap_ref_year, gap_min_e0d75,
-    /// gap_eq2_sigma_fallback, extra_from_all_chains, raftery_skip_constant).  The run's own
-    /// fixes are in force already.
+    /// A fix, NAME[=VALUE]; repeatable (lower_bound, stop_negative_e0, gap_ref_year,
+    /// gap_min_e0d75, gap_eq2_sigma_fallback, extra_from_all_chains, raftery_skip_constant).  The
+    /// run's own fixes are in force already.
     #[arg(long = "fix", value_name = "NAME[=VALUE]")]
     fixes: Vec<String>,
 }

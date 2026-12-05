@@ -29,9 +29,9 @@ The first release for users other than the MDMx project.
   exactly as without a stop), the diagnostics, the gap model's estimates, and the predictions
   (bayesLife's 17 quantiles, means and standard deviations; every trajectory on request).
 * **Named fixes**, each off by default and tied to its upstream issue: `lower_bound`,
-  `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback`, `extra_from_all_chains`,
-  `raftery_skip_constant`, `mortcast_ax`, `mortcast_unreachable`; `--profile mdmx` sets the MDMx
-  project's.
+  `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback`,
+  `extra_from_all_chains`, `raftery_skip_constant`, `mortcast_ax`, `mortcast_unreachable`;
+  `--profile mdmx` sets the MDMx project's.
 * `lifex --version` prints the version, the commit, the compiler, the target and the upstream
   versions mirrored (bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0).
 * Documentation: `docs/guide.md`, `docs/formats.md`, `docs/fidelity.md`, `--help` for every
@@ -41,6 +41,16 @@ The first release for users other than the MDMx project.
 
 ### Changed
 
+* **A female trajectory that falls below e0 0 in the year before its last projected year** is
+  NaN in its last year, as in bayesLife, and the prediction goes on: lifex warns "NAs produced",
+  counts the years (`nan_trajectory_years` in the manifest), writes them as `NA` and leaves them
+  out of the quantiles, means and standard deviations (bayesLife's `na.rm = TRUE`); the male
+  projection then stops at that population, as bayesLife's does. lifex used to stop the female
+  prediction there; that is now the fix `stop_negative_e0`. A trajectory below 0 in an earlier
+  year still stops the prediction, as in bayesLife. In the library, `BoundCounts` has a field
+  `nan`, `TrajectorySettings` a field `stop_negative_e0`, `project_female_with` takes the
+  settings whole, and `GapError::FemaleNaN` is the male projection's stop. No estimate of a run
+  without such trajectories moves.
 * `lifex mortcast` is faithful by default: a_x is MortCast's own (the mean over every year of the
   rates). The MDMx project's choice (the last year) is `--profile mdmx` or `--fix
   mortcast_ax=last`; `bench/mortcast_parity_all.sh` passes `--profile mdmx`.
@@ -56,7 +66,10 @@ deterministic piece is exact on Apple Silicon; the sampler is R's transition ker
 runs differ from R's no more than R's runs with another seed differ from each other. New in this
 release and tested against R: the populations of a run with include code 3 and the populations
 the extra step processes; `e0.predict`'s quantiles, means and standard deviations (3,534 values,
-bit-identical); `run.e0.mcmc.extra`'s choice of posterior draws.
+bit-identical); `run.e0.mcmc.extra`'s choice of posterior draws; trajectories that fall below e0
+0 (`fixtures/make_fixtures_negative.R`: 60 streams of bayesLife's generator, and an
+`e0.predict` with 17 NaN years whose 1,050 trajectory values and 399 summaries are bit-identical
+to R's, its male projection stopping at the same population).
 
 ### Systems tested
 

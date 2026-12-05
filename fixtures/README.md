@@ -85,6 +85,14 @@ synthetic file only:
 R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_cli.R
 ```
 
+The fixtures of female trajectories that fall below e0 0 (`negative_*.csv`) come from
+`make_fixtures_negative.R` (the same versions; `sessionInfo_negative.txt`), on synthetic data
+only: the synthetic file with one synthetic population added whose e0 falls to about 0.5.
+
+```
+R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_negative.R
+```
+
 No data from the Human Mortality Database, from MDMx's data folders or from UNAIDS are used.
 
 ## The files
@@ -132,3 +140,8 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `settings_suppl_e0.csv` | Case S's synthetic supplemental table (1880-1899), in the e0 file's layout |
 | `settings_extra_overwrites.csv`, `settings_extra_chain.csv` | Case X: the world fit's and `run.e0.mcmc.extra`'s overwrites; both chains' world draws and the draws of the populations the extra step processes (90003, 90007, 90005) |
 | `r_random_seed.csv` | R's `.Random.seed` after `set.seed(42)`, after 1,000 uniform and 7 normal draws, and the 5 uniform draws that follow (`make_fixtures_rseed.R`; no data): lifexR passes R's generator to lifex and back in this form |
+| `negative_generator.csv`, `negative_generator_outcome.csv` | Case G of `make_fixtures_negative.R`: bayesLife's `generate.e0.trajectory` from `set.seed(s)`, s = 1 to 60, five draws of four years from e0 1.5: each draw's years (NaN in the last where the third is below 0), the warnings "NAs produced", and R's error where a draw fell below 0 earlier |
+| `negative_e0.csv`, `negative_male_e0.csv` | Case P's files: the synthetic file with population 90099 added (e0 falling to about 0.5 in 1958), and male e0 (0.93 times female, observed to the present year) |
+| `negative_chain.csv` | Case P's chain (one chain, seed 5, 200 iterations), every draw |
+| `negative_predict.csv`, `negative_predict_reconstructed.csv`, `negative_predict_quantiles.csv`, `negative_predict_mean_sd.csv` | Case P's `e0.predict(end.year = 1960, burnin = 100, nr.traj = 40, seed = 9)`: every trajectory (17 NaN in 90099's 1960), the reconstructed medians, the quantiles, means and standard deviations |
+| `negative_gap_estimates.csv`, `negative_outcome.csv` | The gap estimates given to the male projection, and what happened: the warnings, the NaN count, the male projection's error and the populations whose male trajectories it wrote before it stopped |

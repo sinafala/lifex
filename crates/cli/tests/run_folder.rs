@@ -420,3 +420,77 @@ fn the_convergence_rules_run_their_loops() {
     assert!([40, 60].contains(&m.chains[0].iter));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// The trajectories' summaries and every trajectory of one population and year, read back.
+fn read_gz(p: &Path) -> String {
+    use std::io::Read;
+    let mut s = String::new();
+    flate2::read::GzDecoder::new(std::fs::File::open(p).unwrap())
+        .read_to_string(&mut s)
+        .unwrap();
+    s
+}
+
+#[test]
+fn trajectories_below_zero_in_the_year_before_the_last_are_nan_as_in_bayeslife() {
+    // the synthetic file of fixtures/make_fixtures_negative.R: population 90099's e0 falls to
+    // about 0.5 in 1958, so that many of its trajectories are below 0 in 1959
+    let d = scratch("negative");
+    let toml = format!(
+        "[data]\nfemale = '{}'\nmale = '{}'\nstart_year = 1905\npresent_year = 1958\n\
+         [mcmc]\nnr_chains = 1\niter = 200\nthin = 1\nseed = 5\n\
+         [predict]\nend_year = 1960\nburnin = 100\nnr_traj = 40\n",
+        root().join("fixtures/negative_e0.csv").display(),
+        root().join("fixtures/negative_male_e0.csv").display()
+    );
+    let run = fit(settings(&d, &toml, &[]), &d.join("run"), false, None).unwrap();
+    // the female prediction finishes: NaN in the last year only, the summaries without it
+    let args = lifex_cli::predict::PredictArgs {
+        no_male: true,
+        trajectories: true,
+        ..Default::default()
+    };
+    lifex_cli::predict::predict(&run, &args).unwrap();
+    let (_, m) = RunDir::open(&run).unwrap();
+    let step = m.steps.last().unwrap();
+    let nan = step.details["nan_trajectory_years"].as_u64().unwrap();
+    assert!(nan > 0 && nan < 40, "{nan} NaN years");
+    assert!(step.notes.iter().any(|n| n.contains("NAs produced")));
+    let traj = read_gz(&run.join("predictions/female/trajectories.csv.gz"));
+    let na: Vec<&str> = traj.lines().filter(|l| l.ends_with(",NA")).collect();
+    assert_eq!(na.len() as u64, nan);
+    assert!(na.iter().all(|l| l.starts_with("90099,1960,")), "{na:?}");
+    let q = read(&run.join("predictions/female/quantiles.csv"));
+    let last: Vec<&str> = q.lines().filter(|l| l.starts_with("90099,1960,")).collect();
+    assert_eq!(last.len(), 17);
+    assert!(last.iter().all(|l| !l.ends_with(",NA")), "{last:?}");
+    // the male projection from the stored trajectories stops at 90099's NaN years, as bayesLife's
+    // does.  The gap model cannot be estimated on this file (its male e0 is a fixed share of the
+    // female, so the gaps have no residuals), so it takes the estimates the R fixture gave
+    // bayesLife's e0.jmale.predict.
+    std::fs::write(
+        run.join("gap.csv"),
+        "name,value\neq1.(Intercept),0.5\neq1.e0.1953,-0.01\neq1.Gprev,0.9\neq1.e0,0.012\n\
+         eq1.e0d75,-0.05\neq1.sigma,0.2\neq1.dof,4\neq1.n,0\neq2.Gprev,0.98\neq2.sigma,0.34\n\
+         eq2.n,0\nref_year,1953\neq2.sigma_substituted,FALSE\n",
+    )
+    .unwrap();
+    let e = lifex_cli::predict::gap_predict(&run, Some(5), &[])
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("female e0 is NaN in population 90099"), "{e}");
+    // the fix stops instead
+    let fixed = lifex_cli::predict::PredictArgs {
+        no_male: true,
+        replace: true,
+        fixes: vec!["stop_negative_e0".into()],
+        ..Default::default()
+    };
+    let e = lifex_cli::predict::predict(&run, &fixed)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("country 90099") && e.contains("outside the spread table"),
+        "{e}"
+    );
+}

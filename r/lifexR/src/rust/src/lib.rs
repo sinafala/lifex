@@ -601,9 +601,10 @@ fn lx_extra_advance(mut extra: Robj, worlds: Robj) -> Result<Robj> {
 
 /// One country's trajectories, one per draw: `pars` (draws x 6, R's column order: D1..D4, k, z)
 /// and `omega`, `n_proj` years from `l_start`.  `lower` (NaN: none) and `max_tries` are MDMx's
-/// fix of bayesLife issue #9.  Returns `traj` (n_proj x draws, R's column order) and R's
-/// generator at the end (rng = "R").  With rng = "lifex" the stream is the prediction's seed and
-/// `stream_id` (the country's index).
+/// fix of bayesLife issue #9, `stop_negative_e0` the fix that stops where bayesLife leaves the
+/// last year NaN.  Returns `traj` (n_proj x draws, R's column order), R's generator at the end
+/// (rng = "R") and `nan`, the number of NaN years, for which R would have warned "NAs produced".
+/// With rng = "lifex" the stream is the prediction's seed and `stream_id` (the country's index).
 #[extendr]
 #[allow(clippy::too_many_arguments)]
 fn lx_trajectories(
@@ -617,6 +618,7 @@ fn lx_trajectories(
     constant_variance: Robj,
     lower: Robj,
     max_tries: Robj,
+    stop_negative_e0: Robj,
     rng: Robj,
     seed: Robj,
     r_seed: Robj,
@@ -632,6 +634,7 @@ fn lx_trajectories(
         .map(|j| std::array::from_fn(|k| p[j + k * nd]))
         .collect();
     let lower = real(&lower, "lower bound")?;
+    let stop_negative_e0 = stop_negative_e0.as_bool().unwrap_or(false);
     let settings = TrajectorySettings {
         p1: real(&p1, "dl.p1")?,
         p2: real(&p2, "dl.p2")?,
@@ -644,6 +647,7 @@ fn lx_trajectories(
                 max_tries: count(&max_tries, "max_tries")?.max(1) as usize,
             })
         },
+        stop_negative_e0,
     };
     let code = real(&code, "country code")? as i64;
     let l_start = real(&l_start, "l.start")?;
@@ -681,8 +685,14 @@ fn lx_trajectories(
     let traj = traj.map_err(|e| match e {
         ProjectionError::OutsideSpreadTable { code, value } => fail(format!(
             "country {code}: a trajectory reached e0 {value}, outside bayesLife's spread table, \
-             where bayesLife stops with 'NA/NaN/Inf in foreign function call' (bayesLife issue \
-             #9; lifexR.options(fixes = list(lower_bound = ...)) bounds the trajectories)"
+             {} (bayesLife issue #9; lifexR.options(fixes = list(lower_bound = ...)) bounds the \
+             trajectories)",
+            if stop_negative_e0 {
+                "and the fix stop_negative_e0 stops here (bayesLife stops too unless this is the \
+                 year before the last, where it leaves the last year NaN)"
+            } else {
+                "where bayesLife stops with 'NA/NaN/Inf in foreign function call'"
+            }
         )),
         e => fail(e.to_string()),
     })?;
@@ -697,7 +707,8 @@ fn lx_trajectories(
         traj = v,
         rseed_end = seed_end,
         redraws = counts.redraws as f64,
-        clamped = counts.clamped as f64
+        clamped = counts.clamped as f64,
+        nan = counts.nan as f64
     )
     .into())
 }
@@ -808,7 +819,12 @@ fn lx_male_trajectories(
             (m, r.to_r_seed().into())
         }
     };
-    let m = m.map_err(|e| fail(format!("the male projection: {e}")))?;
+    // bayesLife's own words, without lifexR's prefix, where bayesLife stops at a NaN female year
+    // (its `if` on a missing value), so that a script sees the same error
+    let m = m.map_err(|e| match e {
+        GapError::FemaleNaN(_) => Error::Other("missing value where TRUE/FALSE needed".to_string()),
+        e => fail(format!("the male projection: {e}")),
+    })?;
     Ok(list!(traj = m, rseed_end = seed_end).into())
 }
 

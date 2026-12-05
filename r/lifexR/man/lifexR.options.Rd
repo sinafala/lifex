@@ -36,6 +36,11 @@ lifexR.options(...)
       \item{\code{lower_bound = c(value, tries)}}{a female trajectory below \code{value} is
         redrawn, up to \code{tries} draws in all, then set to \code{value} (bayesLife issue #9,
         where trajectories below 0 stop the prediction);}
+      \item{\code{stop_negative_e0 = TRUE}}{a female trajectory below 0 in the year before its
+        last stops the prediction.  \pkg{bayesLife} (and lifexR by default) leaves that
+        trajectory's last year \code{NaN} with the warning \dQuote{NAs produced} and goes on, its
+        summaries without the \code{NaN}; its male projection then stops at that country
+        (bayesLife issue #9);}
       \item{\code{gap_ref_year}}{the year of the gap model's covariate in place of 1953
         (bayesLife issue #10);}
       \item{\code{gap_min_e0d75}}{equation 1 of the gap model without its (e0 - 75)+ term when

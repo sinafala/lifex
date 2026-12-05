@@ -128,17 +128,20 @@ products to fuse.
 
 ## Behaviours found while building lifexR (phase 3)
 
-Not reported. lifexR reproduces each, because bayesLife's own R code runs them; the first is
-lifex's own difference from R.
+Not reported. lifexR reproduces each, because bayesLife's own R code runs them; the first was
+lifex's own difference from R, now reproduced.
 
-* **lifex's projection stops one year earlier than R in one case.** When a female trajectory
-  falls below e0 0 at the second-to-last projected year, R's `generate.e0.trajectory` gives NaN
-  for the last year with the warning "NAs produced" (the spread look-up returns NA and `rnorm`
-  NaN; no later step calls the compiled `g.dl6`, which is what stops R otherwise), and
-  `e0.predict` goes on, its quantiles ignoring the NaN.  lifex stops the prediction with an
-  error (`ProjectionError::OutsideSpreadTable`), as R does when the trajectory falls below 0
-  earlier.  Checked with R's generator (`docs/phase-3.md`).  A question for Sam (faithful NaN, or
-  the error).
+* **A trajectory below 0 in the year before its last.** When a female trajectory falls below e0
+  0 at the second-to-last projected year, R's `generate.e0.trajectory` gives NaN for the last
+  year with the warning "NAs produced" (the spread look-up returns NA and `rnorm` NaN, drawing no
+  random number; no later step calls the compiled `g.dl6`, which is what stops R otherwise), and
+  `e0.predict` goes on, its quantiles, means and standard deviations ignoring the NaN
+  (`na.rm = TRUE`); `e0.jmale.predict` then stops at that population ("missing value where
+  TRUE/FALSE needed", in its `if (ftraj[time] <= maxe0)`).  lifex stopped the prediction with an
+  error.  **Reproduced since 5 December 2026** (Sam's rule: faithful by default): lifex and
+  lifexR leave the NaN, warn and go on, and the male projection stops where bayesLife's does;
+  the old error is the fix `stop_negative_e0`.  Checked against R with R's generator
+  (`fixtures/make_fixtures_negative.R`; `docs/fidelity.md`, section 2).
 * bayesLife 5.3-1 **cannot merge a user's e0 file with WPP's data in an annual run**: bayesTFR's
   `get.observed.time.matrix.and.regions` stops with "missing value where TRUE/FALSE needed" for
   the five-year template, a file of `last.observed` only, or an annual file (in `run.e0.mcmc`,
@@ -150,3 +153,27 @@ lifex's own difference from R.
   table with `rbind` in a loop: with `e0.jmale.predict`'s default `save.as.ascii = 1000` it takes
   87 % of the male projection's time on wpp2019 annual (134 s of 153 s with lifexR; the same in
   bayesLife).  Like bayesLife #16, a speed-up that would help bayesLife's users directly.
+
+## Behaviours found while making the fidelity change (5 December 2026)
+
+Not reported.
+
+* **`.do.jmale.predict` stops when it imputes more male years than the prediction projects.**
+  The male years between a population's last male observation and the present year are imputed
+  by `predict.one.trajectory(G1, e0f.data[imp.index, icountry], determ = TRUE)`, which multiplies
+  each year's gap by `W[time]`; `W <- rep(1, e0.pred$nr.projections)` (the adjustment factors'
+  weights) has one value per projected year, so when more years are imputed than projected the
+  extra weights are NA, the present year's male e0 is NA, and the projection stops in equation
+  1's `while` ("missing value where TRUE/FALSE needed").  Found in R (bayesLife 5.3-1) on the
+  synthetic file of `fixtures/make_fixtures_negative.R` predicted two years ahead, with male data
+  ending three years before the present year for population 90002 (the fixture now gives male
+  data to the present year, to reach the case it is about).  Neither lifex nor lifexR reproduces
+  it.  lifex imputes those years without the weights and goes on (`gap::predict_male`).  lifexR
+  runs bayesLife's own imputation, which leaves the present year's male e0 NA, but then passes
+  the NA gap to lifex's male projection, where a comparison with NaN is false rather than an
+  error, so that population's male trajectories are all NaN and the projection goes on (checked
+  in R on the same file: bayesLife stops at 90002; lifexR writes 90002's NaN trajectories and
+  stops at 90099's NaN female years).  It needs a projection shorter than the gap between the
+  male data and the present year, which MDMx's runs never have.  A question for Sam: reproduce it
+  by default (lifex's male step would stop where R's `while` meets NA, and lifex would impute with
+  bayesLife's weights), with a fix that imputes, or record it as a difference.

@@ -45,6 +45,16 @@ pub enum GapError {
     Singular(String),
     #[error("a projected gap could not be drawn within its bounds in {0} tries")]
     Resample(usize),
+    /// `.do.jmale.predict` compares each year's female e0 with `max.e0.eq1.pred` in an `if`, so R
+    /// stops at a NaN, which bayesLife's female projection leaves in the last year of a
+    /// trajectory that fell below e0 0 the year before.  The string says where.
+    #[error(
+        "female e0 is NaN{0}: bayesLife's male projection stops here too (\"missing value where \
+         TRUE/FALSE needed\"); a female trajectory that falls below e0 0 in the year before its \
+         last is NaN in its last year (bayesLife issue #9; the fixes lower_bound and \
+         stop_negative_e0 prevent it)"
+    )]
+    FemaleNaN(String),
     #[error("least squares: {0}")]
     Lm(#[from] LmError),
     #[error("nlm: {0}")]
@@ -476,6 +486,9 @@ pub fn male_path<S: RandomSource + ?Sized>(
     let mut gprev = gprev0;
     let mut m = Vec::with_capacity(ftraj.len());
     for &f in ftraj {
+        if f.is_nan() {
+            return Err(GapError::FemaleNaN(String::new()));
+        }
         let gt;
         if f <= maxe0 {
             let det = c[0] + c[2] * gprev + c[1] * e53 + c[3] * f + c[4] * (f - 75.0).max(0.0);
@@ -553,8 +566,18 @@ pub fn predict_male<S: RandomSource + ?Sized>(
         let mut male = inp.male.to_vec();
         let tc = male.iter().rposition(|v| !v.is_nan()).expect("male data");
         let mut g1 = inp.female[tc] - male[tc];
+        let at = |what: String| {
+            move |e| match e {
+                GapError::FemaleNaN(_) => GapError::FemaleNaN(what),
+                e => e,
+            }
+        };
         if tc < present_index {
-            let fill = one(g1, &inp.female[tc + 1..=present_index], true, rng)?;
+            let fill =
+                one(g1, &inp.female[tc + 1..=present_index], true, rng).map_err(at(format!(
+                    " in population {}'s years before the present year",
+                    inp.code
+                )))?;
             male[tc + 1..=present_index].copy_from_slice(&fill);
             g1 = inp.female[present_index] - male[present_index];
         }
@@ -564,7 +587,17 @@ pub fn predict_male<S: RandomSource + ?Sized>(
         for j in 0..ntr {
             traj[0].push(male[present_index]);
             let fpath: Vec<f64> = ft.traj[1..].iter().map(|row| row[j]).collect();
-            let mpath = one(g1, &fpath, false, rng)?;
+            let mpath = one(g1, &fpath, false, rng).map_err(at(
+                match fpath.iter().position(|v| v.is_nan()) {
+                    Some(t) => format!(
+                        " in population {}'s trajectory {}, year {}",
+                        inp.code,
+                        j + 1,
+                        ft.years[t + 1]
+                    ),
+                    None => String::new(),
+                },
+            ))?;
             for (t, v) in mpath.into_iter().enumerate() {
                 traj[t + 1].push(v);
             }

@@ -14,7 +14,7 @@ use lifex_core::diagnostics::mean_r;
 use lifex_core::dl::DlPars;
 use lifex_core::gap::{GapData, GapEstimates, GapOptions, MaleInputs, estimate, predict_male};
 use lifex_core::projection::{
-    BoundCounts, ChainDraws, CountryTrajectories, ProjectionError, project_female, quantile7,
+    BoundCounts, ChainDraws, CountryTrajectories, ProjectionError, project_female_with, quantile7,
     reconstructed_matrix, select_draws, stored_after_burnin,
 };
 use lifex_core::rng::{Slot, stream};
@@ -378,7 +378,7 @@ fn read_gap(run: &RunDir) -> Res<GapEstimates> {
 
 /// `.do.jmale.predict` on the female trajectories, and its check: bayesLife stops when a
 /// trajectory needs equation 2 and its sigma is missing (bayesLife #11), where lifex's draws
-/// would be NaN.
+/// would be NaN.  A female trajectory that is NaN in a year stops it too, as it stops bayesLife.
 fn male_trajectories(
     d: &RunData,
     male: &[Vec<f64>],
@@ -488,17 +488,19 @@ pub fn predict(dir: &Path, a: &PredictArgs) -> Res<()> {
     let mut rng = stream(seed, 0, Slot::Predict);
     let mut counts = BoundCounts::default();
     let o = &d.opts;
-    let female = project_female(
+    let female = project_female_with(
         &d.full,
         &chains,
         &draws,
         end_year,
-        o.dl_p1,
-        o.dl_p2,
-        fixes.bound(),
+        &fixes.trajectory_settings(o.dl_p1, o.dl_p2),
         &mut rng,
         &mut counts,
     )?;
+    if counts.nan > 0 {
+        // R warns "NAs produced" once for each of these years
+        warn(&nan_warning(counts.nan));
+    }
     if pdir.exists() {
         std::fs::remove_dir_all(&pdir)?;
     }
@@ -520,6 +522,13 @@ pub fn predict(dir: &Path, a: &PredictArgs) -> Res<()> {
             counts.redraws, counts.clamped
         ));
     }
+    if counts.nan > 0 {
+        step.note(format!(
+            "{} female trajectory-years NaN (bayesLife's \"NAs produced\"), left out of the \
+             summaries",
+            counts.nan
+        ));
+    }
     if jmale {
         if !m.inputs.contains_key("male") {
             step.note("no male e0 in the run ([data] male): the male projection is skipped");
@@ -527,7 +536,16 @@ pub fn predict(dir: &Path, a: &PredictArgs) -> Res<()> {
             let male = male_matrix(&run, &m, &d)?;
             let (est, gopts) = estimate_gap(&m, &d, &male, &fixes, &mut step)?;
             write_gap(&run, &est, &gopts)?;
-            let mt = male_trajectories(&d, &male, &female, &est, &gopts, &mut rng)?;
+            let mt = male_trajectories(&d, &male, &female, &est, &gopts, &mut rng).map_err(
+                |e| -> Box<dyn std::error::Error + Send + Sync> {
+                    format!(
+                        "{e}\nThe female prediction is written in {}; `lifex predict --replace \
+                         --no-male` makes it without the male projection.",
+                        pdir.join("female").display()
+                    )
+                    .into()
+                },
+            )?;
             write_sex(&pdir.join("male"), &mt, keep, None)?;
             step.note("male e0 through the gap model (e0.jmale.predict)".to_string());
         }
@@ -540,9 +558,22 @@ pub fn predict(dir: &Path, a: &PredictArgs) -> Res<()> {
     step.detail("fixes", fixes.describe());
     step.detail("lower_bound_redraws", counts.redraws);
     step.detail("lower_bound_clamped", counts.clamped);
+    step.detail("nan_trajectory_years", counts.nan);
     m.steps.push(step.finish());
     run.save(&m)?;
     Ok(())
+}
+
+/// The warning for `n` NaN female trajectory-years.
+pub fn nan_warning(n: u64) -> String {
+    format!(
+        "NAs produced: {n} female trajectory-year{} NaN, the last projected year of a trajectory \
+         that fell below e0 0 the year before; bayesLife does the same (issue #9), and its \
+         summaries, like lifex's, leave the NaN out (na.rm = TRUE).  The male projection stops at \
+         such a trajectory, as bayesLife's does.  The fix lower_bound keeps trajectories above a \
+         bound; stop_negative_e0 stops the prediction instead.",
+        if n == 1 { " is" } else { "s are" }
+    )
 }
 
 /// `lifex gap estimate`: `e0.jmale.estimate`, written to `gap.csv`.

@@ -7,7 +7,7 @@
 
 use lifex_core::gap::GapOptions;
 use lifex_core::mortcast::{AxIndex, UnreachableTarget};
-use lifex_core::projection::LowerBound;
+use lifex_core::projection::{LowerBound, TrajectorySettings};
 use serde::{Deserialize, Serialize};
 
 /// bayesLife's own annual value of equation 2's sigma (`subnat.gap.estimates(annual = TRUE)`),
@@ -17,6 +17,7 @@ pub const BAYESLIFE_EQ2_SIGMA: f64 = 0.3429213;
 /// The fixes' names, in the order of `docs/fidelity.md`'s table.
 pub const NAMES: &[&str] = &[
     "lower_bound",
+    "stop_negative_e0",
     "gap_ref_year",
     "gap_min_e0d75",
     "gap_eq2_sigma_fallback",
@@ -55,6 +56,11 @@ pub struct Fixes {
     /// is redrawn, up to `max_tries` draws in all, and e0 is set to the bound if every draw fails.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lower_bound: Option<Bound>,
+    /// bayesLife #9: a female trajectory that falls below e0 0 in the year before its last stops
+    /// the prediction, as it does in any earlier year (bayesLife: the last year is NaN, with the
+    /// warning "NAs produced", and the prediction goes on).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stop_negative_e0: bool,
     /// bayesLife #10 (MDMx's BL-5, BL-19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap_ref_year: Option<RefYear>,
@@ -214,6 +220,7 @@ impl Fixes {
                     }
                 };
             }
+            "stop_negative_e0" => self.stop_negative_e0 = parse_bool(value, &bad)?,
             "extra_from_all_chains" => self.extra_from_all_chains = parse_bool(value, &bad)?,
             "raftery_skip_constant" => self.raftery_skip_constant = parse_bool(value, &bad)?,
             "mortcast_ax" => {
@@ -291,6 +298,9 @@ impl Fixes {
                 b.value, b.max_tries
             ));
         }
+        if self.stop_negative_e0 {
+            out.push("stop_negative_e0 (bayesLife #9)".into());
+        }
         match self.gap_ref_year {
             Some(RefYear::Year(y)) => out.push(format!("gap_ref_year={y} (bayesLife #10)")),
             Some(RefYear::Mdmx) => out.push("gap_ref_year=mdmx (bayesLife #10)".into()),
@@ -333,6 +343,16 @@ impl Fixes {
             lower: b.value,
             max_tries: b.max_tries,
         })
+    }
+
+    /// The female trajectories' settings with these fixes (`constant_variance` is the run's,
+    /// which the projection reads from the prepared data).
+    pub fn trajectory_settings(&self, p1: f64, p2: f64) -> TrajectorySettings {
+        TrajectorySettings {
+            lower_bound: self.bound(),
+            stop_negative_e0: self.stop_negative_e0,
+            ..TrajectorySettings::new(p1, p2)
+        }
     }
 
     /// The gap model's options: bayesLife's settings (`max_e0_eq1`, `max_e0_eq1_pred`, `gap_lim`)
@@ -445,6 +465,15 @@ mod tests {
         assert_eq!(f.unreachable(), UnreachableTarget::Error);
         f.set_arg("lower_bound=off").unwrap();
         assert_eq!(f.lower_bound, None);
+        assert!(!f.stop_negative_e0 && !f.trajectory_settings(9.0, 9.0).stop_negative_e0);
+        f.set_arg("stop_negative_e0").unwrap();
+        assert!(f.stop_negative_e0 && f.trajectory_settings(9.0, 9.0).stop_negative_e0);
+        assert!(
+            f.describe()
+                .contains(&"stop_negative_e0 (bayesLife #9)".to_string())
+        );
+        f.set_arg("stop_negative_e0=false").unwrap();
+        assert!(!f.stop_negative_e0);
         assert!(matches!(f.set_arg("lower_bnd"), Err(FixError::Unknown(_))));
         assert!(matches!(
             f.set_arg("gap_ref_year=soon"),
@@ -475,12 +504,13 @@ mod tests {
     #[test]
     fn fixes_from_toml() {
         let t: toml::Table = toml::from_str(
-            "lower_bound = { value = 0, max_tries = 25 }\nextra_from_all_chains = true\nmortcast_ax = \"last\"\ngap_min_e0d75 = 12\n",
+            "lower_bound = { value = 0, max_tries = 25 }\nextra_from_all_chains = true\nmortcast_ax = \"last\"\ngap_min_e0d75 = 12\nstop_negative_e0 = true\n",
         )
         .unwrap();
         let mut f = Fixes::default();
         f.set_table(&t).unwrap();
         assert_eq!(f.lower_bound.unwrap().max_tries, 25);
+        assert!(f.stop_negative_e0);
         assert!(f.extra_from_all_chains && f.mortcast_ax_last);
         assert_eq!(f.gap_min_e0d75, Some(MinE0d75::Count(12)));
         let bad: toml::Table = toml::from_str("lower_bound = { val = 0 }").unwrap();

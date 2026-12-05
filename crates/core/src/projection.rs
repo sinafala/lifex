@@ -2,11 +2,15 @@
 //! `run.e0.projection.for.all.countries` (annual model), with the draws chosen as
 //! `e0.prediction.setup` and `create.thinned.e0.mcmc` choose them.
 //!
-//! By default lifex reproduces bayesLife: a trajectory's error has no lower bound, and a
-//! trajectory that leaves the spread table (e0 below 0) stops the prediction, as in R
-//! (bayesLife issue #9, <https://github.com/PPgp/bayesLife/issues/9>).  [`LowerBound`] is MDMx's
-//! fix (its BL-16): an error that would take e0 below the bound is redrawn, up to `max_tries`
-//! draws in all, and e0 is set to the bound if every draw fails.
+//! By default lifex reproduces bayesLife: a trajectory's error has no lower bound (bayesLife
+//! issue #9, <https://github.com/PPgp/bayesLife/issues/9>), and a trajectory that leaves the
+//! spread table (e0 below 0) stops the prediction, as in R, unless it leaves the table in the
+//! year before its last.  There R's spread look-up gives NA, `rnorm` returns NaN without drawing
+//! a number and warns "NAs produced", and no later year calls the compiled `g.dl6` that stops R
+//! otherwise, so the last year is NaN and the prediction goes on ([`BoundCounts::nan`] counts
+//! these years).  Two fixes: [`LowerBound`], MDMx's (its BL-16), redraws an error that would take
+//! e0 below the bound, up to `max_tries` draws in all, and sets e0 to the bound if every draw
+//! fails; [`TrajectorySettings::stop_negative_e0`] stops the prediction in that last year too.
 //!
 //! With bayesLife's `constant.variance` the error's sd is omega at every level, so the spread
 //! table is not read and a trajectory never stops ([`TrajectorySettings::constant_variance`]).
@@ -18,10 +22,12 @@ use thiserror::Error;
 
 #[derive(Debug, Error, Clone, PartialEq)]
 pub enum ProjectionError {
-    /// bayesLife's failure: the spread look-up has no value at this level (bayesLife #9).
+    /// The spread look-up has no value at this level, so the next year cannot be projected
+    /// (bayesLife issue #9): before the last projected year bayesLife stops too; in the year
+    /// before the last only with the fix `stop_negative_e0`.
     #[error(
-        "country {code}: a trajectory reached e0 {value}, outside the spread table \
-         (bayesLife stops here; see bayesLife issue #9 and the LowerBound option)"
+        "country {code}: a trajectory reached e0 {value}, outside the spread table, so its next \
+         year cannot be projected (bayesLife issue #9; the fix lower_bound bounds the trajectories)"
     )]
     OutsideSpreadTable { code: i64, value: f64 },
     #[error("no posterior draws left after burn-in")]
@@ -39,17 +45,21 @@ pub struct LowerBound {
     pub max_tries: usize,
 }
 
-/// How often the lower bound acted.
+/// How often the lower bound acted, and how many trajectory-years are NaN.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BoundCounts {
     /// trajectory-years whose error was redrawn
     pub redraws: u64,
     /// trajectory-years set to the bound
     pub clamped: u64,
+    /// trajectory-years that are NaN: the last projected year of a trajectory that left the
+    /// spread table the year before, each one of R's "NAs produced" warnings
+    pub nan: u64,
 }
 
 /// What a trajectory needs besides its draw: the double-logistic's `dl.p1` and `dl.p2`,
-/// bayesLife's `constant.variance`, and MDMx's lower bound if any.
+/// bayesLife's `constant.variance`, MDMx's lower bound if any, and whether a trajectory that
+/// leaves the spread table in the year before its last stops the prediction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrajectorySettings {
     pub p1: f64,
@@ -59,6 +69,10 @@ pub struct TrajectorySettings {
     pub constant_variance: bool,
     /// MDMx's fix of bayesLife issue #9; `None` is bayesLife's behaviour.
     pub lower_bound: Option<LowerBound>,
+    /// The fix `stop_negative_e0`: a trajectory that leaves the spread table in the year before
+    /// its last stops the prediction, as it does in any earlier year.  `false` is bayesLife's
+    /// behaviour: the last year is NaN and the prediction goes on.
+    pub stop_negative_e0: bool,
 }
 
 impl TrajectorySettings {
@@ -69,6 +83,7 @@ impl TrajectorySettings {
             p2,
             constant_variance: false,
             lower_bound: None,
+            stop_negative_e0: false,
         }
     }
 }
@@ -97,7 +112,9 @@ pub fn generate_e0_trajectory<S: RandomSource + ?Sized>(
 
 /// `generate.e0.trajectory(x, l.start, kap, n.proj, p1, p2, const.var)` with the settings of
 /// [`TrajectorySettings`]: with constant variance the error's sd is `kap`.  Fails with the level
-/// at which the spread table has no value (without constant variance).
+/// at which the spread table has no value (without constant variance), unless that level is the
+/// year before the last: then, as in R, the last year is NaN, no random number is drawn for it
+/// (R's `rnorm` returns NaN for a missing sd before drawing) and `counts.nan` counts it.
 pub fn generate_trajectory<S: RandomSource + ?Sized>(
     x: &DlPars,
     l_start: f64,
@@ -110,11 +127,21 @@ pub fn generate_trajectory<S: RandomSource + ?Sized>(
     let (p1, p2) = (settings.p1, settings.p2);
     let mut proj = Vec::with_capacity(n_proj);
     let mut prev = l_start;
-    for _ in 0..n_proj {
+    for t in 0..n_proj {
         let s = if settings.constant_variance {
             1.0
         } else {
-            spread::lookup(prev).ok_or(prev)?
+            match spread::lookup(prev) {
+                Some(s) => s,
+                // R's next year would call g.dl6 on NaN and stop; in the last year nothing
+                // follows (and a NaN level stops R in g.dl6 at once)
+                None if t + 1 == n_proj && !settings.stop_negative_e0 && !prev.is_nan() => {
+                    proj.push(prev + g_dl(x, prev, p1, p2) + f64::NAN);
+                    counts.nan += 1;
+                    break;
+                }
+                None => return Err(prev),
+            }
         };
         let step = prev + g_dl(x, prev, p1, p2);
         let sd = kap * s;
@@ -277,6 +304,17 @@ pub fn quantile7(x: &[f64], p: f64) -> f64 {
     q
 }
 
+/// R's `quantile(x, p, na.rm = TRUE)` (type 7): NaN values are dropped, and with none left the
+/// result is NaN (R's NA).
+pub fn quantile7_na_rm(x: &[f64], p: f64) -> f64 {
+    let v: Vec<f64> = x.iter().copied().filter(|v| !v.is_nan()).collect();
+    if v.is_empty() {
+        f64::NAN
+    } else {
+        quantile7(&v, p)
+    }
+}
+
 /// One country's female e0 trajectories: `years` (the present year, then each projected year)
 /// by trajectory, as bayesLife saves them (`traj_country<code>.rda`).
 #[derive(Clone, Debug)]
@@ -295,7 +333,8 @@ pub struct CountryTrajectories {
 /// with the years between its last observation and the present year projected too and then
 /// summarised by their medians.  The countries, the draws and the years are visited in
 /// bayesLife's order, so that with R's generators the trajectories are R's.  The run's
-/// `constant.variance` is read from `prepared`.
+/// `constant.variance` is read from `prepared`.  bayesLife's behaviour in the year before the last
+/// ([`project_female_with`] takes the fix `stop_negative_e0`).
 #[allow(clippy::too_many_arguments)]
 pub fn project_female<S: RandomSource + ?Sized>(
     prepared: &crate::data::Prepared,
@@ -308,14 +347,30 @@ pub fn project_female<S: RandomSource + ?Sized>(
     rng: &mut S,
     counts: &mut BoundCounts,
 ) -> Result<Vec<CountryTrajectories>, ProjectionError> {
+    let settings = TrajectorySettings {
+        lower_bound: bound,
+        ..TrajectorySettings::new(p1, p2)
+    };
+    project_female_with(prepared, chains, draws, end_year, &settings, rng, counts)
+}
+
+/// [`project_female`] with the trajectories' settings given whole; their `constant_variance` is
+/// the run's, read from `prepared`.
+pub fn project_female_with<S: RandomSource + ?Sized>(
+    prepared: &crate::data::Prepared,
+    chains: &[ChainDraws],
+    draws: &[(usize, usize)],
+    end_year: i32,
+    settings: &TrajectorySettings,
+    rng: &mut S,
+    counts: &mut BoundCounts,
+) -> Result<Vec<CountryTrajectories>, ProjectionError> {
     let present_year = *prepared.years.last().expect("years");
     let le0 = prepared.years.len() - 1; // 0-based index of the present year
     let nr_project = (end_year - present_year).max(0) as usize;
     let settings = TrajectorySettings {
-        p1,
-        p2,
         constant_variance: prepared.constant_variance,
-        lower_bound: bound,
+        ..*settings
     };
     let omega: Vec<f64> = draws.iter().map(|&(ch, d)| chains[ch].omega[d]).collect();
     let mut out = Vec::with_capacity(prepared.n_countries());
@@ -337,11 +392,12 @@ pub fn project_female<S: RandomSource + ?Sized>(
         traj.extend(projected);
         let mut reconstructed = Vec::new();
         if nmissing > 0 {
+            // bayesLife's medians take na.rm = TRUE
             for k in 1..=nmissing {
-                reconstructed.push((prepared.years[t_end + k], quantile7(&traj[k], 0.5)));
+                reconstructed.push((prepared.years[t_end + k], quantile7_na_rm(&traj[k], 0.5)));
             }
             traj.drain(0..nmissing);
-            let med = quantile7(&traj[0], 0.5);
+            let med = quantile7_na_rm(&traj[0], 0.5);
             traj[0].iter_mut().for_each(|v| *v = med);
         }
         out.push(CountryTrajectories {

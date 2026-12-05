@@ -1,8 +1,9 @@
 //! The lifex program's behaviour where bayesLife defines the answer, against R's fixtures
-//! (`fixtures/make_fixtures_cli.R`, R 4.5.3 with bayesLife 5.3-1): include code 3 with and without
-//! `include.hiv.countries`, the populations `run.e0.mcmc.extra` processes, the summaries
-//! `e0.predict` stores, and `run.e0.mcmc.extra`'s choice of posterior draws.  None of these depend
-//! on the platform's arithmetic, so they run everywhere.
+//! (`fixtures/make_fixtures_cli.R` and `make_fixtures_negative.R`, R 4.5.3 with bayesLife 5.3-1):
+//! include code 3 with and without `include.hiv.countries`, the populations `run.e0.mcmc.extra`
+//! processes, the summaries `e0.predict` stores (also with NaN years), and `run.e0.mcmc.extra`'s
+//! choice of posterior draws.  None of these depend on the platform's arithmetic, so they run
+//! everywhere.
 
 use lifex_cli::extra_cmd::posterior_index;
 use lifex_cli::input::{read_e0, resolve_include_codes};
@@ -73,11 +74,13 @@ fn include_code_three_and_the_extra_step_follow_bayeslife() {
     }
 }
 
-#[test]
-fn prediction_summaries_are_bayeslifes() {
+/// `summarise` on R's trajectories (`traj_file`) against R's quantiles, means and standard
+/// deviations: every value bit-identical, NaN where R's is NA or NaN.  Returns the number of
+/// values compared.
+fn summaries_against_r(traj_file: &str, quantiles_file: &str, mean_sd_file: &str) -> usize {
     // R's trajectories (17 digits, read exactly) by country and year
     let mut traj: BTreeMap<i64, BTreeMap<i32, Vec<(usize, f64)>>> = BTreeMap::new();
-    let mut rdr = csv::Reader::from_path(fixture("predict_synth.csv")).unwrap();
+    let mut rdr = csv::Reader::from_path(fixture(traj_file)).unwrap();
     for rec in rdr.records() {
         let rec = rec.unwrap();
         let code = parse_r_number(&rec[0]).unwrap() as i64;
@@ -106,7 +109,7 @@ fn prediction_summaries_are_bayeslifes() {
         }
     }
     let (mut n, mut identical) = (0, 0);
-    let mut rdr = csv::Reader::from_path(fixture("cli_predict_quantiles.csv")).unwrap();
+    let mut rdr = csv::Reader::from_path(fixture(quantiles_file)).unwrap();
     for rec in rdr.records() {
         let rec = rec.unwrap();
         let key = (
@@ -121,13 +124,13 @@ fn prediction_summaries_are_bayeslifes() {
             .unwrap_or_else(|| panic!("quantile {p}"));
         let o = ours[&key].q[k];
         n += 1;
-        if o.to_bits() == v.to_bits() {
+        if o.to_bits() == v.to_bits() || (o.is_nan() && v.is_nan()) {
             identical += 1;
         } else {
             panic!("{key:?} quantile {p}: lifex {o:e}, R {v:e}");
         }
     }
-    let mut rdr = csv::Reader::from_path(fixture("cli_predict_mean_sd.csv")).unwrap();
+    let mut rdr = csv::Reader::from_path(fixture(mean_sd_file)).unwrap();
     for rec in rdr.records() {
         let rec = rec.unwrap();
         let key = (
@@ -139,23 +142,37 @@ fn prediction_summaries_are_bayeslifes() {
             parse_r_number(&rec[3]).unwrap(),
         );
         let o = &ours[&key];
-        assert_eq!(
-            o.mean.to_bits(),
-            m.to_bits(),
-            "{key:?} mean: lifex {:e}, R {m:e}",
-            o.mean
-        );
-        assert_eq!(
-            o.sd.to_bits(),
-            s.to_bits(),
-            "{key:?} sd: lifex {:e}, R {s:e}",
-            o.sd
-        );
+        let same = |a: f64, b: f64| a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan());
+        assert!(same(o.mean, m), "{key:?} mean: lifex {:e}, R {m:e}", o.mean);
+        assert!(same(o.sd, s), "{key:?} sd: lifex {:e}, R {s:e}", o.sd);
         n += 2;
         identical += 2;
     }
-    eprintln!("e0.predict's summaries: {n} values, {identical} bit-identical to R's");
+    eprintln!("{traj_file}: e0.predict's summaries, {n} values, {identical} bit-identical to R's");
+    n
+}
+
+#[test]
+fn prediction_summaries_are_bayeslifes() {
+    let n = summaries_against_r(
+        "predict_synth.csv",
+        "cli_predict_quantiles.csv",
+        "cli_predict_mean_sd.csv",
+    );
     assert_eq!(n, 3162 + 2 * 186);
+}
+
+/// A prediction whose trajectories of one population fall below e0 0 in the year before the last
+/// (`fixtures/make_fixtures_negative.R`, case P): bayesLife leaves 17 last years NaN and its
+/// summaries drop them (`na.rm = TRUE`); lifex's summaries of R's trajectories are R's.
+#[test]
+fn prediction_summaries_without_the_nan_years_are_bayeslifes() {
+    let n = summaries_against_r(
+        "negative_predict.csv",
+        "negative_predict_quantiles.csv",
+        "negative_predict_mean_sd.csv",
+    );
+    assert_eq!(n, 7 * 3 * 17 + 2 * 7 * 3);
 }
 
 #[test]

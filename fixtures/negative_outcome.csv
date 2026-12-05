@@ -1,0 +1,7 @@
+"key","value"
+"nan_warnings","17"
+"other_warnings","0"
+"nan_values","17"
+"jmale_error","missing value where TRUE/FALSE needed"
+"jmale_error_call","if (ftraj[time] <= maxe0) {"
+"jmale_written","90001;90002"

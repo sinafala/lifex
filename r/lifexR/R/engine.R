@@ -7,7 +7,8 @@
 .lx_state$options <- list(engine = "lifex", rng = "lifex", threads = NULL, kernel = "fast",
                           fixes = list(), allow.untested = FALSE)
 
-.lx_fix_names <- c("lower_bound", "gap_ref_year", "gap_min_e0d75", "gap_eq2_sigma_fallback")
+.lx_fix_names <- c("lower_bound", "stop_negative_e0", "gap_ref_year", "gap_min_e0d75",
+                   "gap_eq2_sigma_fallback")
 .lx_fixes_elsewhere <- c("extra_from_all_chains", "raftery_skip_constant", "mortcast_ax",
                          "mortcast_unreachable")
 
@@ -44,6 +45,7 @@ lifexR.options <- function(...) {
                  "that step to bayesLife's own code)", call. = FALSE)
         ok <- switch(name,
             lower_bound = is.numeric(v) && length(v) == 2 && !anyNA(v) && v[2] >= 1,
+            stop_negative_e0 = is.logical(v) && length(v) == 1 && !is.na(v),
             gap_ref_year = is.numeric(v) && length(v) == 1 && !is.na(v),
             gap_min_e0d75 = is.numeric(v) && length(v) == 1 && !is.na(v) && v >= 0,
             gap_eq2_sigma_fallback = is.numeric(v) && length(v) == 1 && !is.na(v) && v > 0,
@@ -279,11 +281,19 @@ lifexR.options <- function(...) {
     res <- lx_trajectories(country.obj$code, pars[seq_len(nr_simu), , drop = FALSE],
                            as.numeric(omega[seq_len(nr_simu)]), l.start, n.proj,
                            meta$mcmc.options$dl.p1, meta$mcmc.options$dl.p2,
-                           isTRUE(meta$constant.variance), lb[1], lb[2], rng$mode, rng$seed,
+                           isTRUE(meta$constant.variance), lb[1], lb[2],
+                           isTRUE(.lx_fix("stop_negative_e0")), rng$mode, rng$seed,
                            .lx_rng_in(rng), index)
     .lx_rng_out(rng, res$rseed_end)
+    # A trajectory below e0 0 in the year before its last is NaN in its last year, where
+    # bayesLife's rnorm() warns once for each such year; the same warning, from the same call.
+    for (i in seq_len(res$nan)) warning(.lx_nan_warning)
     matrix(res$traj, nrow = n.proj)
 }
+
+.lx_nan_warning <- simpleWarning(
+    "NAs produced",
+    quote(rnorm(1, mean = 0, sd = (kap * if (const.var) 1 else loess.lookup(proj[a - 1])))))
 
 # ------------------------------------------------------------------------------------------
 # The gap model (the copies of e0.jmale.estimate and .do.jmale.predict)
