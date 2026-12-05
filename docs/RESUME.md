@@ -5,12 +5,8 @@ Everything is committed on `main` (not pushed: pushed after review). The parity 
 **Verdict: lifex passes.** Nothing in its forecasts or scores differs from R by more than R differs from itself
 without a match in R's own runs; three findings beyond a single R rerun are each matched (section 9.6).
 
-Still running when this was committed (not needed for the verdict): R's seed + 4 rerun of US `full-1990` on the
-M4 (`~/lifex-yardstick/usa1990-s4`, in its third convergence loop, its k block stuck: section 9.4), and on the M1
-the waiting script `MDMx/work/lifex/scores/lane_usa1990.sh` (log `scores/logs/lane-usa1990.log`), which collects
-R's seed + 2 to + 5 reruns when that run ends (`~/lifex-yardstick/usa1990-ALL-DONE`) and scores each; then
-`python scores/f1990_summary.py scores` (MDMx's Python) prints the row for section 9.4's table. To drop it instead:
-kill the script and the M4 job (`ssh m4`, `pkill -f usa1990`).
+Nothing runs for lifex on the M1 or the M4. R's last rerun (seed + 4 of US `full-1990`, four loops) finished
+after the verdict was written and is in section 9.4's table; it confirms the verdict.
 
 ## Done
 
@@ -26,7 +22,7 @@ kill the script and the M4 job (`ssh m4`, `pkill -f usa1990`).
 
 ## Next
 
-* Packaging lifex for MDMx's future runs (a docs-only plan is on branch `packaging-plan`, in its own worktree).
+* Packaging lifex for MDMx's future runs: the plan is `docs/plan-packaging.md` (merged into `main`).
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their
@@ -36,15 +32,19 @@ kill the script and the M4 job (`ssh m4`, `pkill -f usa1990`).
 
 Nothing has been deleted. Safe to delete now that sections 6 and 9 are committed:
 
-* **On the M4, all of `~/lifex-yardstick`** (5.4 GB): R's reruns (8 HMD jobs twice, 6 US runs, US
-  `full-1990` four more times, WPP `full-2010`), the WPP forecast parity, a stale copy of lifex's binary and
-  scripts, the queue scripts and logs. Everything was copied to the M1. (MDMx's own batches there are MDMx's
-  records, not lifex's.)
-* **On the M1, in `MDMx/work/lifex/`:** `scores/scratch/` (8.7 GB, R's MortCast work folders); `replay/`
+* **On the M4, all of `~/lifex-yardstick`** (4.9 GB, 10,583 files): R's reruns (8 HMD jobs twice, 6 US runs,
+  US `full-1990` four more times, WPP `full-2010`), the WPP forecast parity, a stale copy of lifex's binary and
+  scripts, the queue scripts and logs. Every file has an identical copy on the M1 (checked by MD5 on
+  5 December): the reruns in `r-reruns*/`, the parity in `forecast-parity-own-wpp-m4/`, and the 191 files the
+  collection scripts did not take (each rerun's `settings.json`, `.tsv` inputs, `run.log` and `DONE`; the
+  scripts, logs and the binary's copy) in `m4-lifex-yardstick-rest/` (5 MB), with their checksums in
+  `scores/m4-check/`. (MDMx's own batches on the M4 are MDMx's records, not lifex's.)
+* **On the M1, in `MDMx/work/lifex/`:** `scores/scratch/` (8.8 GB, R's MortCast work folders); `replay/`
   (589 MB) and `parity/` (372 MB, section 4); `mortcast-runjob/` and `mortcast/` (118 MB) and `forecast-from-r/`,
   `forecast-parity-*` (105 MB, section 5); `prepared-*` (13 MB, section 3); `bench/` (38 MB, section 7);
   `run-job/` (5 MB, superseded by `native-hmd/`); `yardstick-reruns*`, `logs/`, `chains-local/` (a link),
-  `scores/determinism/`; and the chains of R's reruns, `r-reruns*/*/sims/` and `r-reruns*/*/*/sims/` (3.9 GB).
+  `scores/determinism/`, `scores/m4-check/`; the chains of R's reruns, `r-reruns*/*/sims/` and
+  `r-reruns*/*/*/sims/` (4.4 GB); and, once the M4's copy is gone or not wanted, `m4-lifex-yardstick-rest/`.
 * **Keep while the packaging work needs them:** `r-chains/` (4.7 GB) and `r-chains-wpp/` (4.0 GB), R's stored
   chains (copies of MDMx's batches on the M4), the fixtures of `lifex forecast-from-r`, exact to R's 15 digits;
   lifex's own runs (`native-hmd/`, `native-usa/`, `native-wpp/`, `scores/lifex-seeds-*`, 80 MB), which

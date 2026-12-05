@@ -644,23 +644,27 @@ M4), so that the job has six R runs and four lifex runs:
 | R, rerun (seed + 1) | no | -0.0007 / -0.0018 | 0.0011 | 0.37 | 43 |
 | R, seed + 2 | λ_k 1.63, k 1.12 | -0.0080 / -0.0157 | 0.0050 | 0.37 | 65 |
 | R, seed + 3 | k 1.25 | -0.0059 / -0.0141 | 0.0035 | 0.36 | 60 |
+| R, seed + 4 (four loops) | k 2.28 at the first check, 1.49 at the last | -0.0107 / -0.0228 | 0.0061 | 0.51 | 92 |
 | R, seed + 5 | no | -0.0002 / -0.0004 | 0.0004 | 0.21 | 33 |
 | lifex | no | -0.0029 / -0.0059 | 0.0018 | 0.30 | 41 |
 | lifex, seed + 101 | no | -0.0025 / -0.0058 | 0.0017 | 0.59 | 65 |
 | lifex, seed + 202 | k 1.30 | -0.0053 / -0.0104 | 0.0026 | 0.34 | 57 |
 | lifex, seed + 303 | λ_k 1.71, k 1.49 | -0.0138 / -0.0281 | 0.0082 | 0.93 | 120 |
 
-(Each replaces `full-1990` alone, the other US runs R's.) R's seed + 4 rerun is not in the table. At
-its first two checks its k block was stuck harder than in any run above (k R-hat 2.28 and 1.81); it
-failed MDMx's rule at both (Triangle_4 1.055 at the first; the chains' medians at the check year 0.117
-and 0.105 years apart), and it was extended to a third loop, unfinished when this was written.
+(Each replaces `full-1990` alone, the other US runs R's.) R's seed + 4 rerun failed MDMx's rule at
+its first three checks, its k block stuck harder than in any other run (k R-hat 2.28, 1.81 and
+2.04; the chains' medians at the check year 0.117, 0.105 and 0.112 years apart, and Triangle_4 1.055
+at the first), and met it at the fourth, after 640,000 iterations per chain (2.5 hours on the M4), with k
+R-hat 1.49, as in lifex's seed + 303 run.
 
 So on this job the k block sticks in R's stored run and in three of R's five reruns, and in two of
 lifex's four runs, and the runs in which it sticks are the ones whose forecasts move. lifex's seed +
-303 run moves further than any of R's four finished reruns (0.0082 against at most 0.0050), but
-ordered by the job's relative change R's and lifex's runs interleave (R, R, lifex, lifex, lifex, R,
-R, lifex; Mann-Whitney p = 0.34 for lifex moving further), and R's seed + 4 run is stuck harder
-than lifex's seed + 303 run. Nothing in it belongs to lifex rather than to bayesLife's sampler.
+303 run moves further than any of R's five reruns (a relative change of 0.0082 against at most
+0.0061), but ordered by the job's relative change R's and lifex's runs interleave (R, R, lifex,
+lifex, lifex, R, R, R, lifex; Mann-Whitney p = 0.45 for lifex moving further), and R's seed + 4 run,
+whose k block ends as stuck as that lifex run's (k R-hat 1.49 in both), moves its forecast nearly
+as far (by 0.011 and 0.023 years against 0.014 and 0.028). Nothing in it belongs to lifex rather
+than to bayesLife's sampler.
 
 ### 9.5 The record check of the US book's looks
 
@@ -695,8 +699,9 @@ Three findings go beyond a single R rerun. Each is matched by measurements of R'
    these jobs is a favourable draw for men; over all 48 runs lifex shows no bias.
 3. One of lifex's 24 US runs moves a share of first places by up to 1.52 points. Its k block stuck
    in one chain, as in R's stored run of the same job, and the k block sticks as often in R's runs
-   as in lifex's (section 9.4). R's own reruns of that job stick in three of five, one of them
-   harder than lifex's run, and the finished ones interleave with lifex's runs.
+   as in lifex's (section 9.4). R's own reruns of that job stick in three of five; the one stuck
+   hardest moves its forecast nearly as far as lifex's run (a relative change of 0.0061 against
+   0.0082), and all five interleave with lifex's runs.
 
 Nothing is unexplained, so the stop rule does not stop. By Sam's decision of 5 December, lifex can be
 packaged and used instead of R in MDMx's future runs. Two things go with that, and neither is lifex's
