@@ -69,16 +69,18 @@ run.e0.mcmc <- function(sex=c("Female", "Male"), nr.chains = 3, iter = 160000,
     if (.lx_use_bayesLife()) return(.lx_bayesLife("run.e0.mcmc", match.call(), parent.frame()))
     .lx_check_version("run.e0.mcmc")
     if (!isTRUE(annual)) .lx_annual_stop("run.e0.mcmc", argument = TRUE)
-    if (!is.null(mcmc.options$estimation.function))
-        stop("lifexR replaces bayesLife's sampler; with mcmc.options$estimation.function call ",
-             "bayesLife::run.e0.mcmc().", call. = FALSE)
+    ef <- mcmc.options$estimation.function
+    if (!is.null(ef) && !identical(ef, .lx_default_sampler))
+        stop("lifexR replaces bayesLife's sampler; with your own mcmc.options$estimation.function ",
+             "call bayesLife::run.e0.mcmc().", call. = FALSE)
     cfg <- .lx_enter("run.e0.mcmc", parallel, nr.nodes, list(...))
     on.exit({
         .lx_set_meta_sampler(output.dir, ours = FALSE)
         .lx_unhook_options()
         .lx_leave(cfg)
     }, add = TRUE)
-    mcmc.options <- c(as.list(mcmc.options), list(estimation.function = lifexR.e0.mcmc.sampling))
+    mcmc.options <- as.list(mcmc.options)
+    mcmc.options$estimation.function <- lifexR.e0.mcmc.sampling
     res <- bayesLife::run.e0.mcmc(sex = sex, nr.chains = nr.chains, iter = iter,
                                   output.dir = output.dir, thin = thin,
                                   replace.output = replace.output, annual = annual,

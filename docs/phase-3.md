@@ -46,7 +46,7 @@ written by `fixtures/make_fixtures_rseed.R`); every earlier test passes unchange
 | Within R's seed-to-seed spread (`rng = "lifex"`) | `bench/lifexR_spread.sh`: three bayesLife and three lifexR runs of wpp2019 annual, compared pairwise | SPREAD |
 | Speed | `bench/lifexR_speed.R` | below |
 | CI | `.github/workflows/lifexR.yml` (macOS, Apple Silicon, R 4.5.3) | CI |
-| `R CMD check` | the source package, built offline from a fresh `CARGO_HOME` | tests OK; 1 NOTE (bayesLife's and bayesTFR's internals called with `:::`, most of them inside bayesLife's own copied code); 1 WARNING (`_abort` in the compiled code, from Rust's standard library; for CRAN later) |
+| `R CMD check` | the source package, built offline from a fresh `CARGO_HOME` | tests OK; 1 NOTE: bayesLife's and bayesTFR's internals called with `:::`, most of them inside bayesLife's own copied code (for CRAN later) |
 | Data | | only bayesLife's bundled `wpp2019`, its bundled templates and synthetic data |
 
 Also tested (`test-api.R`): the seven functions have bayesLife's formals; a lifexR run has

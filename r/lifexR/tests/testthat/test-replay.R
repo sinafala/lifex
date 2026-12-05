@@ -41,7 +41,8 @@ test_that("with rng = \"R\" a sequential run is bayesLife's for the same seed", 
     expect_identical(setdiff(fb, fa), c("lifexR.json", "predictions/lifexR.json"))
     expect_identical(setdiff(fa, fb), character(0))
     rda <- grepl("[.]rda$", fa)
-    expect_true(sum(rda) > 400)
+    # the chains, the meta, the predictions and a trajectory file per country and sex
+    expect_gt(sum(rda), 2 * 180)
     for (f in fa[!rda]) {
         same <- identical(readBin(file.path(a, f), "raw", file.size(file.path(a, f))),
                           readBin(file.path(b, f), "raw", file.size(file.path(b, f))))

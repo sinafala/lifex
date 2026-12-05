@@ -118,3 +118,15 @@ test_that("snowFT's arguments are accepted and ignored with parallel = TRUE", {
     expect_error(run.e0.mcmc(annual = TRUE, parallel = TRUE, output.dir = withr::local_tempdir()),
                  "sequential runs only")
 })
+
+test_that("only another sampler than bayesLife's own is refused", {
+    dir <- withr::local_tempdir()
+    expect_error(run.e0.mcmc(annual = TRUE, output.dir = dir,
+                             mcmc.options = list(estimation.function = "my.sampler")),
+                 "your own mcmc.options\\$estimation.function")
+    m <- quietly(run.e0.mcmc(nr.chains = 1, iter = 3, thin = 1, annual = TRUE, output.dir = dir,
+                             replace.output = TRUE, verbose.iter = 0,
+                             mcmc.options = list(estimation.function = "e0.mcmc.sampling")))
+    expect_identical(m$mcmc.list[[1]]$finished.iter, 3)
+    expect_true(file.exists(file.path(dir, "lifexR.json")))
+})

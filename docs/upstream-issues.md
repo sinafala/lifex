@@ -104,3 +104,28 @@ Not reported. lifex reproduces the first two; the third is read in the code, not
   their supplemental gains. Not tested: it needs `wpp2022` or `wpp2024`. lifex's own preparation
   refuses supplemental data with added populations (`data::DataError::SupplementalWithExtra`);
   through lifexR, bayesLife's own code prepares them, so lifexR would reproduce whatever it does.
+
+## Behaviours found while building lifexR (phase 3)
+
+Not reported. lifexR reproduces each, because bayesLife's own R code runs them; the first is
+lifex's own difference from R.
+
+* **lifex's projection stops one year earlier than R in one case.** When a female trajectory
+  falls below e0 0 at the second-to-last projected year, R's `generate.e0.trajectory` gives NaN
+  for the last year with the warning "NAs produced" (the spread look-up returns NA and `rnorm`
+  NaN; no later step calls the compiled `g.dl6`, which is what stops R otherwise), and
+  `e0.predict` goes on, its quantiles ignoring the NaN.  lifex stops the prediction with an
+  error (`ProjectionError::OutsideSpreadTable`), as R does when the trajectory falls below 0
+  earlier.  Checked with R's generator (`docs/phase-3.md`).  A question for Sam (faithful NaN, or
+  the error).
+* bayesLife 5.3-1 **cannot merge a user's e0 file with WPP's data in an annual run**: bayesTFR's
+  `get.observed.time.matrix.and.regions` stops with "missing value where TRUE/FALSE needed" for
+  the five-year template, a file of `last.observed` only, or an annual file (in `run.e0.mcmc`,
+  `run.e0.mcmc.extra` and, for a male file, `e0.predict.extra`).  Annual runs from user files
+  alone (`use.wpp.data = FALSE`) work.
+* `compute.residuals` fails on an annual run with missing e0 (`g.dl6` called on NA), for example
+  a run with aggregates added by `run.e0.mcmc.extra`.
+* bayesTFR's `store.traj.ascii` (behind `convert.e0.trajectories` and `save.as.ascii`) grows its
+  table with `rbind` in a loop: with `e0.jmale.predict`'s default `save.as.ascii = 1000` it takes
+  87 % of the male projection's time on wpp2019 annual (134 s of 153 s with lifexR; the same in
+  bayesLife).  Like bayesLife #16, a speed-up that would help bayesLife's users directly.

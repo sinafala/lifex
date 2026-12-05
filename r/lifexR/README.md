@@ -108,7 +108,8 @@ edit that no longer applies, so a new bayesLife release shows what to review.
   projection, a continuation) is bayesLife's for the same seed: every text file byte for byte,
   every `.rda` object identical but for the folder's path.
 
-`LIFEXR_LONG_TESTS=true` adds the longer ones.
+The examples and the same-seed comparison run when `NOT_CRAN=true` (as in CI; `R CMD check`
+without it skips them), and `LIFEXR_LONG_TESTS=true` adds the longer checks.
 
 ## Licence and credit
 
