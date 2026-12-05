@@ -18,7 +18,7 @@ the inputs and writes the outputs; lifex runs the loops.
 | Rust entry points | `src/rust/src/lib.rs` | a chain in chunks (`lx_chain_new`, `lx_chain_advance`); the added countries from given world parameters (`lx_extra_*`); one country's trajectories; hett's `tlm`; one country's male trajectories; `lifexR.json`. lifex's streams (seeded from R's generator) or R's `.Random.seed` in and out. |
 | Build | `src/Makevars`, `tools/build-source.sh` | `R CMD INSTALL r/lifexR` from the repository (cargo fetches the crates; `~/.cargo/bin` is added to `PATH`). The script makes a self-contained source package (lifex-core by `cargo package`, every crate vendored into `vendor.tar.xz`, an offline build) and, with `--binary`, the binary package for this Mac's R. |
 | Docs | `README.md`, `vignettes/lifexR.Rmd`, `man/` | the package, the seven functions, `lifexR.options`; the vignette "lifexR in place of bayesLife". |
-| CI | `.github/workflows/lifexR.yml` | the source package built and `R CMD check`ed on Apple Silicon (macOS 14 runner) with R 4.5.3, bayesTFR 7.4-5 and bayesLife 5.3-1 (MD5 checked against CRAN's index). |
+| CI | `.github/workflows/lifexR.yml` | the source package built and `R CMD check`ed on Apple Silicon (the macos-latest runner) with R 4.5.3, bayesTFR 7.4-5 and bayesLife 5.3-1 (MD5 checked against CRAN's index). |
 
 ### lifex-core: what changed (additive)
 
