@@ -30,7 +30,7 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 
 ## What may be deleted (Sam's rule: testing materials go once tested and summarised)
 
-Nothing has been deleted. Safe to delete now that sections 6 and 9 are committed:
+**Deleted on 5 December 2026** (M1: 24 GB → 9.5 GB in `MDMx/work/lifex/`; M4: `~/lifex-yardstick`, 4.9 GB), everything in the first two items below except `m4-lifex-yardstick-rest/` (5 MB), kept because it holds the settings and inputs of the R reruns that are kept.  The list as it stood:
 
 * **On the M4, all of `~/lifex-yardstick`** (4.9 GB, 10,583 files): R's reruns (8 HMD jobs twice, 6 US runs,
   US `full-1990` four more times, WPP `full-2010`), the WPP forecast parity, a stale copy of lifex's binary and
