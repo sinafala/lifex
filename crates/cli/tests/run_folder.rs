@@ -157,6 +157,27 @@ fn the_extra_step_adds_and_reprocesses_populations() {
             "the first estimation population"
         );
     }
+    // the fix extra_from_all_chains can be given to the step itself, which records it; a fix
+    // that does nothing there is refused
+    let again = config::ExtraConfig {
+        countries: Vec::new(),
+        ..cfg.clone()
+    };
+    lifex_cli::extra_cmd::extra_with_fixes(&run, &again, None, &["extra_from_all_chains".into()])
+        .unwrap();
+    let (_, m) = RunDir::open(&run).unwrap();
+    let step = m.steps.last().unwrap();
+    assert_eq!(step.command, "extra");
+    assert_eq!(
+        step.details["fixes"],
+        serde_json::json!(["extra_from_all_chains (bayesLife #12)"])
+    );
+    assert!(
+        lifex_cli::extra_cmd::extra_with_fixes(&run, &again, None, &["lower_bound".into()])
+            .unwrap_err()
+            .to_string()
+            .contains("does nothing in `lifex extra`")
+    );
     // continuing after an extra step is refused, as lifex does not port it
     assert!(continue_run(&run, ContinueIter::N(10), None).is_err());
     // predictions of every population, without male data
@@ -166,6 +187,130 @@ fn the_extra_step_adds_and_reprocesses_populations() {
     // 7 populations, 1958-1980, 17 quantiles
     assert_eq!(lines, 7 * 23 * 17);
     assert!(!run.join("predictions/male").exists());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn a_diagnosis_that_cannot_be_computed_says_why_and_fails() {
+    // 2 chains of 100 iterations, thin 4: 26 stored draws, far fewer than Raftery-Lewis's 600
+    let d = scratch("diagnose");
+    let run = fit(
+        settings(&d, &synth_toml(100, 1), &[]),
+        &d.join("run"),
+        false,
+        None,
+    )
+    .unwrap();
+    let e = lifex_cli::run::diagnose(&run, Some(4), Some(0), &[])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("Problem in e0.raftery.diag.")
+            && e.contains("Each chain has 26, 26 draws")
+            && e.contains("needs at least 600")
+            && e.contains("lifex continue"),
+        "{e}"
+    );
+    // the verdict and the step are written all the same
+    let v: serde_json::Value = serde_json::from_str(&read(&run.join("convergence.json"))).unwrap();
+    assert_eq!(v["status"], "error");
+    let (_, m) = RunDir::open(&run).unwrap();
+    assert_eq!(m.steps.last().unwrap().command, "diagnose");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn the_manifest_records_the_values_in_force() {
+    // an infinite bound, which JSON cannot hold as a number, and the defaults left unset
+    let d = scratch("manifest");
+    // per-country bounds for one population of the run and one that is not in it
+    std::fs::write(
+        d.join("bounds.txt"),
+        "country_code\tk.c.prior.up\tz.c.prior.low\n90001\t1.5\tNA\n99999\t1\t0\n",
+    )
+    .unwrap();
+    let toml = synth_toml(20, 1).replacen(
+        "[mcmc]",
+        &format!(
+            "country_overwrites = '{}'\n[mcmc]",
+            d.join("bounds.txt").display()
+        ),
+        1,
+    ) + "[mcmc_options]\n\"Triangle.prior.up\" = [inf, inf, inf, inf]\n";
+    let run = fit(settings(&d, &toml, &[]), &d.join("run"), false, None).unwrap();
+    let (_, m) = RunDir::open(&run).unwrap();
+    let s = &m.settings;
+    let o = lifex_core::options::Options::annual();
+    assert_eq!(
+        s.mcmc_options.len(),
+        lifex_core::options::Options::NAMES.len()
+    );
+    for (name, v) in &s.mcmc_options {
+        if name == "Triangle.prior.up" {
+            assert_eq!(v, &vec![f64::INFINITY; 4]);
+        } else {
+            assert_eq!(Some(v.clone()), o.get(name), "{name}");
+        }
+    }
+    assert!(read(&run.join("manifest.json")).contains("\"Inf\""));
+    assert_eq!(s.predict.seed, Some(7));
+    assert_eq!(s.data.format, Some(lifex_cli::input::Format::Wide));
+    assert_eq!(s.mcmc.mdmx.check_year, Some(1980));
+    assert_eq!(s.mcmc.mdmx.burnin, Some(20));
+    assert_eq!(s.predict.nr_traj, None);
+    // fit says which per-country bounds are in force
+    assert!(
+        m.steps[0].notes.iter().any(|n| n
+            == "per-country bounds (country_overwrites, bounds.txt): 1 population of the run \
+                ([90001]), bounds k.c.prior.up; 1 row of populations not in the run ignored, as \
+                in bayesLife"),
+        "{:?}",
+        m.steps[0].notes
+    );
+    // the run goes on from its manifest
+    continue_run(&run, ContinueIter::N(10), None).unwrap();
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn a_continued_wpp2019_run_equals_one_run_bit_for_bit() {
+    // wpp2019's 180 populations: a state read back one unit in the last place away from the one
+    // saved (as serde_json's default parser reads about one double in ten) changes later draws
+    // here within 60 iterations, which the synthetic file of a_continued_chain_equals_one_run
+    // may not show
+    let d = scratch("continue-wpp");
+    let toml = |iter: u64| {
+        format!(
+            "[data]\nfemale = '{}'\nstart_year = 1950\npresent_year = 2020\n\
+             [mcmc]\nnr_chains = 2\niter = {iter}\nthin = 10\nseed = 4711\nthreads = 2\n",
+            root().join("examples/wpp2019/e0F.txt").display()
+        )
+    };
+    let one = fit(settings(&d, &toml(120), &[]), &d.join("one"), false, None).unwrap();
+    let two = fit(settings(&d, &toml(60), &[]), &d.join("two"), false, None).unwrap();
+    continue_run(&two, ContinueIter::N(60), None).unwrap();
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for k in 1..=2 {
+        for f in ["world.csv", "countries.csv"] {
+            let a = read(&one.join(format!("chains/{k}/{f}")));
+            let b = read(&two.join(format!("chains/{k}/{f}")));
+            assert!(a == b, "chain {k}, {f}: the continued run differs");
+        }
+        // the final states too, bit for bit
+        let a = lifex_cli::runfolder::read_state(&one.join(format!("chains/{k}"))).unwrap();
+        let b = lifex_cli::runfolder::read_state(&two.join(format!("chains/{k}"))).unwrap();
+        assert_eq!(a.iter, 120);
+        assert_eq!(b.iter, 120);
+        assert_eq!(bits(&a.world), bits(&b.world));
+        assert!(
+            a.countries
+                .iter()
+                .zip(&b.countries)
+                .all(|(x, y)| bits(x) == bits(y))
+        );
+        assert_eq!(a.rng_world, b.rng_world);
+        assert_eq!(a.rng_countries, b.rng_countries);
+    }
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -304,7 +449,10 @@ fn bad_settings_are_refused_with_a_clear_message() {
         load(&format!(
             "{base}[mcmc_options]\nTriangle.c.prior.lwo = [0,0,0,0]\n"
         ))
-        .contains("unknown setting")
+        .contains(
+            "unknown setting 'Triangle.c.prior.lwo' (the 59 names lifex reads are listed in \
+                   docs/formats.md, section 1.4)"
+        )
     );
     assert!(load(&format!("{base}[mcmc_options]\nauto.conf.iter = 5\n")).contains("[mcmc.auto]"));
     assert!(load(&format!("{base}[fixes]\nlower_bnd = 0\n")).contains("unknown fix"));

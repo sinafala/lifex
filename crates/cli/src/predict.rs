@@ -435,6 +435,7 @@ pub struct PredictArgs {
 
 /// `lifex predict`: `e0.predict(end.year, burnin, nr.traj, seed, predict.jmale)`.
 pub fn predict(dir: &Path, a: &PredictArgs) -> Res<()> {
+    crate::fixes::check_for("predict", &a.fixes)?;
     let mut step = StepTimer::start("predict");
     let (run, mut m) = RunDir::open(dir)?;
     if m.chains.is_empty() {
@@ -578,6 +579,7 @@ pub fn nan_warning(n: u64) -> String {
 
 /// `lifex gap estimate`: `e0.jmale.estimate`, written to `gap.csv`.
 pub fn gap_estimate(dir: &Path, fixes_args: &[String]) -> Res<()> {
+    crate::fixes::check_for("gap estimate", fixes_args)?;
     let mut step = StepTimer::start("gap estimate");
     let (run, mut m) = RunDir::open(dir)?;
     let mut fixes = m.settings.fixes.clone();
@@ -597,6 +599,7 @@ pub fn gap_estimate(dir: &Path, fixes_args: &[String]) -> Res<()> {
 /// `lifex gap predict`: `e0.jmale.predict` from the stored female trajectories, with the
 /// estimates in `gap.csv` (estimated first if there are none).
 pub fn gap_predict(dir: &Path, seed: Option<u64>, fixes_args: &[String]) -> Res<()> {
+    crate::fixes::check_for("gap predict", fixes_args)?;
     let mut step = StepTimer::start("gap predict");
     let (run, mut m) = RunDir::open(dir)?;
     let mut fixes = m.settings.fixes.clone();

@@ -390,7 +390,10 @@ pub struct OutputConfig {
 pub struct Settings {
     pub data: DataConfig,
     pub mcmc: McmcConfig,
-    /// `[mcmc_options]` flattened to bayesLife's names.
+    /// `[mcmc_options]` flattened to bayesLife's names; in a run's manifest, every option's value
+    /// in force (bayesLife's defaults with `[mcmc_options]`).  JSON has no infinities, so an
+    /// infinite bound is written as the string `"Inf"` (or `"-Inf"`).
+    #[serde(with = "option_values")]
     pub mcmc_options: BTreeMap<String, Vec<f64>>,
     pub extra: Option<ExtraConfig>,
     pub predict: PredictConfig,
@@ -399,7 +402,92 @@ pub struct Settings {
     pub fixes: Fixes,
 }
 
+/// `Settings::mcmc_options` in JSON: finite values as numbers, infinite ones as `"Inf"` and
+/// `"-Inf"`, as the run folder's CSV files write them (JSON has no infinities).
+mod option_values {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::collections::BTreeMap;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(untagged)]
+    enum Value {
+        Number(f64),
+        Text(String),
+    }
+
+    pub fn serialize<S: Serializer>(
+        m: &BTreeMap<String, Vec<f64>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        let out: BTreeMap<&String, Vec<Value>> = m
+            .iter()
+            .map(|(k, v)| {
+                let v = v
+                    .iter()
+                    .map(|&x| {
+                        if x.is_finite() {
+                            Value::Number(x)
+                        } else {
+                            Value::Text(crate::runfolder::num(x))
+                        }
+                    })
+                    .collect();
+                (k, v)
+            })
+            .collect();
+        out.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<BTreeMap<String, Vec<f64>>, D::Error> {
+        let m = BTreeMap::<String, Vec<Value>>::deserialize(d)?;
+        m.into_iter()
+            .map(|(k, v)| {
+                let v = v
+                    .into_iter()
+                    .map(|x| match x {
+                        Value::Number(x) => Ok(x),
+                        Value::Text(t) if t == "Inf" => Ok(f64::INFINITY),
+                        Value::Text(t) if t == "-Inf" => Ok(f64::NEG_INFINITY),
+                        Value::Text(t) => Err(serde::de::Error::custom(format!(
+                            "mcmc_options {k}: '{t}' is not a number"
+                        ))),
+                    })
+                    .collect::<Result<Vec<f64>, D::Error>>()?;
+                Ok((k, v))
+            })
+            .collect()
+    }
+}
+
 impl Settings {
+    /// The settings with every default that is known when the run is made filled in, as the
+    /// manifest records them: the seed (`seed`), the e0 file's layout (`format`), every option in
+    /// force (`[mcmc_options]`), the prediction's seed and the `mdmx` rule's check year and
+    /// burn-in.  The values are those the defaults give, so nothing computed changes.  Left as
+    /// they are: `threads` (the results do not depend on them) and `[predict] nr_traj`, whose
+    /// default depends on the chains' length when predicting (each prediction records it).
+    pub fn with_defaults(mut self, seed: u64, format: Format) -> Res<Self> {
+        self.mcmc.seed = Some(seed);
+        self.data.format = Some(format);
+        let o = self.options(Vec::new())?;
+        self.mcmc_options = Options::NAMES
+            .iter()
+            .map(|&n| {
+                let v = o
+                    .get(n)
+                    .expect("Options::get takes every name of Options::NAMES");
+                (n.to_string(), v)
+            })
+            .collect();
+        self.predict.seed.get_or_insert(seed);
+        let x = &mut self.mcmc.mdmx;
+        x.check_year.get_or_insert(self.predict.end_year);
+        x.burnin.get_or_insert(self.predict.burnin);
+        Ok(self)
+    }
+
     /// The run's seed (set when the run is created).
     pub fn seed(&self) -> u64 {
         self.mcmc

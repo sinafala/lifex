@@ -97,14 +97,21 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   Locally the same: `cargo test --workspace` 126 passed, 1 ignored, clippy and fmt clean (lifexR's
   crate too); lifexR's `R CMD check` from an offline source build 1 NOTE, the same test counts.
 * **For Sam:**
+  * lifexR's continuation with lifex's streams starts a new stream (seeded from R's generator), so a
+    lifexR run continued in steps is not the draws of one run without a stop, as a run of the lifex
+    program now is. bayesLife's own continuation is not either in general (bayesLife #14). Making it
+    exact would mean keeping lifex's stream positions with the run, beside bayesLife's objects; left for
+    your word (documented in lifexR's README meanwhile).
+  * `lifex diagnose` now exits with status 1 when Raftery-Lewis cannot be computed (the independent
+    check's m3, decided as bayesLife's `e0.diagnose` behaves); say if you prefer status 0 with the
+    verdict `error`.
   * lifexR's source package also ships its 47 crates.io dependencies, vendored (MIT or Apache-2.0
     for most; one Zlib, one with Unicode-3.0, all compatible with GPL-3); CRAN would want their
     authors and licences listed (for example in `inst/AUTHORS`) before a submission.
 * **What is next, in order:**
-  1. The independent check of phase 1 (`docs/brief-independent-check.md`, now pointing at `main`), run by
-     the coordinator on `main` at `7c246b9` or later. The release rehearsal's archives (run 47573371575, built
-     from `443ec40`) predate the merge and the fidelity change; a new rehearsal (push `main` to a branch
-     `release-check/<name>`) would give current archives.
+  1. The independent check of phase 1 is done (below, "Independent check, 2026-12-05"). The release
+     rehearsal's archives (run 47573371575, built from `443ec40`) predate the merges of 5 December; a new
+     rehearsal (push `main` to a branch `release-check/<name>`) would give current archives.
   2. Then, on Sam's word, tag `v0.1.0` and let the workflow make the draft release.
   3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
   4. Phase 4, for Hana (the performance report, the packages, the one-page note).
@@ -116,6 +123,56 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their
   last digit (section 9.5).
+
+## Independent check, 2026-12-05
+
+A fresh agent ran `docs/brief-independent-check.md` on `c38ff1e`: no blocker, two major and ten minor
+findings, all resolved on branch `independent-check`. No estimate moved but where M2's fix makes a continued
+run exact: the wpp2019 example writes the same files byte for byte (run times apart), and a run folder made
+before the change predicts the same files with the new program.
+
+* **M2, a continued run drifted from one without a stop in the last bits** (guide section 6's guarantee).
+  Cause found: `continue` read `state.json` with serde_json's default parser, which reads about one double in
+  ten one unit in the last place away (182,214 of 2,000,000 test values). Fixed with serde_json's
+  `float_roundtrip` (the workspace's `Cargo.toml`; `Cargo.lock` unchanged): the tester's case (wpp2019, seed
+  4711, 3 chains, 4 threads, 30,000 against 20,000 + 10,000) and 3,000 against 2,000 + 1,000 now give every
+  stored draw identical (before: 1,780 + 579 + 1,144 country values and 33 world values differed in the
+  shorter case). Tests: `a_chain_state_reads_back_bit_for_bit` and
+  `a_continued_wpp2019_run_equals_one_run_bit_for_bit`, both failing without the feature. lifexR: its
+  continuation passes bayesLife's stored state to lifex as R's doubles, exactly; with `rng = "R"` one chain
+  continued in its R session equals one run without a stop (new test in `test-replay.R`), but in general a
+  lifexR continuation is not the unbroken run's draws: bayesLife's `continue.e0.mcmc` takes R's generator as
+  it finds it (bayesLife #14), and with lifex's streams lifexR seeds a new stream from R's generator at each
+  call. Documented in lifexR's README; for Sam below.
+* **M1, bayesLife #8 unexplained:** guide section 7 explains lambda_k's constant chain and k's slow mixing
+  (Raftery-Lewis asked 15,977,600 iterations for k in the 30,000-iteration run, thin 10, burn-in 10,000),
+  why bayesLife's rule can stay red, and the `mdmx` rule as the documented way around it (no default
+  changed); `formats.md` section 2.5 explains lambda_k's `Inf`, 0 and `NA`; upstream-issues' #8 row points
+  there.
+* **m1:** guide section 5's block now shows defaults only (settings without a default commented out), with an
+  example block apart.
+* **m2:** the manifest records the values in force: all 59 `[mcmc_options]`, the file's layout, the
+  prediction's seed, the `mdmx` rule's check year and burn-in; `threads` and `nr_traj` stay as given
+  (documented). Found on the way: an infinite option (`inf` in TOML, which bayesLife allows) was written as
+  `null` and broke every later command; it is now `"Inf"`.
+* **m3:** `lifex diagnose` now exits 1 when Raftery-Lewis cannot be computed (decided: as bayesLife's
+  `e0.diagnose` stops with an error), after writing `convergence.json` and the step; the message gives each
+  chain's draws, the 600 needed and the remedy. `lifex run` still goes on, as bayesLife's auto run does.
+* **m4:** an unknown `[mcmc_options]` name points to `docs/formats.md`, section 1.4.
+* **m5:** guide section 2 and the README say the release archive and `--tag v0.1.0` wait for the release.
+* **m6:** each shipped document says which files it names are repository-only, for developers; fidelity's,
+  the CHANGELOG's and upstream-issues' pointers reworded.
+* **m7:** each command's `--fix` takes only the fixes that act there and refuses others, saying where they
+  act; `--help` lists them; `lifex extra` takes `--fix extra_from_all_chains`; guide section 9's table has an
+  "Acts in" column.
+* **m8:** guide section 6, "Trajectories that fall below e0 0", describes every case once (adding the last
+  year, which stays below 0, as in bayesLife); sections 9 and 13, fidelity and upstream-issues' #9 row point
+  there.
+* **m9:** `formats.md` section 2.5 says R-hat and ESS use every stored draw after the burn-in at the chains'
+  thinning, and the diagnosis's `thin` applies to Raftery-Lewis only.
+* **m10:** `fit` prints a line when per-country bounds are in force (populations, bounds, rows ignored).
+* **Surprises:** guide section 3 explains the equal present-year quantiles; section 6 says `predict` runs on
+  one thread.
 
 ## What may be deleted (Sam's rule: testing materials go once tested and summarised)
 

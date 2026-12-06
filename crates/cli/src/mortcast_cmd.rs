@@ -72,7 +72,7 @@ pub struct MortcastArgs {
     /// A set of fixes (mdmx: a_x from the last year).
     #[arg(long)]
     pub profile: Option<String>,
-    /// A fix, NAME[=VALUE] (mortcast_ax, mortcast_unreachable); repeatable.
+    /// A fix, NAME[=VALUE]; repeatable: mortcast_ax, mortcast_unreachable.
     #[arg(long = "fix", value_name = "NAME[=VALUE]")]
     pub fixes: Vec<String>,
 }
@@ -101,6 +101,7 @@ fn write_messages(path: &Path, messages: &[String]) -> Res<()> {
 }
 
 pub fn run(a: MortcastArgs) -> Res<()> {
+    crate::fixes::check_for("mortcast", &a.fixes)?;
     let out = a.out.clone().unwrap_or_else(|| a.dir.clone());
     fs::create_dir_all(&out)?;
     let rotate = match a.rotate {

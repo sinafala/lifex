@@ -32,8 +32,9 @@ file, in bayesLife's `my.e0.file` layout or a long CSV); bayesLife's plots and `
 Download the archive for your system from the releases page (macOS on Apple Silicon or Intel,
 Linux x86_64, Windows x86_64), unpack it and run `./lifex --version`. On macOS, remove the
 quarantine of a browser download once: `xattr -d com.apple.quarantine lifex`. With Rust:
-`cargo install --git https://github.com/sinafala/lifex --tag v0.1.0 lifex-cli`.
-`docs/guide.md`, section 2, has the details.
+`cargo install --git https://github.com/sinafala/lifex --tag v0.1.0 lifex-cli`. Both wait for
+the release of version 0.1.0; until then, build lifex from a clone ("Building and testing",
+below). `docs/guide.md`, section 2, has the details.
 
 ## A five-minute run
 

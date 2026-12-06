@@ -461,8 +461,15 @@ pub fn save_state(dir: &Path, r: &ChainRunner, codes: &[i64]) -> Res<()> {
             .collect(),
         events: events_array(&r.events),
     };
+    write_state(dir, &s)
+}
+
+/// Writes `state.json`.  Its doubles are the shortest decimals that read back into the same
+/// doubles, and serde_json's `float_roundtrip` feature (the workspace's) reads them back exactly,
+/// so that a continued chain goes on from the very state it stopped at.
+pub fn write_state(dir: &Path, s: &ChainState) -> Res<()> {
     let tmp = dir.join("state.json.tmp");
-    fs::write(&tmp, serde_json::to_string(&s)? + "\n")?;
+    fs::write(&tmp, serde_json::to_string(s)? + "\n")?;
     fs::rename(&tmp, dir.join("state.json"))?;
     Ok(())
 }
@@ -510,6 +517,46 @@ fn set_pos(s: &mut Stream, pos: u128) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chain_state_reads_back_bit_for_bit() {
+        // doubles of the sizes a chain's state holds, about one in ten of which serde_json's
+        // default parser reads one unit in the last place away from the double written
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            ((x >> 11) as f64 / (1u64 << 53) as f64) * 10f64.powi((x & 7) as i32 - 3)
+        };
+        let world: [f64; 13] = std::array::from_fn(|_| next());
+        let countries: Vec<[f64; 6]> = (0..500).map(|_| std::array::from_fn(|_| next())).collect();
+        let s = ChainState {
+            iter: 1001,
+            thin: 10,
+            seconds: next(),
+            world,
+            countries,
+            country_codes: (1..=500).collect(),
+            rng_world: u128::MAX.to_string(),
+            rng_countries: vec!["340282366920938463463374607431768211455".into(); 500],
+            events: [1, 2, 3, 4, 5],
+        };
+        let dir = std::env::temp_dir().join(format!("lifex-state-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        write_state(&dir, &s).unwrap();
+        let back = read_state(&dir).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&back.world), bits(&s.world));
+        assert_eq!(back.countries.len(), s.countries.len());
+        for (a, b) in back.countries.iter().zip(&s.countries) {
+            assert_eq!(bits(a), bits(b));
+        }
+        assert_eq!(back.seconds.to_bits(), s.seconds.to_bits());
+        assert_eq!(back.rng_world, s.rng_world);
+        assert_eq!(back.events, s.events);
+    }
 
     #[test]
     fn utc_time_is_formatted() {

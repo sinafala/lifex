@@ -2,9 +2,10 @@
 
 Every file lifex writes is CSV (comma-separated, a header row, `.` as the decimal point, `\n` at
 the end of each line) or JSON. Numbers are written in the shortest form that reads back into the
-same double, so reading a file gives exactly the values lifex computed; very small or large
-numbers are written with an exponent (`1.5e-7`). A missing value is `NA`, infinities `Inf` and
-`-Inf`. Logical values are `TRUE` and `FALSE`, as R writes them.
+same double, so reading a file gives exactly the values lifex computed (lifex reads its JSON files
+back exactly too); very small or large numbers are written with an exponent (`1.5e-7`). A missing
+value is `NA`, infinities `Inf` and `-Inf` (in JSON, which has no infinities, the strings `"Inf"`
+and `"-Inf"`). Logical values are `TRUE` and `FALSE`, as R writes them.
 
 Years are calendar years. "Population" and "country" mean the same thing: a row of the e0 file.
 
@@ -79,7 +80,7 @@ removes it.
 | `layout` | the version of this layout (1) |
 | `lifex` | `version`, `commit` (with `-modified` if built from a changed tree), `rustc`, `target`, `os`, `arch`, `upstream` (the R packages mirrored) |
 | `created` | when the run folder was made (UTC) |
-| `settings` | every setting, defaults filled in: `data`, `mcmc` (with the seed used), `mcmc_options` (flattened), `extra`, `predict`, `gap`, `diagnose`, `fixes` (the fixes in force at `fit`) |
+| `settings` | every setting, with the defaults in force filled in: `data` (with `format`, the e0 file's layout as read), `mcmc` (with the seed used, and `mdmx`'s `check_year` and `burnin`), `mcmc_options` (all 59 of section 1.4, by name, the values in force: bayesLife's defaults with the settings file's; an empty array is a starting value not set; an infinite bound is the string `"Inf"`), `extra`, `predict` (with `seed`), `gap`, `diagnose`, `fixes` (the fixes in force at `fit`). Two stay as given, `null` when not set: `mcmc.threads` (the results do not depend on it; by default one per chain, at most the cores) and `predict.nr_traj` (by default the smaller of the stored draws after burn-in and 2,000, which depends on the chains when predicting: each `predict` step's `details` record the number used). Run folders made before this was added (5 December 2026) record only the settings given, and later commands read both. |
 | `inputs` | for each input (`female`, `male`, `country_overwrites`, `supplemental`, and each extra step's `extraN_e0`, `extraN_country_overwrites`): `original` (where it was read), `file` (its copy in the run folder) and `sha256` |
 | `chains` | for each chain: `chain`, `iter` (the last finished iteration; 1 is the starting state), `thin`, `stored_draws` |
 | `extra_steps` | for each `lifex extra`: its inputs, `burnin`, `thin`, `seed`, and the codes `replaced` (sampled again) and `added` |
@@ -134,7 +135,8 @@ population by population in the model's order.
 After `lifex extra`, `countries.csv` also holds the added populations: their draw in a row is the
 one sampled with that row's position, as in bayesLife's trace files.
 
-`state.json`: what `lifex continue` needs to go on exactly where the chain stopped: `iter`,
+`state.json`: what `lifex continue` needs to go on exactly where the chain stopped (its numbers
+are read back bit for bit, so a continued chain equals one run without a stop): `iter`,
 `thin`, `seconds` (spent sampling), `world` (13 values in `world.csv`'s order), `countries` (6
 values per population), `country_codes`, the positions of the chain's random streams
 (`rng_world`, `rng_countries`) and counts of rare events in bayesLife's samplers (`events`: a
@@ -150,10 +152,23 @@ first, then each population's.
 |---|---|
 | `parameter` | the parameter's name, as in the chain files |
 | `country_code` | the population (`NA` for a world parameter) |
-| `rhat` | coda's Gelman-Rubin potential scale reduction factor (point estimate), over the stored draws after the burn-in |
+| `rhat` | coda's Gelman-Rubin potential scale reduction factor (point estimate) |
 | `ess` | coda's effective sample size over all chains |
 | `rl_n_q025`, `rl_n_q975` | Raftery-Lewis's iterations needed (the median over the chains) for the 2.5 % and 97.5 % quantiles, as bayesTFR's `tfr.raftery.diag` gives them |
 | `rl_burnin_q025`, `rl_burnin_q975` | Raftery-Lewis's burn-in, likewise |
+
+The burn-in and thinning: `rhat` and `ess` use every stored draw after the diagnosis's burn-in
+(`[diagnose] burnin` or `--burnin`, in iterations, as bayesLife counts them), at the chains' own
+thinning; the diagnosis's `thin` (`[diagnose] thin` or `--thin`) applies to Raftery-Lewis only,
+which also starts after the burn-in, as `e0.diagnose` does. `rhat` and `ess` are `NA` when a
+chain has fewer than two draws after the burn-in.
+
+A parameter constant in every chain, such as lambda_k in the annual model (bayesLife issue #8:
+its sampler almost never moves it; `docs/guide.md`, section 7), has `rhat` `Inf`, `ess` 0 and
+`NA` in the four Raftery-Lewis columns, because bayesTFR's diagnosis leaves out a parameter that
+is constant in a chain (with the fix `raftery_skip_constant`, `convergence.json` lists it under
+`constant`). The Raftery-Lewis columns are `NA` for every parameter when the diagnosis failed
+(`convergence.json`'s `status` `error`).
 
 `convergence.json`: `e0.diagnose`'s verdict: `time`, `burnin`, `thin`, `status` (`green`, `red` or
 `error`), `iter_needed` (iterations still needed), `iter_total` (after burn-in, all chains),

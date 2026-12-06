@@ -609,6 +609,26 @@ fn rl_block(
     Ok(out)
 }
 
+/// The draws each chain gives the diagnosis after the burn-in and thinning, as [`e0_diagnose`]
+/// takes them, and Raftery-Lewis's minimum for `opts`' quantiles (600 with bayesLife's q, r and
+/// s): what a message about a failed diagnosis can tell the user.  `None` when the burn-in and
+/// thinning themselves are refused (the diagnosis's own error says why).
+pub fn draws_available(
+    chains: &[&Draws],
+    burnin: u64,
+    thin: u64,
+    opts: &RafteryOptions,
+) -> Option<(Vec<usize>, i32)> {
+    let (rows, _) = burned_and_thinned(chains, burnin, thin).ok()?;
+    let nmin = opts
+        .q
+        .iter()
+        .map(|&q| rl_constants(q, opts.r, opts.s).1)
+        .max()
+        .unwrap_or(0);
+    Some((rows.iter().map(Vec::len).collect(), nmin))
+}
+
 /// bayesLife 5.3-1's `e0.diagnose(sim.dir, thin, burnin, express = FALSE)` on lifex's chains
 /// (bayesTFR 7.4-5's `.do.diagnose` and `tfr.raftery.diag`): `burnin` and `thin` in iterations,
 /// as MDMx passes them (`cfg$burnin`, `cfg$diag_thin`).  The chains' stored draws are read as

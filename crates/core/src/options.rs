@@ -499,7 +499,9 @@ pub fn ini_value(ini: &Option<Vec<f64>>, chain: usize, nr_chains: usize) -> Opti
 /// A setting that [`Options::set`] or [`CountryOverwrite::from_r_columns`] refuses.
 #[derive(Debug, Error, Clone, PartialEq)]
 pub enum OptionError {
-    #[error("unknown setting '{0}' (lifex reads the settings listed in Options::NAMES)")]
+    #[error(
+        "unknown setting '{0}' (the 59 names lifex reads are listed in docs/formats.md, section 1.4)"
+    )]
     Unknown(String),
     #[error("setting '{name}' takes {expected} value(s), not {got}")]
     Length {
