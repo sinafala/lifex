@@ -120,7 +120,7 @@ without it skips them), and `LIFEXR_LONG_TESTS=true` adds the longer checks.
 
 | Person | Roles | Affiliation, ORCID, contact |
 |---|---|---|
-| Samuel J. Clark | author, maintainer (aut, cre) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
+| Samuel J. Clark | author, maintainer, copyright holder (aut, cre, cph) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
 | Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of bayesLife's R code that lifexR copies and of the bayesLife code that lifex-core ports (cph); not involved in lifexR | the authors of bayesLife 5.3-1 |
 | Hana Sevcikova, Leontine Alkema, Peiran Liu, Adrian Raftery, Bailey Fosdick, Patrick Gerland | copyright holders of the bayesTFR code that lifex-core ports (cph); not involved in lifexR | the authors of bayesTFR 7.4-5 |
 | Hana Sevcikova, Nan Li, Patrick Gerland | copyright holders of the MortCast code that lifex-core ports (cph); not involved in lifexR | the authors of MortCast 2.8-0 |

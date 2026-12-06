@@ -47,20 +47,22 @@ The first release for users other than the MDMx project.
   (`nmath`, the random number generators, `nlm`, `lm.fit`'s LINPACK routines, `ar.yw`) and the
   reference BLAS routines R ships, whose licence (LAPACK's modified BSD licence) `NOTICE`
   reproduces. lifexR's `DESCRIPTION` lists them as copyright holders and its `inst/COPYRIGHTS`
-  repeats the notice, since its source package contains lifex-core.
+  repeats the notice, since its source package contains lifex-core. Samuel J. Clark is lifexR's
+  author, maintainer and copyright holder (R's roles `aut`, `cre`, `cph`), as in lifex's README.
 
 ### Changed
 
-* **A female trajectory that falls below e0 0 in the year before its last projected year** is
-  NaN in its last year, as in bayesLife, and the prediction goes on: lifex warns "NAs produced",
+* **A female trajectory that falls below e0 0 in the year before its last projected year** is NaN
+  in its last year, as in bayesLife, and the prediction goes on: lifex warns "NAs produced",
   counts the years (`nan_trajectory_years` in the manifest), writes them as `NA` and leaves them
   out of the quantiles, means and standard deviations (bayesLife's `na.rm = TRUE`); the male
-  projection then stops at that population, as bayesLife's does. lifex used to stop the female
-  prediction there; that is now the fix `stop_negative_e0`. A trajectory below 0 in an earlier
-  year still stops the prediction, as in bayesLife. In the library, `BoundCounts` has a field
-  `nan`, `TrajectorySettings` a field `stop_negative_e0`, `project_female_with` takes the
-  settings whole, and `GapError::FemaleNaN` is the male projection's stop. No estimate of a run
-  without such trajectories moves.
+  projection then stops at that population, as bayesLife's does; lifexR lets bayesLife's own step
+  raise that error (message and call, its `if` on the female year), with R's generator where
+  bayesLife leaves it. lifex used to stop the female prediction there; that is now the fix
+  `stop_negative_e0`. A trajectory below 0 in an earlier year still stops the prediction, as in
+  bayesLife. In the library, `BoundCounts` has a field `nan`, `TrajectorySettings` a field
+  `stop_negative_e0`, `project_female_with` takes the settings whole, and `GapError::FemaleNaN` is
+  the male projection's stop. No estimate of a run without such trajectories moves.
 * **A population whose male e0 ends more years before the present year than the prediction
   projects** stops the male projection, as in bayesLife, whose `.do.jmale.predict` weights the
   male years it fills before the present year by a vector with one value per projected year (NA

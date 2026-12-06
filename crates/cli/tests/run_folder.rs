@@ -493,6 +493,7 @@ fn trajectories_below_zero_in_the_year_before_the_last_are_nan_as_in_bayeslife()
         e.contains("country 90099") && e.contains("outside the spread table"),
         "{e}"
     );
+    std::fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]

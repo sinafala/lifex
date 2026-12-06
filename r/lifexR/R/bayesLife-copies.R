@@ -695,11 +695,13 @@ e0.jmale.predict <- function(e0.pred, estimates=NULL, gap.lim=c(0,18),  #gap.lim
 		# projected), bayesLife's first step of the first trajectory, which stops as bayesLife does
 		if (is.na(G1)) predict.one.trajectory(G1, trajectoriesF[2, 1])                  # lifexR
 		# lifexR: the loop over the trajectories (predict.one.trajectory for each) is one call
-		# to lifex, which draws the gaps in bayesLife's order
+		# to lifex, which draws the gaps in bayesLife's order; at a NaN female year
+		# predict.one.trajectory itself stops, as in bayesLife
 		Mtraj[1,] <- e0m.data[last.obs.index,icountry]                                 # lifexR
 		Mtraj[2:nrow(Mtraj),] <- .lx_male_trajectories(lx.rng, icountry, G1,          # lifexR
 			trajectoriesF[2:nrow(trajectoriesF), , drop = FALSE],                     # lifexR
-			e0f.data[first.year,icountry], estimates, gap.lim, maxe0)                  # lifexR
+			e0f.data[first.year,icountry], estimates, gap.lim, maxe0,                  # lifexR
+			predict.one.trajectory)                                                    # lifexR
 		quantiles[icountry,,] = apply(Mtraj, 1, quantile, quantiles.to.keep, na.rm = TRUE)
  		traj.mean.sd[icountry,1,] <- apply(Mtraj, 1, mean, na.rm = TRUE)
  		traj.mean.sd[icountry,2,] = apply(Mtraj, 1, sd, na.rm = TRUE)

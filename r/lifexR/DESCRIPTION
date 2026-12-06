@@ -3,7 +3,7 @@ Type: Package
 Title: Bayesian Projection of Life Expectancy, Annual Model, Computed by 'lifex'
 Version: 0.1.0
 Authors@R: c(
-    person("Samuel J.", "Clark", role = c("aut", "cre"), email = "work@samclark.net",
+    person("Samuel J.", "Clark", role = c("aut", "cre", "cph"), email = "work@samclark.net",
            comment = c(ORCID = "0000-0002-4929-6231")),
     person("Hana", "Sevcikova", role = "cph",
            comment = "author of the bayesLife R code that lifexR copies, and of the bayesLife, bayesTFR and MortCast code that lifex-core ports; not involved in lifexR"),

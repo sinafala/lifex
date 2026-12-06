@@ -373,7 +373,12 @@ lifexR.options <- function(...) {
         " iterations:", fit$iter, "\n")
 }
 
-.lx_male_trajectories <- function(rng, index, G1, ftraj, e53, estimates, gap.lim, maxe0) {
+# One country's male trajectories, `.do.jmale.predict`'s loop over them.  At a NaN female year
+# (a female trajectory below e0 0 the year before its last), lifex stops where bayesLife stops,
+# with R's generator where bayesLife leaves it, and bayesLife's own step (`one.trajectory`, its
+# predict.one.trajectory) raises R's error there, message and call.
+.lx_male_trajectories <- function(rng, index, G1, ftraj, e53, estimates, gap.lim, maxe0,
+                                  one.trajectory) {
     c1 <- estimates$eq1$coefficients
     dof2 <- estimates$eq2$dof
     res <- lx_male_trajectories(G1, e53, ftraj, nrow(ftraj),
@@ -382,6 +387,10 @@ lifexR.options <- function(...) {
                                 estimates$eq2$sigma, if (is.null(dof2)) NA_real_ else dof2,
                                 gap.lim, maxe0, rng$mode, rng$seed, .lx_rng_in(rng), index)
     .lx_rng_out(rng, res$rseed_end)
+    if (!is.null(res$nan_at)) {
+        one.trajectory(G1, ftraj[res$nan_at[1], res$nan_at[2]])
+        stop("lifexR: bayesLife's step did not stop at the NaN female year")
+    }
     matrix(res$traj, nrow = nrow(ftraj))
 }
 

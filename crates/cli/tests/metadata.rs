@@ -1,8 +1,9 @@
 //! The author's name, ORCID and contact address agree wherever lifex and lifexR state them
 //! (`Cargo.toml`, `CITATION.cff`, `NOTICE`, `README.md`, and lifexR's `DESCRIPTION`, `README.md`,
-//! `inst/COPYRIGHTS` and vignette), with the acknowledgement of the AI assistance; no file of the
-//! repository gives the author's other address, which is not his contact; and the authors of the
-//! code lifex ports are credited alike in `NOTICE`, `CITATION.cff`, both READMEs, lifexR's
+//! `inst/COPYRIGHTS` and vignette), with the acknowledgement of the AI assistance, and his roles
+//! (author, maintainer and copyright holder) in lifexR's `DESCRIPTION` and both READMEs; no file
+//! of the repository gives the author's other address, which is not his contact; and the authors
+//! of the code lifex ports are credited alike in `NOTICE`, `CITATION.cff`, both READMEs, lifexR's
 //! `DESCRIPTION` (as copyright holders) and its `inst/COPYRIGHTS`.
 
 use std::path::{Path, PathBuf};
@@ -80,10 +81,19 @@ fn the_authors_name_orcid_and_address_agree() {
         "r/lifexR/DESCRIPTION",
         &desc,
         &format!(
-            "person(\"Samuel J.\", \"Clark\", role = c(\"aut\", \"cre\"), email = \"{EMAIL}\", \
-             comment = c(ORCID = \"{ORCID}\"))"
+            "person(\"Samuel J.\", \"Clark\", role = c(\"aut\", \"cre\", \"cph\"), \
+             email = \"{EMAIL}\", comment = c(ORCID = \"{ORCID}\"))"
         ),
     );
+    // author, maintainer and copyright holder, as R's roles, in both READMEs as in the
+    // DESCRIPTION
+    for rel in ["README.md", "r/lifexR/README.md"] {
+        has(
+            rel,
+            &text(rel),
+            &format!("| {NAME} | author, maintainer, copyright holder (aut, cre, cph) |"),
+        );
+    }
 }
 
 /// Every file under `dir` but git's and the build folders.

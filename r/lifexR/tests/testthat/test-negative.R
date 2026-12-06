@@ -1,9 +1,11 @@
 # A female trajectory that falls below e0 0 in the year before its last: bayesLife's spread
 # look-up gives NA, rnorm() returns NaN (drawing nothing) and warns "NAs produced", and e0.predict
 # goes on, its summaries without the NaN; the male projection then stops at that population
-# ("missing value where TRUE/FALSE needed").  lifexR does the same; with the fix stop_negative_e0
-# it stops in the female projection.  Synthetic data: four populations, the third with e0 falling
-# to about 0.5 in the present year, so that many of its trajectories are below 0 a year later.
+# ("missing value where TRUE/FALSE needed", in predict.one.trajectory's `if` on the female year).
+# lifexR does the same, with bayesLife's error (message and call) and, with R's generator, R's
+# generator after it; with the fix stop_negative_e0 it stops in the female projection.
+# Synthetic data: four populations, the third with e0 falling to about 0.5 in the present year,
+# so that many of its trajectories are below 0 a year later.
 
 negative_files <- function(dir) {
     yrs <- 1900:1960
@@ -37,7 +39,8 @@ negative_estimates <- list(
     eq2 = list(coefficients = c(Gprev = 0.98), sigma = 0.34, dof = NULL))
 
 # Everything a prediction does: its trajectories, quantiles and means, its warnings (message and
-# call), and its male projection's error with the male files written before it.
+# call), its male projection's error (message and call) with the male files written before it,
+# and R's generator after the error.
 negative_predict <- function(engine, rng, sim, files, out, fixes = list()) {
     old <- lifexR.options(engine = engine, rng = rng, fixes = fixes)
     on.exit(lifexR.options(old))
@@ -54,11 +57,12 @@ negative_predict <- function(engine, rng, sim, files, out, fixes = list()) {
                                             my.e0.file = files$male,
                                             my.locations.file = files$locations,
                                             save.as.ascii = 0, verbose = FALSE)),
-                   error = function(e) conditionMessage(e))
+                   error = function(e) e)
+    seed <- .Random.seed
     jdir <- file.path(out, "predictions", "joint_male")
     list(traj = lapply(90001:90004, function(code) get.e0.trajectories(p, code)),
          quantiles = p$quantiles, mean.sd = p$traj.mean.sd, warnings = w, jmale = jm,
-         jmale.files = sort(list.files(jdir, pattern = "^traj_country")))
+         jmale.files = sort(list.files(jdir, pattern = "^traj_country")), seed = seed)
 }
 
 negative_setup <- function() {
@@ -86,7 +90,9 @@ test_that("NaN in the last year, R's warnings and the male projection's stop are
     expect_false(any(sapply(b$traj[-3], function(t) anyNA(t))))
     expect_length(b$warnings, sum(nan))
     expect_identical(unique(vapply(b$warnings, `[[`, "", 1)), "NAs produced")
-    expect_identical(b$jmale, "missing value where TRUE/FALSE needed")
+    expect_s3_class(b$jmale, "error")
+    expect_identical(conditionMessage(b$jmale), "missing value where TRUE/FALSE needed")
+    expect_match(deparse(conditionCall(b$jmale))[1], "^if \\(ftraj\\[time\\] <= maxe0\\) \\{")
     expect_identical(b$jmale.files, c("traj_country90001.rda", "traj_country90002.rda"))
     # lifexR with lifex's streams: the same kind of outcome
     x <- negative_predict("lifex", "lifex", s$sim, s$files, file.path(s$dir, "x"))
@@ -95,9 +101,11 @@ test_that("NaN in the last year, R's warnings and the male projection's stop are
     expect_true(all(xnan[rownames(x$traj[[3]]) != "1960", ] == FALSE))
     expect_identical(x$warnings, rep(list(b$warnings[[1]]), sum(xnan)))
     expect_false(anyNA(x$quantiles))
+    # the same error, message and call (the condition objects identical)
     expect_identical(x$jmale, b$jmale)
     expect_identical(x$jmale.files, b$jmale.files)
-    # with R's generator, everything is bayesLife's (shown on Apple Silicon)
+    # with R's generator, everything is bayesLife's, R's generator after the stop included
+    # (shown on Apple Silicon)
     skip_if_not(apple_silicon(), "the replay of R's arithmetic is shown on Apple Silicon only")
     r <- negative_predict("lifex", "R", s$sim, s$files, file.path(s$dir, "r"))
     expect_identical(r, b)
