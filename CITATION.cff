@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: >-
   If you use lifex, please cite it as below, together with bayesLife and MortCast, whose models
-  it ports. Developed with the assistance of Claude (Anthropic) as a research assistant; every
+  it ports, and the papers that describe their methods (the last three references). Developed with the assistance of Claude (Anthropic) as a research assistant; every
   scientific decision is the author's.
 title: "lifex: bayesLife's annual model of life expectancy, its gap model and MortCast's mortcast(), ported to Rust"
 type: software
-version: 0.1.0
+version: 0.1.1
 license: GPL-3.0-only
 repository-code: "https://github.com/sinafala/lifex"
 authors:
@@ -102,3 +102,59 @@ references:
     license: GPL-2.0-or-later
     url: "https://www.R-project.org/"
     notes: "Code lifex ports: nmath's normal and gamma functions, R's random number generators, nlm (uncmin), the least squares of lm.fit (LINPACK as R ships it), ar.yw and the arithmetic of sum, mean, var, sd, quantile and signif; and the reference BLAS routines R ships (LAPACK's modified BSD licence). NOTICE names the files and their copyright holders."
+  - type: article
+    title: "Bayesian Probabilistic Projections of Life Expectancy for All Countries"
+    authors:
+      - family-names: Raftery
+        given-names: Adrian E.
+      - family-names: Chunn
+        given-names: Jennifer L.
+      - family-names: Gerland
+        given-names: Patrick
+      - family-names: Ševčíková
+        given-names: Hana
+    journal: Demography
+    volume: 50
+    issue: 3
+    start: 777
+    end: 801
+    year: 2013
+    doi: 10.1007/s13524-012-0193-x
+    notes: "The model of female life expectancy that bayesLife implements."
+  - type: article
+    title: "Joint Probabilistic Projection of Female and Male Life Expectancy"
+    authors:
+      - family-names: Raftery
+        given-names: Adrian E.
+      - family-names: Lalic
+        given-names: Nevena
+      - family-names: Gerland
+        given-names: Patrick
+    journal: Demographic Research
+    volume: 30
+    start: 795
+    end: 822
+    year: 2014
+    doi: 10.4054/DemRes.2014.30.27
+    notes: "The gap model of male life expectancy that bayesLife implements."
+  - type: generic
+    title: "Age-Specific Mortality and Fertility Rates for Probabilistic Population Projections"
+    authors:
+      - family-names: Ševčíková
+        given-names: Hana
+      - family-names: Li
+        given-names: Nan
+      - family-names: Kantorová
+        given-names: Vladimíra
+      - family-names: Gerland
+        given-names: Patrick
+      - family-names: Raftery
+        given-names: Adrian E.
+    collection-title: "Dynamic Demographic Analysis"
+    publisher:
+      name: Springer International Publishing
+    start: 285
+    end: 310
+    year: 2016
+    doi: 10.1007/978-3-319-26603-9_15
+    notes: "The methods of MortCast, among them the coherent rotated Lee-Carter model of mortcast()."

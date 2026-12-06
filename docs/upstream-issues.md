@@ -1,8 +1,10 @@
 # The issues reported to bayesLife, bayesTFR, MortCast and snowFT, and what lifex does
 
-MDMx reported these issues to the packages' maintainers: the first round on 3 December 2026, the
-second (bayesLife #18-#21, bayesTFR #17-#19, MortCast #10, snowFT #2 and comments on five issues of
-the first round) on 4 December. By default lifex reproduces the packages as published (bayesLife
+I reported these issues to the packages' maintainers while building lifex for the MDMx project:
+the first round on 3 December 2026, the second (bayesLife #18-#21, bayesTFR #17-#19, MortCast #10,
+snowFT #2 and comments on five issues of the first round) on 4 December. The behaviours in the
+later sections, found since, have not been reported yet; they are listed here for the packages'
+maintainers as much as for lifex's users. By default lifex reproduces the packages as published (bayesLife
 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0), so that the faithful mode stays the reference for parity
 with R. Where MDMx fixed or worked around an issue, lifex offers the fix as a named option. Neither
 changes anything else.
@@ -15,9 +17,9 @@ the work, in the repository's source (`crates/core`), for developers; so are the
 | Issue | What it is | lifex by default (as R) | lifex's option (MDMx's fix) | Status in lifex |
 |---|---|---|---|---|
 | [bayesLife #8](https://github.com/PPgp/bayesLife/issues/8) | Annual model: λ_k is (almost) never updated with many countries; world k nearly stops | The same independence Metropolis–Hastings step (`mcmc::step_lambda_k`); the replay reproduces R's stuck stretches draw for draw. What it does to the diagnostics and to bayesLife's convergence rule, and the `mdmx` rule around it: `docs/guide.md`, section 7 | none yet (a slice step for k and λ_k is planned as a separate, clearly named sampler) | ported |
-| [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | e0 trajectories that fall below 0 end the whole prediction | No lower bound: a trajectory below 0 stops the prediction, or, in the year before its last, leaves that year NaN ("NAs produced"), and the male projection then stops (every case: `docs/guide.md`, section 6, "Trajectories that fall below e0 0") | the fix `lower_bound` (`projection::LowerBound`; MDMx's BL-16: redraw below the bound, up to `max_tries`, then the bound); the fix `stop_negative_e0` stops in the year before the last too | ported |
-| [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | Gap model: the 1953 covariate year fails before 1953, can make equation 1 singular, differs between estimation and prediction | Covariate year 1953; an error if the data do not include it | `gap::GapOptions::ref_year` (MDMx's BL-5) | ported |
-| [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | Gap model fails without female e0 above 75; equation 2's σ is NaN without female e0 above 83 | An error when equation 1 is singular; σ₂ NaN | `GapOptions::min_n_e0d75` (MDMx's BL-6) and `GapOptions::eq2_sigma_fallback` (bayesLife's annual value 0.3429213) | ported |
+| [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | e0 trajectories that fall below 0 end the whole prediction | No lower bound: a trajectory below 0 stops the prediction, or, in the year before its last, leaves that year NaN ("NAs produced"), and the male projection then stops (every case: `docs/guide.md`, section 6, "Trajectories that fall below e0 0") | the fix `lower_bound` (`projection::LowerBound`: redraw below the bound, up to `max_tries`, then the bound); the fix `stop_negative_e0` stops in the year before the last too | ported |
+| [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | Gap model: the 1953 covariate year fails before 1953, can make equation 1 singular, differs between estimation and prediction | Covariate year 1953; an error if the data do not include it | `gap::GapOptions::ref_year` | ported |
+| [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | Gap model fails without female e0 above 75; equation 2's σ is NaN without female e0 above 83 | An error when equation 1 is singular; σ₂ NaN | `GapOptions::min_n_e0d75` and `GapOptions::eq2_sigma_fallback` (bayesLife's annual value 0.3429213) | ported |
 | [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | `run.e0.mcmc.extra`: every chain's added countries take their world parameters from chain 1 only | The same: every chain's added populations are sampled with world parameters drawn from chain 1 (`extra::sample_extra_chain`) | `extra::ExtraOptions::from_all_chains` | ported |
 | [bayesLife #13](https://github.com/PPgp/bayesLife/issues/13), with a [comment](https://github.com/PPgp/bayesLife/issues/13#issuecomment-7411729320) | Parallel runs with the same seed pick the same socket port and fail. The comment: what the fix suggested in the issue (loading snowFT before `set.seed`) would change, and a version in bayesTFR's `bDem.performParallel()` that avoids its gaps | Not applicable: lifex runs chains in threads | none | not applicable |
 | [bayesLife #14](https://github.com/PPgp/bayesLife/issues/14), with a [comment](https://github.com/PPgp/bayesLife/issues/14#issuecomment-7411716236) | The saved random-number state is never restored; `continue.e0.mcmc` and `run.e0.mcmc.extra` take no seed. The comment: the restore suggested in the issue would not be safe either (chain 1's saved end state is chain 2's starting state; parallel chains store the worker's generator; at the start of sampling it would rewind the generator over the starting values) | none | lifex's streams are seeded per chain and per country and can be checkpointed | design |
@@ -34,7 +36,7 @@ the work, in the repository's source (`crates/core`), for developers; so are the
 | [bayesTFR #18](https://github.com/PPgp/bayesTFR/issues/18) | `run.tfr.mcmc.extra`: every chain's added countries take their world parameters from chain 1 only | Not applicable: lifex has no TFR model; bayesLife's counterpart is #12 above | none | not applicable |
 | [bayesTFR #19](https://github.com/PPgp/bayesTFR/issues/19) | `rnorm.trunc` and `rgamma.trunc` with two bounds: when the tenth draw is the first inside, the upper bound is returned | Not applicable: bayesTFR's functions of its phase III sampler, which bayesLife's e0 model does not call; bayesLife's own are #20 above | none | not applicable |
 | [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | Documentation: a_x's default averages over every input year; `mortcast()` meets the target e0 in its own life table | `mortcast::AxIndex::All` is MortCast's default; e0 is met to 0.01 years in MortCast's life table (`lifetable`: a0 by Andreev-Kingkade, a_x = 0.5, the open interval at the last age), documented on both | `AxIndex::Last` (MDMx's `ax.index = ncol(mx)`; `lifex mortcast --ax-index last`, the default of the command, which mirrors MDMx's script) | ported (documentation) |
-| [MortCast #7](https://github.com/PPgp/MortCast/issues/7), with a [comment](https://github.com/PPgp/MortCast/issues/7#issuecomment-7411734770) | `mortcast()`: an unreachable target e0 gives schedules stuck at a ceiling with no warning. The comment adds the floor side, a missing target's uninformative error and the bisection's loop without a cap (below) | `UnreachableTarget::Ceiling`: the schedule at the bound of k (either bound), silently, after `LC`'s one retry; lifex's result also carries each year's k, e0 reached and status (`TargetStatus::AboveCeiling`, `BelowFloor`) | `UnreachableTarget::Report` (the shortfall per year and sex; `--unreachable report` writes `shortfall.csv`) and `UnreachableTarget::Error` (MDMx's BL-22) | ported |
+| [MortCast #7](https://github.com/PPgp/MortCast/issues/7), with a [comment](https://github.com/PPgp/MortCast/issues/7#issuecomment-7411734770) | `mortcast()`: an unreachable target e0 gives schedules stuck at a ceiling with no warning. The comment adds the floor side, a missing target's uninformative error and the bisection's loop without a cap (below) | `UnreachableTarget::Ceiling`: the schedule at the bound of k (either bound), silently, after `LC`'s one retry; lifex's result also carries each year's k, e0 reached and status (`TargetStatus::AboveCeiling`, `BelowFloor`) | `UnreachableTarget::Report` (the shortfall per year and sex; `--unreachable report` writes `shortfall.csv`) and `UnreachableTarget::Error` | ported |
 | [MortCast #8](https://github.com/PPgp/MortCast/issues/8) | `life.table()`: `abridged = TRUE` by default gives a wrong e0 for single-year rates | `lifetable::life_table` ports `life.table()` (both kinds, the `open.age` truncation) but has no default: the caller says whether the rates are abridged | none | ported (no default) |
 | [MortCast #9](https://github.com/PPgp/MortCast/issues/9) | `leecarter.estimate()`: a zero or missing rate stops with an uninformative error | The same inputs are refused (any rate not finite and positive), with `MortcastError::Rate` naming the sex, age and period (`lifex mortcast`: the population and year); a b_x that is NaN for another reason (k_t zero in every period) stops as R does, with `BxUndefined` | none | ported |
 | [MortCast #10](https://github.com/PPgp/MortCast/issues/10) | `life.table(abridged = TRUE)` with fewer than seven age groups: a_x of the last closed group uses an uninitialised variable (e0 is NaN) | Refused: `lifetable::life_table_abridged_into` needs at least seven age groups | none | ported (refused) |
@@ -59,8 +61,8 @@ Behaviours found while porting that lifex reproduces and records:
 
 ## Further behaviours found while porting MortCast, coda and bayesTFR
 
-lifex's own notes, kept here for its users. The first four were reported on 4 December 2026, in
-the comment on MortCast #7 and as MortCast #10; the others have not been reported.
+lifex's own notes. The first four were reported on 4 December 2026, in the comment on MortCast #7
+and as MortCast #10; the others have not been reported yet.
 
 * MortCast #7 has a second side: a target e0 below the e0 of the highest-mortality schedule
   `.kranges()` allows is met just as silently, by the schedule at that bound. lifex reports both
@@ -88,7 +90,8 @@ the comment on MortCast #7 and as MortCast #10; the others have not been reporte
 
 ## Behaviours found while porting bayesLife's settings (phase 1.1)
 
-Not reported. lifex reproduces the first two; the third is read in the code, not run.
+Not reported yet. lifex reproduces the first two; the third is a reading of the code that has not
+been tested.
 
 * `e0.mcmc.ini.extra` clamps the starting values of the populations that `run.e0.mcmc.extra`
   processes again to the options' bounds (`opts$Triangle.c$prior.low` and the like), and those of
@@ -101,8 +104,9 @@ Not reported. lifex reproduces the first two; the third is read in the code, not
   `warning()`: a column of `country.overwrites` that is not a bound, or a country that is not in
   the run, is ignored without a message. lifex ignores rows of other countries too, but
   `options::CountryOverwrite::from_r_columns` refuses a column that is not a bound.
-* `e0.mcmc.meta.ini.extra`, with supplemental data (WPP 2022 and later), appears to index the
-  appended populations by their position among all the populations it processes
+* **A reading of the code, not tested.** `e0.mcmc.meta.ini.extra`, with supplemental data (WPP
+  2022 and later), appears to index the appended populations by their position among all the
+  populations it processes
   (`seq(meta$nr.countries + 1, new.meta$nr.countries)[suppl.is.new]` and
   `index.from.all.countries[meta$nr.countries + suppl.is.new]`), which would be off by the number
   of populations processed again that come before them in the file, and could drop or misplace
@@ -112,7 +116,7 @@ Not reported. lifex reproduces the first two; the third is read in the code, not
 
 ## Behaviours found while packaging the program (phase 1.2)
 
-Not reported. lifex reproduces the second; the first it avoids by not offering the argument.
+Not reported yet. lifex reproduces the second; the first it avoids by not offering the argument.
 
 * `run.e0.mcmc.extra(iter = ...)`: `e0.mcmc.sampling.extra` sets `niter <- mcmc$iter` and uses the
   number of stored draws (`mcmc$length`) only when `iter` is `NULL`, so a given `iter` is not the
@@ -133,7 +137,7 @@ products to fuse.
 
 ## Behaviours found while building lifexR (phase 3)
 
-Not reported. lifexR reproduces each, because bayesLife's own R code runs them; the first was
+Not reported yet. lifexR reproduces each, because bayesLife's own R code runs them; the first was
 lifex's own difference from R, now reproduced.
 
 * **A trajectory below 0 in the year before its last.** When a female trajectory falls below e0
@@ -143,7 +147,7 @@ lifex's own difference from R, now reproduced.
   `e0.predict` goes on, its quantiles, means and standard deviations ignoring the NaN
   (`na.rm = TRUE`); `e0.jmale.predict` then stops at that population ("missing value where
   TRUE/FALSE needed", in its `if (ftraj[time] <= maxe0)`).  lifex stopped the prediction with an
-  error.  **Reproduced since 5 December 2026** (Sam's rule: faithful by default): lifex and
+  error.  **Reproduced since 5 December 2026** (lifex's rule: faithful by default): lifex and
   lifexR leave the NaN, warn and go on, and the male projection stops where bayesLife's does;
   the old error is the fix `stop_negative_e0`.  Checked against R with R's generator
   (`fixtures/make_fixtures_negative.R`; `docs/fidelity.md`, section 2).
@@ -161,7 +165,7 @@ lifex's own difference from R, now reproduced.
 
 ## Behaviours found while making the fidelity change (5 December 2026)
 
-Not reported.
+Not reported yet.
 
 * **`.do.jmale.predict` stops when it imputes more male years than the prediction projects.**
   The male years between a population's last male observation and the present year are imputed
@@ -177,7 +181,7 @@ Not reported.
   imputed those years without the weights and went on; lifexR ran bayesLife's own imputation but
   then passed the NA gap to lifex, whose comparisons with NaN are false rather than errors, so it
   wrote NaN male trajectories for that population and went on.  **Reproduced since 5 December
-  2026** (Sam's rule: faithful by default): lifex stops at that population
+  2026** (lifex's rule: faithful by default): lifex stops at that population
   (`gap::GapError::ImputedBeyondProjection`, with R's message), and lifexR lets bayesLife's own
   first step of the first trajectory raise R's error, message and call.  The old imputation is
   the fix `impute_male_beyond_projection` (weight 1 for every year filled, in lifex and lifexR).

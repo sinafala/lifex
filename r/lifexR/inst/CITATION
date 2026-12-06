@@ -1,0 +1,33 @@
+citHeader("lifexR computes bayesLife's annual model of life expectancy with lifex, an independent ",
+          "port to Rust.  To cite it, please cite lifexR, bayesLife and the papers that describe ",
+          "the methods:")
+
+bibentry(bibtype = "Manual",
+         title = "lifexR: Bayesian Projection of Life Expectancy, Annual Model, Computed by lifex",
+         author = person("Samuel J.", "Clark", comment = c(ORCID = "0000-0002-4929-6231")),
+         year = "2026",
+         note = paste("R package version", meta$Version),
+         url = "https://github.com/sinafala/lifex")
+
+bibentry(bibtype = "Manual",
+         title = "bayesLife: Bayesian Projection of Life Expectancy",
+         author = c(person("Hana", "Sevcikova"), person("Adrian", "Raftery"),
+                    person("Jennifer", "Chunn")),
+         year = "2024",
+         note = "R package version 5.3-1",
+         url = "https://CRAN.R-project.org/package=bayesLife",
+         doi = "10.32614/CRAN.package.bayesLife")
+
+bibentry(bibtype = "Article",
+         title = "Bayesian Probabilistic Projections of Life Expectancy for All Countries",
+         author = c(person("Adrian E.", "Raftery"), person("Jennifer L.", "Chunn"),
+                    person("Patrick", "Gerland"), person("Hana", "Ševčíková")),
+         journal = "Demography", year = "2013", volume = "50", number = "3", pages = "777--801",
+         doi = "10.1007/s13524-012-0193-x")
+
+bibentry(bibtype = "Article",
+         title = "Joint Probabilistic Projection of Female and Male Life Expectancy",
+         author = c(person("Adrian E.", "Raftery"), person("Nevena", "Lalic"),
+                    person("Patrick", "Gerland")),
+         journal = "Demographic Research", year = "2014", volume = "30", pages = "795--822",
+         doi = "10.4054/DemRes.2014.30.27")

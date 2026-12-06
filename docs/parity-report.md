@@ -3,13 +3,15 @@
 December 2026. lifex is a port to Rust of what MDMx uses of bayesLife 5.3-1 (the annual e0 model),
 its joint female-male gap model, MortCast 2.8-0's `mortcast()` as MDMx calls it, and the
 Raftery-Lewis diagnostic of bayesLife's `e0.diagnose`. This report gathers the evidence that
-lifex computes what R computes, in the order of the scoping study's validation plan (MDMx,
-`work/rust-scoping/report.md`, section 6), and states what is not yet shown. The detailed records are `docs/phase-1.md` and `docs/phase-2.md`.
+lifex computes what R computes, in the order of the validation plan of the MDMx project's scoping
+study for lifex (its section 6), and states what is not yet shown. The detailed records are `docs/phase-1.md` and `docs/phase-2.md`.
 
 Results on the Human Mortality Database (HMD), on MDMx's WPP 2024 runs and on its US state runs
 are reported as test statistics only (counts, differences, times): their inputs, chains and
-forecasts stay on the machine that ran them, under MDMx's `work/lifex/`. The repository's tests use
-bayesLife's bundled `wpp2019` data and synthetic data.
+forecasts stay on the machines that ran them, with the MDMx project's working files. The
+repository's tests use bayesLife's bundled `wpp2019` data and synthetic data. Two Macs ran the
+comparisons: "the M1" (also "this Mac"), an Apple M1 Max, and "the M4", an Apple M4 Max;
+`docs/performance.md` has public comparisons on wpp2019 that anyone can rerun.
 
 Unless stated, "exact" or "bit-identical" means equal to the last bit on Apple Silicon (R's arm64
 build, R 4.5.3 with its reference BLAS); "to R's 15 digits" means equal to the numbers R wrote to
@@ -418,9 +420,9 @@ Whole steps of MDMx's runs:
 | MortCast's schedules for MDMx's chapter 12 (first call, every run) | 28.4 s (48 HMD runs), 35.6 s (14 WPP runs) | 10.5 s, 16.6 s | R's times include starting R for each run; MortCast's own work is compiled C in R too |
 | The gap model's estimation on wpp2019 (11,900 rows) | 26 s | about 0.01 s | hett builds the n x n matrix `Z %*% solve(Z'Z) %*% t(Z)` at every evaluation; lifex computes the same numbers without it |
 
-The figures quoted to Hana Ševčíková (about 22x on one thread and 57x on four; a run's sampling
-in about 1.5 minutes against 36) come from the HMD `full-2015` rows: 21.6x and 57x, and sampling of
-100 s (about 1.7 minutes) against R's 2,008 s (M4) and 2,188 s (M1).
+In short, from the HMD `full-2015` rows: the sampler is 21.6 times R's speed on one thread and 57
+times on four, and a run's sampling takes 100 s (about 1.7 minutes) against R's 2,008 s (M4) and
+2,188 s (M1).
 
 ## 8. On other systems
 
@@ -434,7 +436,7 @@ about 7e-7. A pure-Rust mathematical library would give the same bits everywhere
 
 ## 9. The evaluation's scores, and the stop rule
 
-The scoping plan's stop rule (its section 9), which Sam applies as written: stop if lifex's
+The scoping plan's stop rule (its section 9), applied as written: stop if lifex's
 forecasts or scores differ from R's by more than R differs from itself, unexplained. Section 6
 tested the forecasts. This section tests the scores: MDMx's chapter 12 turns bayesLife's median e0
 into schedules by MortCast, calibrates them to MDMx's own life table, gives bayesLife's forecasts
@@ -703,8 +705,8 @@ Three findings go beyond a single R rerun. Each is matched by measurements of R'
    hardest moves its forecast nearly as far as lifex's run (a relative change of 0.0061 against
    0.0082), and all five interleave with lifex's runs.
 
-Nothing is unexplained, so the stop rule does not stop. By Sam's decision of 5 December, lifex can be
-packaged and used instead of R in MDMx's future runs. Two things go with that, and neither is lifex's
+Nothing is unexplained, so the stop rule does not stop. With that verdict, lifex is packaged for
+other users and will take R's place in MDMx's future runs. Two things go with that, and neither is lifex's
 own. MDMx's convergence rule leaves k and λ_k out, so a run whose k block has stuck passes with
 either engine and moves the forecasts by a few hundredths of a year (whether to tighten the rule is
 MDMx's question). And the US book's recorded look readings would change in their last digit if the
@@ -749,6 +751,5 @@ python3 -I bench/summarise_native.py <out> <summary csv> <batch results> <native
     --matched lifex8:rerun8:rsame8 --seeds lifex8,seed101,seed202,seed303 --runs <the rerun jobs>
 ```
 
-The runs of section 9 are in MDMx's `work/lifex/scores/` (its `README.md` lists them); `run_ch12.sh`,
-`lane_hmd.sh` and `lane_usa_wpp.sh` there hold the exact commands, and `lifex_seeds.sh` lifex's
-runs with other seeds.
+The runs of section 9, with the scripts that hold their exact commands, are kept with the MDMx
+project's working files outside this repository, because they read data that cannot be shared.

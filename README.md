@@ -11,12 +11,14 @@ expectancy and mortality:
   by a coherent rotated Lee-Carter model.
 
 It is one program, `lifex`, that needs no R. It reproduces the R packages as published, gives the
-same estimates as R (the deterministic parts to the last bit, the sampler as the same Markov
-chain), and runs much faster: the sampler 22 to 32 times R's speed on one thread and 57 to 83 times
+same estimates as R (the deterministic parts to the last bit; the sampler with the same
+transition kernel, so that with R's random numbers, which lifexR can give it, its chains are R's
+draw for draw), and runs much faster: the sampler 22 to 32 times R's speed on one thread and 57 to 83 times
 on four (`docs/parity-report.md`).
 
 **lifex is not bayesLife.** It is not part of bayesLife or MortCast, it is not endorsed by their
-authors, and its errors are its own. Please report problems with lifex to lifex, not to the
+authors, and its errors are its own. Please report problems with lifex to lifex
+(<https://github.com/sinafala/lifex/issues>, or the maintainer, work@samclark.net), not to the
 authors of bayesLife or MortCast.
 
 **Status.** Version 0.1 is the first release for users other than the MDMx project, for which
@@ -27,14 +29,27 @@ lifex was written. Its parity with R is documented (`docs/parity-report.md`); ve
 file, in bayesLife's `my.e0.file` layout or a long CSV); bayesLife's plots and `.rda` files.
 `docs/fidelity.md` lists the details.
 
+## For R users: lifexR
+
+lifexR is an R package, in `r/lifexR/`, that runs R scripts written for bayesLife's annual model
+with lifex doing the computing: bayesLife's own R code reads the data and writes every file, so
+bayesLife's readers, plots and tables work on its runs, and `library(lifexR)` in place of
+`library(bayesLife)` is the only change a script needs (with `annual = TRUE` if it did not have
+it). Each release has its packages beside the program's archives: a binary package for macOS on
+Apple Silicon for each R version it is built for (`lifexR_<version>_R-4.6_arm64.tgz` for R 4.6),
+which installs without Rust, and the source package (`lifexR_<version>.tar.gz`), which builds
+with Rust installed. `r/lifexR/README.md` has the details; `docs/overview.md` says in one page
+what lifex and lifexR are and are not.
+
 ## Install
 
 Download the archive for your system from the releases page (macOS on Apple Silicon or Intel,
 Linux x86_64, Windows x86_64), unpack it and run `./lifex --version`. On macOS, remove the
 quarantine of a browser download once: `xattr -d com.apple.quarantine lifex`. With Rust:
-`cargo install --git https://github.com/sinafala/lifex --tag v0.1.0 lifex-cli`. Both wait for
-the release of version 0.1.0; until then, build lifex from a clone ("Building and testing",
-below). `docs/guide.md`, section 2, has the details.
+`cargo install --git https://github.com/sinafala/lifex --tag v0.1.1 lifex-cli`, or build it from
+a clone ("Building and testing", below). `docs/guide.md`, section 2, has the details. The
+examples below call the program `lifex`: from the unpacked folder that is `./lifex` (`lifex.exe`
+on Windows), or put the folder on your `PATH`.
 
 ## A five-minute run
 
@@ -67,6 +82,9 @@ lifex check     --e0 FILE              what bayesLife's preparation would do wit
 
 ## Documentation
 
+* `docs/overview.md`: lifex and lifexR on one page, what they are and are not.
+* `docs/performance.md`: bayesLife, lifexR and lifex compared on wpp2019 at bayesLife's default
+  length: the times, the same-seed runs and the spread between seeds.
 * `docs/guide.md`: the user's guide: installing, a first run, your own data, the settings file,
   every command, convergence, reproducibility, the fixes, comparing with R.
 * `docs/formats.md`: every input and output file, column by column.
@@ -76,6 +94,7 @@ lifex check     --e0 FILE              what bayesLife's preparation would do wit
 * `docs/upstream-issues.md`: the issues reported to bayesLife, bayesTFR, MortCast and snowFT, and
   what lifex does about each.
 * `CHANGELOG.md`: what changed in each release.
+* `THIRD-PARTY-LICENSES.md`: the Rust crates the program is built from, with their licences.
 * `lifex --help`, and `lifex <command> --help`.
 
 ## Faithful by default

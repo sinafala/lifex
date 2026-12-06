@@ -1,0 +1,425 @@
+== Times (wall clock)
+                label            step cores minutes speedup
+   bayesLife-1core-s1            male     1    2.11     1.1
+   bayesLife-1core-s1            mcmc     1  343.38     1.0
+   bayesLife-1core-s1         predict     1   11.28     1.1
+  bayesLife-3cores-s2            male     3    2.29     1.0
+  bayesLife-3cores-s2            mcmc     3  123.47     1.0
+  bayesLife-3cores-s2         predict     3   12.51     1.0
+  bayesLife-3cores-s3            male     3    2.29     1.0
+  bayesLife-3cores-s3            mcmc     3  123.26     1.0
+  bayesLife-3cores-s3         predict     3   12.50     1.0
+      lifex-1core-s21        diagnose     1    0.05      NA
+      lifex-1core-s21             fit     1   12.97    26.5
+      lifex-1core-s21         predict     1    0.18    81.2
+      lifex-1core-s21 run (all steps)     1   13.20    27.1
+     lifex-3cores-s22        diagnose     3    0.05      NA
+     lifex-3cores-s22             fit     3    4.49    27.5
+     lifex-3cores-s22         predict     3    0.18    81.3
+     lifex-3cores-s22 run (all steps)     3    4.71    29.2
+     lifexR-1core-s11            male     1    0.24     9.2
+     lifexR-1core-s11            mcmc     1   14.06    24.4
+     lifexR-1core-s11         predict     1    0.72    16.8
+    lifexR-3cores-s12            male     3    0.24     9.2
+    lifexR-3cores-s12            mcmc     3    6.47    19.1
+    lifexR-3cores-s12         predict     3    0.72    16.8
+    lifexR-3cores-s13            male     3    0.24     9.2
+    lifexR-3cores-s13            mcmc     3    6.46    19.1
+    lifexR-3cores-s13         predict     3    0.72    16.7
+    lifexR-3cores-s14            male     3    0.24     9.2
+    lifexR-3cores-s14            mcmc     3    6.46    19.1
+    lifexR-3cores-s14         predict     3    0.72    16.8
+ lifexR-rngR-1core-s1            male     1    0.25     8.7
+ lifexR-rngR-1core-s1            mcmc     1   54.90     6.3
+ lifexR-rngR-1core-s1         predict     1    0.88    13.7
+
+== Same seed (lifexR, rng = "R", against bayesLife, one core, seed 1)
+files in bayesLife's run: 2559 (2192 text, 955 MB; 367 .rda)
+only in lifexR's run: lifexR.json, predictions/lifexR.json
+only in bayesLife's run: none
+text files identical byte for byte: 2192 of 2192
+.rda objects identical (the folders' paths aside): 367 of 367
+
+== Seed to seed: mean absolute difference of e0 quantiles (years)
+                           kind sex quantile  band pairs      min     mean
+         bayesLife vs bayesLife   F    0.025  1-15    36 0.030580 0.033404
+     bayesLife vs lifex program   F    0.025  1-15    45 0.031341 0.033879
+            bayesLife vs lifexR   F    0.025  1-15    81 0.029877 0.033836
+ lifex program vs lifex program   F    0.025  1-15    10 0.032114 0.034520
+        lifex program vs lifexR   F    0.025  1-15    45 0.030763 0.034132
+               lifexR vs lifexR   F    0.025  1-15    36 0.032279 0.034566
+         bayesLife vs bayesLife   F    0.100  1-15    36 0.019836 0.021997
+     bayesLife vs lifex program   F    0.100  1-15    45 0.020041 0.022195
+            bayesLife vs lifexR   F    0.100  1-15    81 0.019527 0.022328
+ lifex program vs lifex program   F    0.100  1-15    10 0.020967 0.022095
+        lifex program vs lifexR   F    0.100  1-15    45 0.019250 0.022195
+               lifexR vs lifexR   F    0.100  1-15    36 0.019520 0.022739
+         bayesLife vs bayesLife   F    0.500  1-15    36 0.015044 0.016843
+     bayesLife vs lifex program   F    0.500  1-15    45 0.014148 0.016767
+            bayesLife vs lifexR   F    0.500  1-15    81 0.014312 0.017176
+ lifex program vs lifex program   F    0.500  1-15    10 0.014766 0.016344
+        lifex program vs lifexR   F    0.500  1-15    45 0.014323 0.016823
+               lifexR vs lifexR   F    0.500  1-15    36 0.015067 0.017573
+         bayesLife vs bayesLife   F    0.900  1-15    36 0.019140 0.020828
+     bayesLife vs lifex program   F    0.900  1-15    45 0.019026 0.020633
+            bayesLife vs lifexR   F    0.900  1-15    81 0.018820 0.020855
+ lifex program vs lifex program   F    0.900  1-15    10 0.019136 0.020670
+        lifex program vs lifexR   F    0.900  1-15    45 0.019634 0.020873
+               lifexR vs lifexR   F    0.900  1-15    36 0.019745 0.021166
+         bayesLife vs bayesLife   F    0.975  1-15    36 0.030570 0.032829
+     bayesLife vs lifex program   F    0.975  1-15    45 0.030636 0.032517
+            bayesLife vs lifexR   F    0.975  1-15    81 0.029666 0.033003
+ lifex program vs lifex program   F    0.975  1-15    10 0.030869 0.032315
+        lifex program vs lifexR   F    0.975  1-15    45 0.029812 0.032771
+               lifexR vs lifexR   F    0.975  1-15    36 0.031303 0.033585
+         bayesLife vs bayesLife   F    0.025 16-50    36 0.064182 0.070314
+     bayesLife vs lifex program   F    0.025 16-50    45 0.066114 0.070407
+            bayesLife vs lifexR   F    0.025 16-50    81 0.062353 0.070186
+ lifex program vs lifex program   F    0.025 16-50    10 0.068169 0.071481
+        lifex program vs lifexR   F    0.025 16-50    45 0.063877 0.070163
+               lifexR vs lifexR   F    0.025 16-50    36 0.061556 0.070854
+         bayesLife vs bayesLife   F    0.100 16-50    36 0.041413 0.045587
+     bayesLife vs lifex program   F    0.100 16-50    45 0.041373 0.046598
+            bayesLife vs lifexR   F    0.100 16-50    81 0.041230 0.046369
+ lifex program vs lifex program   F    0.100 16-50    10 0.044036 0.047098
+        lifex program vs lifexR   F    0.100 16-50    45 0.040062 0.046469
+               lifexR vs lifexR   F    0.100 16-50    36 0.041262 0.047834
+         bayesLife vs bayesLife   F    0.500 16-50    36 0.030821 0.034702
+     bayesLife vs lifex program   F    0.500 16-50    45 0.030359 0.034470
+            bayesLife vs lifexR   F    0.500 16-50    81 0.029403 0.034891
+ lifex program vs lifex program   F    0.500 16-50    10 0.030478 0.033815
+        lifex program vs lifexR   F    0.500 16-50    45 0.028834 0.033762
+               lifexR vs lifexR   F    0.500 16-50    36 0.028042 0.034482
+         bayesLife vs bayesLife   F    0.900 16-50    36 0.038689 0.041665
+     bayesLife vs lifex program   F    0.900 16-50    45 0.038615 0.041728
+            bayesLife vs lifexR   F    0.900 16-50    81 0.037821 0.042129
+ lifex program vs lifex program   F    0.900 16-50    10 0.039736 0.042213
+        lifex program vs lifexR   F    0.900 16-50    45 0.038180 0.042391
+               lifexR vs lifexR   F    0.900 16-50    36 0.038459 0.042253
+         bayesLife vs bayesLife   F    0.975 16-50    36 0.063011 0.068876
+     bayesLife vs lifex program   F    0.975 16-50    45 0.062776 0.070460
+            bayesLife vs lifexR   F    0.975 16-50    81 0.062578 0.068868
+ lifex program vs lifex program   F    0.975 16-50    10 0.066706 0.072372
+        lifex program vs lifexR   F    0.975 16-50    45 0.062689 0.070234
+               lifexR vs lifexR   F    0.975 16-50    36 0.060968 0.069547
+         bayesLife vs bayesLife   F    0.025 51-80    36 0.091440 0.100791
+     bayesLife vs lifex program   F    0.025 51-80    45 0.093289 0.100129
+            bayesLife vs lifexR   F    0.025 51-80    81 0.085902 0.100920
+ lifex program vs lifex program   F    0.025 51-80    10 0.094316 0.099819
+        lifex program vs lifexR   F    0.025 51-80    45 0.092275 0.099598
+               lifexR vs lifexR   F    0.025 51-80    36 0.090514 0.100443
+         bayesLife vs bayesLife   F    0.100 51-80    36 0.059972 0.064799
+     bayesLife vs lifex program   F    0.100 51-80    45 0.059038 0.065119
+            bayesLife vs lifexR   F    0.100 51-80    81 0.055265 0.065259
+ lifex program vs lifex program   F    0.100 51-80    10 0.057031 0.064582
+        lifex program vs lifexR   F    0.100 51-80    45 0.058109 0.064876
+               lifexR vs lifexR   F    0.100 51-80    36 0.059303 0.066604
+         bayesLife vs bayesLife   F    0.500 51-80    36 0.041934 0.047838
+     bayesLife vs lifex program   F    0.500 51-80    45 0.042688 0.047854
+            bayesLife vs lifexR   F    0.500 51-80    81 0.040415 0.047758
+ lifex program vs lifex program   F    0.500 51-80    10 0.042860 0.047284
+        lifex program vs lifexR   F    0.500 51-80    45 0.041202 0.046614
+               lifexR vs lifexR   F    0.500 51-80    36 0.040290 0.046020
+         bayesLife vs bayesLife   F    0.900 51-80    36 0.050244 0.055824
+     bayesLife vs lifex program   F    0.900 51-80    45 0.050695 0.057370
+            bayesLife vs lifexR   F    0.900 51-80    81 0.052070 0.057436
+ lifex program vs lifex program   F    0.900 51-80    10 0.056025 0.059145
+        lifex program vs lifexR   F    0.900 51-80    45 0.051536 0.058369
+               lifexR vs lifexR   F    0.900 51-80    36 0.051707 0.057757
+         bayesLife vs bayesLife   F    0.975 51-80    36 0.076930 0.090991
+     bayesLife vs lifex program   F    0.975 51-80    45 0.077469 0.092955
+            bayesLife vs lifexR   F    0.975 51-80    81 0.081446 0.089991
+ lifex program vs lifex program   F    0.975 51-80    10 0.091401 0.097520
+        lifex program vs lifexR   F    0.975 51-80    45 0.079601 0.091912
+               lifexR vs lifexR   F    0.975 51-80    36 0.078821 0.089959
+         bayesLife vs bayesLife   M    0.025  1-15    36 0.041781 0.046724
+     bayesLife vs lifex program   M    0.025  1-15    45 0.043707 0.047079
+            bayesLife vs lifexR   M    0.025  1-15    81 0.042998 0.047494
+ lifex program vs lifex program   M    0.025  1-15    10 0.043881 0.047788
+        lifex program vs lifexR   M    0.025  1-15    45 0.044117 0.048291
+               lifexR vs lifexR   M    0.025  1-15    36 0.043804 0.048047
+         bayesLife vs bayesLife   M    0.100  1-15    36 0.024367 0.026964
+     bayesLife vs lifex program   M    0.100  1-15    45 0.025544 0.027392
+            bayesLife vs lifexR   M    0.100  1-15    81 0.024728 0.027454
+ lifex program vs lifex program   M    0.100  1-15    10 0.025990 0.027861
+        lifex program vs lifexR   M    0.100  1-15    45 0.024995 0.027827
+               lifexR vs lifexR   M    0.100  1-15    36 0.025237 0.028079
+         bayesLife vs bayesLife   M    0.500  1-15    36 0.017348 0.019901
+     bayesLife vs lifex program   M    0.500  1-15    45 0.017319 0.020046
+            bayesLife vs lifexR   M    0.500  1-15    81 0.016415 0.020256
+ lifex program vs lifex program   M    0.500  1-15    10 0.018001 0.019563
+        lifex program vs lifexR   M    0.500  1-15    45 0.017353 0.020047
+               lifexR vs lifexR   M    0.500  1-15    36 0.017681 0.020715
+         bayesLife vs bayesLife   M    0.900  1-15    36 0.024467 0.025852
+     bayesLife vs lifex program   M    0.900  1-15    45 0.023882 0.025582
+            bayesLife vs lifexR   M    0.900  1-15    81 0.024188 0.025869
+ lifex program vs lifex program   M    0.900  1-15    10 0.024157 0.025733
+        lifex program vs lifexR   M    0.900  1-15    45 0.023953 0.025741
+               lifexR vs lifexR   M    0.900  1-15    36 0.024623 0.026143
+         bayesLife vs bayesLife   M    0.975  1-15    36 0.043994 0.046450
+     bayesLife vs lifex program   M    0.975  1-15    45 0.041607 0.045960
+            bayesLife vs lifexR   M    0.975  1-15    81 0.042410 0.046116
+ lifex program vs lifex program   M    0.975  1-15    10 0.043476 0.045964
+        lifex program vs lifexR   M    0.975  1-15    45 0.042959 0.046036
+               lifexR vs lifexR   M    0.975  1-15    36 0.042734 0.045957
+         bayesLife vs bayesLife   M    0.025 16-50    36 0.091108 0.097351
+     bayesLife vs lifex program   M    0.025 16-50    45 0.087672 0.097462
+            bayesLife vs lifexR   M    0.025 16-50    81 0.090571 0.098093
+ lifex program vs lifex program   M    0.025 16-50    10 0.093427 0.097699
+        lifex program vs lifexR   M    0.025 16-50    45 0.090449 0.098064
+               lifexR vs lifexR   M    0.025 16-50    36 0.092062 0.099303
+         bayesLife vs bayesLife   M    0.100 16-50    36 0.053993 0.057985
+     bayesLife vs lifex program   M    0.100 16-50    45 0.053145 0.059167
+            bayesLife vs lifexR   M    0.100 16-50    81 0.051754 0.059345
+ lifex program vs lifex program   M    0.100 16-50    10 0.055597 0.059709
+        lifex program vs lifexR   M    0.100 16-50    45 0.052287 0.059632
+               lifexR vs lifexR   M    0.100 16-50    36 0.054482 0.060933
+         bayesLife vs bayesLife   M    0.500 16-50    36 0.035725 0.041916
+     bayesLife vs lifex program   M    0.500 16-50    45 0.036637 0.041641
+            bayesLife vs lifexR   M    0.500 16-50    81 0.037121 0.042789
+ lifex program vs lifex program   M    0.500 16-50    10 0.037176 0.040974
+        lifex program vs lifexR   M    0.500 16-50    45 0.035752 0.041528
+               lifexR vs lifexR   M    0.500 16-50    36 0.036805 0.042797
+         bayesLife vs bayesLife   M    0.900 16-50    36 0.049025 0.052518
+     bayesLife vs lifex program   M    0.900 16-50    45 0.047905 0.052473
+            bayesLife vs lifexR   M    0.900 16-50    81 0.048678 0.053487
+ lifex program vs lifex program   M    0.900 16-50    10 0.051634 0.053744
+        lifex program vs lifexR   M    0.900 16-50    45 0.048872 0.053864
+               lifexR vs lifexR   M    0.900 16-50    36 0.049586 0.053851
+         bayesLife vs bayesLife   M    0.975 16-50    36 0.084977 0.092110
+     bayesLife vs lifex program   M    0.975 16-50    45 0.085579 0.094914
+            bayesLife vs lifexR   M    0.975 16-50    81 0.085381 0.091883
+ lifex program vs lifex program   M    0.975 16-50    10 0.091231 0.099140
+        lifex program vs lifexR   M    0.975 16-50    45 0.086977 0.094665
+               lifexR vs lifexR   M    0.975 16-50    36 0.084645 0.091813
+         bayesLife vs bayesLife   M    0.025 51-80    36 0.114811 0.134253
+     bayesLife vs lifex program   M    0.025 51-80    45 0.116961 0.134782
+            bayesLife vs lifexR   M    0.025 51-80    81 0.117940 0.134631
+ lifex program vs lifex program   M    0.025 51-80    10 0.129276 0.137619
+        lifex program vs lifexR   M    0.025 51-80    45 0.123465 0.135869
+               lifexR vs lifexR   M    0.025 51-80    36 0.119387 0.134807
+         bayesLife vs bayesLife   M    0.100 51-80    36 0.074686 0.082445
+     bayesLife vs lifex program   M    0.100 51-80    45 0.070435 0.083786
+            bayesLife vs lifexR   M    0.100 51-80    81 0.074700 0.083672
+ lifex program vs lifex program   M    0.100 51-80    10 0.077466 0.084810
+        lifex program vs lifexR   M    0.100 51-80    45 0.073292 0.083838
+               lifexR vs lifexR   M    0.100 51-80    36 0.077692 0.085083
+         bayesLife vs bayesLife   M    0.500 51-80    36 0.046155 0.056519
+     bayesLife vs lifex program   M    0.500 51-80    45 0.048920 0.057048
+            bayesLife vs lifexR   M    0.500 51-80    81 0.049398 0.057168
+ lifex program vs lifex program   M    0.500 51-80    10 0.052421 0.056294
+        lifex program vs lifexR   M    0.500 51-80    45 0.049343 0.056157
+               lifexR vs lifexR   M    0.500 51-80    36 0.048805 0.055959
+         bayesLife vs bayesLife   M    0.900 51-80    36 0.061020 0.068132
+     bayesLife vs lifex program   M    0.900 51-80    45 0.062313 0.069375
+            bayesLife vs lifexR   M    0.900 51-80    81 0.060691 0.069190
+ lifex program vs lifex program   M    0.900 51-80    10 0.067505 0.071188
+        lifex program vs lifexR   M    0.900 51-80    45 0.061169 0.069910
+               lifexR vs lifexR   M    0.900 51-80    36 0.062473 0.069266
+         bayesLife vs bayesLife   M    0.975 51-80    36 0.099832 0.111261
+     bayesLife vs lifex program   M    0.975 51-80    45 0.098159 0.115024
+            bayesLife vs lifexR   M    0.975 51-80    81 0.094166 0.111240
+ lifex program vs lifex program   M    0.975 51-80    10 0.110362 0.120824
+        lifex program vs lifexR   M    0.975 51-80    45 0.100583 0.113926
+               lifexR vs lifexR   M    0.975 51-80    36 0.100870 0.112246
+      max
+ 0.036188
+ 0.038290
+ 0.037183
+ 0.036874
+ 0.038100
+ 0.037563
+ 0.024249
+ 0.025407
+ 0.025879
+ 0.023010
+ 0.025120
+ 0.025629
+ 0.019949
+ 0.021501
+ 0.021957
+ 0.017574
+ 0.021899
+ 0.022662
+ 0.022904
+ 0.022215
+ 0.022848
+ 0.022588
+ 0.022841
+ 0.023133
+ 0.034662
+ 0.034952
+ 0.035450
+ 0.034148
+ 0.035071
+ 0.037057
+ 0.077273
+ 0.076770
+ 0.079920
+ 0.075361
+ 0.075370
+ 0.077147
+ 0.050985
+ 0.053886
+ 0.053750
+ 0.051795
+ 0.054573
+ 0.056213
+ 0.041269
+ 0.043259
+ 0.043443
+ 0.035824
+ 0.041704
+ 0.042830
+ 0.045521
+ 0.046985
+ 0.046727
+ 0.045362
+ 0.046956
+ 0.046904
+ 0.076456
+ 0.077737
+ 0.076135
+ 0.081092
+ 0.079149
+ 0.078966
+ 0.109223
+ 0.109859
+ 0.114019
+ 0.104426
+ 0.109640
+ 0.115711
+ 0.070577
+ 0.077269
+ 0.075480
+ 0.070248
+ 0.074316
+ 0.078106
+ 0.054944
+ 0.057107
+ 0.058592
+ 0.050294
+ 0.052593
+ 0.056077
+ 0.064689
+ 0.065631
+ 0.064929
+ 0.065439
+ 0.063543
+ 0.066858
+ 0.099206
+ 0.107906
+ 0.101272
+ 0.109289
+ 0.102220
+ 0.107649
+ 0.050216
+ 0.051785
+ 0.053459
+ 0.050589
+ 0.051714
+ 0.052135
+ 0.029228
+ 0.030980
+ 0.030686
+ 0.029740
+ 0.030889
+ 0.031107
+ 0.023547
+ 0.024853
+ 0.024965
+ 0.021068
+ 0.025908
+ 0.026042
+ 0.027131
+ 0.027308
+ 0.028742
+ 0.027155
+ 0.027489
+ 0.027639
+ 0.048828
+ 0.049448
+ 0.049912
+ 0.049567
+ 0.048332
+ 0.050414
+ 0.107849
+ 0.106171
+ 0.108766
+ 0.102674
+ 0.105708
+ 0.109801
+ 0.064219
+ 0.069512
+ 0.068642
+ 0.065710
+ 0.069057
+ 0.069208
+ 0.049446
+ 0.053414
+ 0.053489
+ 0.043812
+ 0.052242
+ 0.053699
+ 0.056726
+ 0.057973
+ 0.060277
+ 0.056494
+ 0.057918
+ 0.058877
+ 0.099435
+ 0.103904
+ 0.098994
+ 0.109055
+ 0.103461
+ 0.098096
+ 0.146930
+ 0.148512
+ 0.154024
+ 0.144710
+ 0.149153
+ 0.147158
+ 0.091520
+ 0.098010
+ 0.094606
+ 0.092277
+ 0.097003
+ 0.098971
+ 0.065597
+ 0.067247
+ 0.068064
+ 0.060891
+ 0.064210
+ 0.065138
+ 0.076525
+ 0.078261
+ 0.077829
+ 0.078580
+ 0.077788
+ 0.077728
+ 0.127481
+ 0.138015
+ 0.125660
+ 0.133326
+ 0.130987
+ 0.129240
+
+== Median e0, the other engine minus bayesLife (difference of the runs' means, its SE, t)
+         other sex  band runs bayesLife.runs    d.mean       se     t
+ lifex program   F  1-15    5              9  0.001249 0.000705  1.77
+ lifex program   M  1-15    5              9  0.001173 0.000661  1.78
+ lifex program   F 16-50    5              9  0.001388 0.002000  0.69
+ lifex program   M 16-50    5              9  0.000363 0.001968  0.18
+ lifex program   F 51-80    5              9  0.000835 0.002473  0.34
+ lifex program   M 51-80    5              9 -0.000174 0.002548 -0.07
+        lifexR   F  1-15    9              9  0.000081 0.001072  0.08
+        lifexR   M  1-15    9              9  0.000161 0.001110  0.15
+        lifexR   F 16-50    9              9 -0.001511 0.002412 -0.63
+        lifexR   M 16-50    9              9 -0.002909 0.002718 -1.07
+        lifexR   F 51-80    9              9 -0.003816 0.002810 -1.36
+        lifexR   M 51-80    9              9 -0.006123 0.002842 -2.15
+
+== The engines' labels (D: mean absolute difference over all kept rows, years)
+bayesLife (9 runs) and lifex program (5 runs): between / within = 1.0050; permutations (2,000) as large: 0.211
+bayesLife (9 runs) and lifexR (9 runs): between / within = 1.0006; permutations (2,000) as large: 0.392
+bayesLife's runs: mean D among the 3 it made itself 0.0629, between those and the 6 made by lifexR with rng = "R" 0.0622, among the latter 0.0623

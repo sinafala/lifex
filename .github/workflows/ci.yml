@@ -42,6 +42,9 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      - name: The third-party licence files are up to date
+        if: runner.os == 'Linux'
+        run: python3 -I tools/third_party_licenses.py --check
       - name: Agreement with R on this system (exact tests, printed)
         run: |
           cargo test -p lifex-core --test exact -- --nocapture --test-threads 1

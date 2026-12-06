@@ -30,9 +30,13 @@ call, in \pkg{bayesLife}'s order.  \pkg{bayesLife}'s code selects the draws, sav
 summary files.  With \code{lifexR.options(rng = "lifex")} the trajectories come from lifex's
 streams, seeded from R's generator (after \code{seed}), one stream per country.
 
-As in \pkg{bayesLife}, a trajectory that falls below e0 0 stops the prediction (bayesLife issue
-#9); \code{lifexR.options(fixes = list(lower_bound = c(value, tries)))} bounds the trajectories
-instead.  On a five-year simulation the functions stop with a message.
+As in \pkg{bayesLife} (bayesLife issue #9), a female trajectory that falls below e0 0 stops the
+prediction with \pkg{bayesLife}'s error, except in the year before its last: there its last year
+is \code{NaN}, with the warning \dQuote{NAs produced}, and the prediction goes on, its summaries
+without the \code{NaN}; the male projection then stops at that country, as \pkg{bayesLife}'s
+does.  \code{lifexR.options(fixes = list(lower_bound = c(value, tries)))} bounds the trajectories
+instead, and \code{stop_negative_e0 = TRUE} stops the prediction in that last case too.  On a
+five-year simulation the functions stop with a message.
 }
 \value{As in \pkg{bayesLife}: an object of class \code{bayesLife.prediction}, invisibly.}
 \seealso{\code{\link[bayesLife]{e0.predict}}, \code{\link{e0.jmale.predict}},

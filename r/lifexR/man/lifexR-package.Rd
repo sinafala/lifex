@@ -14,7 +14,9 @@ defaults: \code{\link{run.e0.mcmc}}, \code{\link{continue.e0.mcmc}},
 
 \strong{lifexR is not bayesLife.}  It is not part of \pkg{bayesLife} and is not endorsed by its
 authors.  It uses \pkg{bayesLife}'s own R code for its inputs and outputs and lifex for the
-computing.  Please report problems with lifexR to lifex, not to \pkg{bayesLife}'s authors.
+computing.  Please report problems with lifexR to lifex
+(\url{https://github.com/sinafala/lifex/issues}), not to \pkg{bayesLife}'s authors, and say that
+the run was made with lifexR: a run folder with a file \file{lifexR.json} was.
 }
 \details{
 \pkg{bayesLife}'s R code reads the data, builds the run's \code{meta}, draws the starting values,

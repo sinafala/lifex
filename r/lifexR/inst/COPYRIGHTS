@@ -69,6 +69,13 @@ modified BSD licence, each compatible with GPL-3, lifexR's licence.
   the Univ. of Tennessee, Univ. of California Berkeley, Univ. of Colorado Denver and NAG Ltd.,
   under LAPACK's licence, reproduced at the end of this file.
 
+* lifexR's compiled code is also built from Rust crates published on crates.io (extendr, which
+  connects R and Rust, and the crates lifex-core uses), by their own authors, who are not involved
+  in lifexR: most under the MIT or Apache-2.0 licences, a few under other permissive licences, all
+  compatible with GPL-3.  The file THIRD-PARTY-LICENSES, installed beside this one, lists each
+  crate, its version and licence, and the text of every licence file it ships; the source package
+  carries the crates themselves in src/rust/vendor.tar.xz.
+
 LAPACK's licence (src/modules/lapack/LICENSE in R 4.5.3), for the reference BLAS routines:
 
   Copyright (c) 1992-2023 The University of Tennessee and The University

@@ -7,10 +7,12 @@ the script did not have it, and run the script as before.
 
 **lifexR is not bayesLife.** It is not part of bayesLife and is not endorsed by its authors. It
 uses bayesLife's own R code for its inputs and outputs and lifex, an independent port to Rust, for
-the computing. Please report problems with lifexR to lifex, not to bayesLife's authors.
+the computing. Please report problems with lifexR to lifex
+(<https://github.com/sinafala/lifex/issues>), not to bayesLife's authors, and say that the run was
+made with lifexR (below, "Telling a lifexR run apart").
 
-**Status: version 0.1.0, private, for Sam Clark and Hana Ševčíková.** Built and tested on Apple
-Silicon with R 4.5.3, bayesLife 5.3-1 and bayesTFR 7.4-5. CRAN, Linux and Windows are later work.
+**Status: version 0.1.1, a private preview.** Built and tested on Apple Silicon with R 4.5.3 and
+R 4.6.2, bayesLife 5.3-1 and bayesTFR 7.4-5. CRAN, Linux and Windows are later work.
 
 ## How it works
 
@@ -48,8 +50,9 @@ ran, and, with lifex's random streams, `lifexR-streams.json`, where each chain's
   `continue.e0.mcmc` goes on from each chain's stored state, exactly. With lifex's streams (the
   default) it also goes on with each chain's streams where they stood. So a run continued in
   steps stores the draws of one run without a stop, for every chain, in any R session and on any
-  number of threads, `chain.ids` included. bayesLife's own continuation is not exact in general
-  (bayesLife issue #14). At the end of each chain lifexR writes where its streams stand to
+  number of threads, `chain.ids` included. bayesLife's continuation does not restore the
+  random-number state, so a continuation in a new R session is a valid continuation of the chain
+  but draws other numbers than one run without a stop would (bayesLife issue #14). At the end of each chain lifexR writes where its streams stand to
   `lifexR-streams.json`, beside bayesLife's files, with the chain's seed, iteration, world
   parameters and country codes. A continuation uses that state only if it matches the chain as
   bayesLife stored it. Otherwise the chain starts new streams seeded from R's generator, as
@@ -70,28 +73,71 @@ ran, and, with lifex's random streams, `lifexR-streams.json`, where each chain's
 * **Not ported** (bayesLife's own code runs that step, with a one-line message):
   `e0.jmale.estimate` with `estDof.eq1 = FALSE`, other starting values or `constant.gap.eq2 =
   FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`.
+* **Warnings of the gap model's fit.** bayesLife's `e0.jmale.estimate` can print warnings from
+  hett's fit ("NaNs produced", from `log(dof)` at points the optimiser tries, and "NA/NaN replaced
+  by maximum positive value"); lifexR's port reaches the same estimates without printing them.
 * **Fixes, off by default:** `lifexR.options(fixes = list(...))` with `lower_bound`,
   `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife
-  issues #9-#11), and `impute_male_beyond_projection` (not reported to bayesLife).  By default, as
+  issues #9-#11), and `impute_male_beyond_projection` (not yet reported to bayesLife). Most
+  repair a published behaviour that stops a run or leaves a value missing where the model has an
+  answer; `stop_negative_e0` and `gap_ref_year` are alternatives to a choice bayesLife makes on
+  purpose, which the MDMx project needed for its data (lifex's `docs/fidelity.md`, section 3).  By default, as
   in bayesLife, a female trajectory below e0 0 in the year before its last is `NaN` in its last
   year, with bayesLife's warning "NAs produced", and a country whose male e0 ends more years
   before the present year than the prediction projects stops the male projection with
   bayesLife's error.
 
+## Telling a lifexR run apart
+
+A lifexR run is a bayesLife run in every file bayesLife reads, so `summary()`, `print()` and the
+plots do not say which made it. lifexR's own record does: lifexR ran at least one step of a run
+folder (or its `predictions` folder) that has a file `lifexR.json`, and that file lists each step
+it ran, with the engine, random numbers, threads and fixes, the times, and the versions of lifexR,
+lifex, bayesLife, bayesTFR and R. Please mention it when you
+report a problem, so that problems with lifexR do not reach bayesLife's authors.
+
+## Which versions of bayesLife
+
+lifexR copies some of bayesLife 5.3-1's R code and calls several of its internal functions and
+bayesTFR's, so it is tied to the versions it was tested with, bayesLife 5.3-1 and bayesTFR 7.4-5.
+An earlier bayesLife is refused when lifexR is installed or loaded (`Depends: bayesLife (>=
+5.3-1)`). With a later bayesLife, or another bayesTFR, the start-up message says so and lifexR's
+functions stop, unless `lifexR.options(allow.untested = TRUE)`. Each new release of bayesLife or
+bayesTFR is followed by a lifexR release tested with it; `tools/copy_bayesLife.py` shows which of
+lifexR's copies of bayesLife's code the new release changes.
+
+## bayesLife behaviours you may meet
+
+lifexR runs bayesLife's own R code, so it meets bayesLife's known problems as bayesLife does
+(lifex's `docs/upstream-issues.md` lists them). Two that come up on short runs:
+
+* `e0.diagnose` can stop with "Different number of variables in each chain": bayesTFR's
+  Raftery-Lewis step fails when a parameter has not moved in some chain (bayesTFR issue #15), and
+  in the annual model lambda_k often does not move at all (bayesLife issue #8). bayesLife's own
+  runs stop there too.
+* bayesLife's convergence rule (`iter = "auto"`) waits for k, which mixes very slowly in the
+  annual model with many countries (bayesLife issue #8), so it can ask for far more iterations
+  than are practical. lifex's guide (`docs/guide.md`, section 7) describes it.
+
 ## Installing
 
-From the binary package built for your Mac and R version (no Rust needed):
+The packages are on the releases page of <https://github.com/sinafala/lifex>, with their
+SHA-256 checksums in `SHA256SUMS`. For macOS on Apple Silicon there is a binary package for each R
+version it is built for, which installs without Rust: `lifexR_0.1.1_R-4.6_arm64.tgz` for R 4.6
+and `lifexR_0.1.1_R-4.5_arm64.tgz` for R 4.5 (`R.version.string` says which R you have).
 
 ```r
-install.packages("bayesLife")                       # 5.3-1
-install.packages("lifexR_0.1.0.tgz", repos = NULL, type = "binary")
+install.packages("bayesLife")                       # 5.3-1, with bayesTFR and wpp2019
+install.packages("lifexR_0.1.1_R-4.6_arm64.tgz", repos = NULL, type = "binary")
+library(lifexR)
 ```
 
-From the source package (`lifexR_0.1.0.tar.gz`, self-contained: lifex and every Rust crate it
-uses are inside, and it builds offline), with Rust installed by <https://rustup.rs>:
+The source package (`lifexR_0.1.1.tar.gz`, self-contained: lifex and every Rust crate it uses are
+inside, and it builds offline) installs on other systems and R versions with Rust installed by
+<https://rustup.rs>:
 
 ```r
-install.packages("lifexR_0.1.0.tar.gz", repos = NULL, type = "source")
+install.packages("lifexR_0.1.1.tar.gz", repos = NULL, type = "source")
 ```
 
 The build finds `cargo` in `~/.cargo/bin` even when R does not have it on its `PATH`.
