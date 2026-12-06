@@ -116,7 +116,10 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
      rehearsal's archives (run 47573371575, built from `443ec40`) predate the merges of 5 December; a new
      rehearsal (since 6 December started by hand: Actions, Release, "Run workflow") would give current
      archives.
-  2. Then, on Sam's word, tag `v0.1.0` and let the workflow make the draft release.
+  2. **Done 6 December 2026 (Sam's word):** tag `v0.1.0` on `00aadf7` (the changelog dated). Release run
+     47657841015 made the draft release `lifex 0.1.0` with the four archives and `SHA256SUMS`; lifexR's
+     check 47657840904 and CI 47657838422 green; about 233 billed minutes in all. The draft is
+     published by hand.
   3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
   4. Phase 4, for Hana (the performance report, the packages, the one-page note).
 * The development library is `~/Library/R/lifexR-dev/4.5` (R 4.5.3; bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019
