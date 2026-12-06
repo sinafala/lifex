@@ -1,5 +1,6 @@
 # Summarises bench/perf_report.sh's runs (and bench/perf_more_seeds.sh's, if made): writes
-# <out>/timing.csv, <out>/same-seed.txt, <out>/spread.csv and <out>/bias.csv, and prints them.  The
+# <out>/timing.csv, <out>/same-seed.txt, <out>/spread.csv, <out>/bias.csv and <out>/engines.txt
+# (the permutation test of the engines' labels), and prints them.  The
 # timing table leaves out the runs labelled "-extra-" (they ran side by side); the seed-to-seed
 # comparison counts them, a "bayesLife-extra-rngR" run as bayesLife's (lifexR with rng = "R" gives
 # bayesLife's run for the same seed, file for file, as the same-seed comparison shows).
@@ -106,17 +107,81 @@ tab <- stats::aggregate(diff ~ kind + sex + quantile + band, all,
                         function(x) c(pairs = length(x), min = min(x), mean = mean(x), max = max(x)))
 tab <- do.call(data.frame, tab)
 names(tab)[5:8] <- c("pairs", "min", "mean", "max")
-tab[6:8] <- round(tab[6:8], 4)
+tab[6:8] <- round(tab[6:8], 6)
 tab <- tab[order(tab$sex, tab$band, tab$quantile, tab$kind), ]
 utils::write.csv(tab, file.path(out, "spread.csv"), row.names = FALSE)
 cat("\n== Seed to seed: mean absolute difference of e0 quantiles (years)\n")
 print(tab, row.names = FALSE)
-if (length(cross)) {
-    cr <- do.call(rbind, cross)
-    bias <- stats::aggregate(d ~ other + sex + band, cr,
-                             function(v) round(c(mean = mean(v), sd = stats::sd(v)), 4))
-    bias <- do.call(data.frame, bias)
-    utils::write.csv(bias, file.path(out, "bias.csv"), row.names = FALSE)
-    cat("\n== Median e0, the other engine minus bayesLife (mean and sd over countries, years, pairs)\n")
-    print(bias, row.names = FALSE)
+# The median's signed difference, the other engine minus bayesLife, by sex and band: each run's mean
+# median over the band's countries and years, then the difference of the engines' means with its
+# standard error from the runs (the runs are the independent units, not the pairs)
+runmean <- do.call(rbind, lapply(indep, function(r) {
+    d <- q[[r]][q[[r]]$quantile == 0.5, ]
+    d$band <- band(d$year)
+    a <- stats::aggregate(e0 ~ sex + band, d, mean)
+    a$run <- r
+    a$group <- group(r)
+    a
+}))
+bias <- list()
+for (other in setdiff(unique(group(indep)), "bayesLife")) {
+    for (k in unique(paste(runmean$sex, runmean$band))) {
+        x <- runmean[paste(runmean$sex, runmean$band) == k, ]
+        a <- x$e0[x$group == "bayesLife"]
+        b <- x$e0[x$group == other]
+        d <- mean(b) - mean(a)
+        se <- sqrt(stats::var(a) / length(a) + stats::var(b) / length(b))
+        bias[[length(bias) + 1]] <- data.frame(other = other, sex = x$sex[1], band = x$band[1],
+                                               runs = length(b), bayesLife.runs = length(a),
+                                               d.mean = round(d, 6), se = round(se, 6),
+                                               t = round(d / se, 2))
+    }
 }
+bias <- do.call(rbind, bias)
+utils::write.csv(bias, file.path(out, "bias.csv"), row.names = FALSE)
+cat("\n== Median e0, the other engine minus bayesLife (difference of the runs' means, its SE, t)\n")
+print(bias, row.names = FALSE)
+
+# The engines' labels: D(a, b) is the mean absolute difference between runs a and b over every
+# kept row (sexes, the five quantiles, countries, years 2021-2100).  For two engines, the statistic
+# is the mean D between them over the mean D within each; the labels are permuted (the sizes
+# kept) to see how often a statistic as large comes from runs of one engine.
+keys <- function(d) paste(d$sex, d$country, d$quantile, d$year)
+k0 <- keys(q[[1]])
+M <- sapply(q, function(d) {
+    k <- keys(d)
+    stopifnot(length(k) == length(k0), !anyDuplicated(k), all(k0 %in% k))
+    d$e0[match(k0, k)]
+})
+D <- matrix(0, length(indep), length(indep), dimnames = list(indep, indep))
+for (i in seq_along(indep)) for (j in seq_along(indep)) D[i, j] <- mean(abs(M[, i] - M[, j]))
+lines <- character()
+set.seed(20261206)
+for (other in setdiff(unique(group(indep)), "bayesLife")) {
+    use <- group(indep) %in% c("bayesLife", other)
+    lab <- group(indep)[use]
+    Dk <- D[use, use]
+    rat <- function(l) {
+        cross <- outer(l, l, "!="); within <- outer(l, l, "==") & !diag(length(l))
+        mean(Dk[cross]) / mean(Dk[within])
+    }
+    obs <- rat(lab)
+    perm <- replicate(2000, rat(sample(lab)))
+    lines <- c(lines, sprintf(
+        "bayesLife (%d runs) and %s (%d runs): between / within = %.4f; permutations (2,000) as large: %.3f",
+        sum(lab == "bayesLife"), other, sum(lab == other), obs, mean(perm >= obs)))
+}
+bl <- indep[group(indep) == "bayesLife"]
+own <- bl[!grepl("-extra-", bl)]
+viaR <- bl[grepl("-extra-", bl)]
+mD <- function(a, b) {
+    x <- D[a, b, drop = FALSE]
+    if (identical(a, b)) mean(x[upper.tri(x)]) else mean(x)
+}
+if (length(own) > 1 && length(viaR) > 1)
+    lines <- c(lines, sprintf(paste("bayesLife's runs: mean D among the %d it made itself %.4f, between",
+                                    "those and the %d made by lifexR with rng = \"R\" %.4f, among the latter %.4f"),
+                              length(own), mD(own, own), length(viaR), mD(own, viaR), mD(viaR, viaR)))
+writeLines(lines, file.path(out, "engines.txt"))
+cat("\n== The engines' labels (D: mean absolute difference over all kept rows, years)\n")
+writeLines(lines)

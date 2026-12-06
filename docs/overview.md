@@ -23,14 +23,16 @@ three WPP runs about 51; lifex does each of those sets in a little over an hour.
 * every deterministic step, from the data preparation to the gap model's estimates (R's `nlm` and
   hett's `tlm` are ported) and MortCast, gives R's numbers, bit for bit on Apple silicon;
 * the sampler has bayesLife's transition kernel: with R's random numbers (`lifexR.options(rng = "R")`, the
-  chains run one after another) a lifexR run is bayesLife's run for the same seed, every file the same,
-  shown at bayesLife's default length on wpp2019 (2,192 text files, 955 MB of traces and summaries,
-  byte for byte, and 367 `.rda` objects identical; `docs/performance.md`, section 2);
+  chains run one after another) a lifexR run is bayesLife's run for the same seed, compared file by
+  file at bayesLife's default length on wpp2019 for seed 1: all 2,192 text files (955 MB of traces
+  and summaries) byte for byte, and all 367 `.rda` objects identical as loaded, the folders' paths
+  aside (`docs/performance.md`, section 2);
 * with lifex's own random streams, the default, which let the countries of an iteration run on several
-  threads, the forecasts differ from bayesLife's as one bayesLife seed differs from another
-  (nine runs of each on wpp2019 at bayesLife's default length: a lifexR run differs from a
-  bayesLife run by 1.01 times as much as two bayesLife runs differ, on average over sexes,
-  quantiles and horizons, with no bias; `docs/performance.md`, section 3);
+  threads, the forecasts differ from bayesLife's as one bayesLife seed differs from another: on
+  wpp2019 at bayesLife's default length, with nine runs of each (six of bayesLife's made by lifexR
+  with R's random numbers), a lifexR run differs from a bayesLife run by 1.01 times as much as two
+  bayesLife runs differ, a permutation test cannot tell the two engines' runs apart, and no bias of
+  practical size shows (`docs/performance.md`, section 3);
 * where bayesLife stops a run or leaves a value missing where the model has an answer, and in a few
   choices the MDMx project needed made otherwise, lifex and lifexR do by default what bayesLife does,
   and the other behaviour is a named option, off unless asked for (`docs/fidelity.md`, section 3);
