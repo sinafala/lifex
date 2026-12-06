@@ -53,7 +53,9 @@ message.
 See \code{\link{lifexR.options}} and \code{vignette("lifexR")}.
 }
 \author{Samuel J. Clark.  The copied R code is \pkg{bayesLife}'s, by Hana Sevcikova, Adrian Raftery
-and Jennifer Chunn.}
+and Jennifer Chunn.  lifex-core, inside the source package, ports code from \pkg{bayesLife},
+\pkg{bayesTFR}, \pkg{MortCast}, \pkg{hett}, \pkg{coda} and R, and the reference BLAS routines R
+ships; the file \file{COPYRIGHTS} names its copyright holders, who are not involved in lifexR.}
 \references{
 Raftery, A. E., Chunn, J. L., Gerland, P. and Sevcikova, H. (2013).  Bayesian probabilistic
 projections of life expectancy for all countries.  \emph{Demography} 50(3), 777--801.

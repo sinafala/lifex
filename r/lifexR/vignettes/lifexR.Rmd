@@ -23,6 +23,9 @@ problems with lifexR to lifex, not to bayesLife's authors.
 lifexR is by Samuel J. Clark (author and maintainer; Department of Sociology, The Ohio State
 University; ORCID 0000-0002-4929-6231; work@samclark.net).  The bayesLife code it copies is by
 Hana Sevcikova, Adrian Raftery and Jennifer Chunn (copyright holders, not involved in lifexR).
+lifex-core, lifex's computational core inside lifexR, ports code from bayesLife, bayesTFR,
+MortCast, hett, coda and R, and the reference BLAS routines R ships; the package's `COPYRIGHTS`
+file names its copyright holders, who are not involved in lifexR either.
 Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
 decision is the author's, and the author reviewed everything it produced.
 

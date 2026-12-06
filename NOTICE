@@ -2,14 +2,113 @@ lifex
 Copyright (C) 2026 Samuel J. Clark (https://samclark.net; ORCID 0000-0002-4929-6231)
 Contact: work@samclark.net
 
-lifex is a port to Rust of the R packages bayesLife and MortCast. Their authors, named as in
-the packages' DESCRIPTION files, hold the copyright of the code from which lifex derives, and
-are not involved in lifex:
+lifex is a port to Rust of code from the R packages bayesLife, bayesTFR, MortCast, hett and
+coda, and from R itself, with the reference BLAS routines that R ships. The authors of that
+code, named as in the packages' DESCRIPTION files and in R's source files, hold the copyright
+of the code from which lifex derives, and are not involved in lifex. Their licences are kept
+for that code: GPL-3, GPL (>= 2) and, for the reference BLAS, LAPACK's modified BSD licence,
+each compatible with the GNU General Public License, version 3. What lifex ports from each:
 
-  bayesLife 5.3-1: Hana Sevcikova, Adrian Raftery, Jennifer Chunn
-  MortCast 2.8-0:  Hana Sevcikova, Nan Li, Patrick Gerland
+  bayesLife 5.3-1 (GPL-3): Hana Sevcikova, Adrian Raftery, Jennifer Chunn
+    The annual model of female life expectancy (its data preparation, priors, densities, the
+    double-logistic function and its C code, the samplers, run.e0.mcmc, continue.e0.mcmc,
+    run.e0.mcmc.extra, e0.predict and e0.diagnose), the gap model (e0.jmale.estimate,
+    e0.jmale.predict) and its spread table loess_sd (crates/core/data/loess_sd.csv).
+
+  bayesTFR 7.4-5 (GPL-3): Hana Sevcikova, Leontine Alkema, Peiran Liu, Adrian Raftery,
+  Bailey Fosdick, Patrick Gerland
+    The data preparation bayesLife calls (get.observed.time.matrix.and.regions,
+    .get.suppl.matrix.and.regions, .extra.matrix.regions, the include codes of
+    read.UNlocations), the burn-in and length of stored chains (get.thinned.burnin,
+    get.stored.mcmc.length), and e0.diagnose's Raftery-Lewis runs (.do.diagnose,
+    tfr.raftery.diag).
+
+  MortCast 2.8-0 (GPL >= 2): Hana Sevcikova, Nan Li, Patrick Gerland
+    mortcast(), lileecarter.estimate(), the rotation of b_x and life.table(), with their C code.
+
+  hett 0.3-3 (GPL >= 2): Julian Taylor
+    tlm() and dof.profile(), the heteroscedastic t-regression of the gap model's equation 1.
+
+  coda 0.19-4.1 (GPL >= 2): Martyn Plummer, Nicky Best, Kate Cowles, Karen Vines,
+  Deepayan Sarkar, Douglas Bates, Russell Almond, Arni Magnusson
+    raftery.diag(), gelman.diag() (the point estimate), effectiveSize() and spectrum0.ar().
+    coda's own credits (its inst/AUTHORS and README): raftery.diag is based on Steven Lewis's
+    gibbsit and gelman.diag on Andrew Gelman's itsim, both from the Statlib archive, and coda's
+    S original is Copyright (C) MRC Biostatistics Unit 1995.
+
+  R 4.5.3 (GPL >= 2): the R Core Team, and others as the files' copyright lines name them
+    * nmath's dnorm.c, pnorm.c, dgamma.c, lgamma.c, gamma.c, lgammacor.c, chebyshev.c,
+      cospi.c and fprec.c: Copyright (C) 1998 Ross Ihaka; The R Core Team; The R Foundation.
+    * The random number generators: main/RNG.c (set.seed, Mersenne-Twister, R_unif_index):
+      Copyright (C) 1997-2025 The R Core Team, (C) 1995, 1996 Robert Gentleman and Ross Ihaka,
+      and its Mersenne-Twister part Copyright (C) 1997, 1999 Makoto Matsumoto and Takuji
+      Nishimura; nmath's snorm.c, sexp.c, rgamma.c, rt.c and rchisq.c: Copyright (C) 1998 Ross
+      Ihaka, The R Core Team; nmath's qnorm.c: Copyright (C) 1998 Ross Ihaka, The R Core Team,
+      based on AS 241 (C) 1988 Royal Statistical Society.
+    * nlm: stats' nlm.R and optimize.c (Copyright (C) The R Core Team, 1995, 1996 Robert
+      Gentleman and Ross Ihaka, The R Foundation) and appl/uncmin.c, the Dennis-Schnabel
+      minimiser (Copyright (C) The R Core Team, The R Foundation, 1997-1999 Saikat DebRoy).
+    * The least squares of lm.fit and lm.wfit: stats' lm.R and the LINPACK routines R ships in
+      src/appl (dqrls, dqrdc2, R's modification of LINPACK's dqrdc, dqrsl and dtrsl, the last
+      two by G. W. Stewart as the files name him). R's doc/COPYRIGHTS: "The status of the
+      included LINPACK routines is unclear: they are said to be in the public domain in the
+      USA."
+    * stats' ar.R and eureka.f (ar.yw; eureka.f Copyright (C) B.D. Ripley, The R Core Team),
+      and the arithmetic of the base and stats functions bayesLife's code relies on (sum and
+      mean in main/summary.c, var and sd in stats' cov.c, quantile type 7, median, seq, signif,
+      R_pow and R_pow_di in main/arithmetic.c), so that lifex's results equal R's.
+
+  The reference BLAS as R 4.5.3 ships it (src/extra/blas: ddot, daxpy, dscal, dgemv and dnrm2,
+  the last by Edward Anderson as the file names him): derived from LAPACK 3.12.0, provided by
+  the Univ. of Tennessee, Univ. of California Berkeley, Univ. of Colorado Denver and NAG Ltd.,
+  under LAPACK's licence, reproduced at the end of this file.
 
 lifex is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License, version 3, as published by the Free Software Foundation (the file
 LICENSE). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+LAPACK's licence (src/modules/lapack/LICENSE in R 4.5.3), for the reference BLAS routines:
+
+  Copyright (c) 1992-2023 The University of Tennessee and The University
+                          of Tennessee Research Foundation.  All rights
+                          reserved.
+  Copyright (c) 2000-2023 The University of California Berkeley. All
+                          rights reserved.
+  Copyright (c) 2006-2023 The University of Colorado Denver.  All rights
+                          reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are
+  met:
+
+  - Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  - Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer listed
+    in this license in the documentation and/or other materials
+    provided with the distribution.
+
+  - Neither the name of the copyright holders nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+  The copyright holders provide no reassurances that the source code
+  provided does not infringe any patent, copyright, or any other
+  intellectual property rights of third parties.  The copyright holders
+  disclaim any liability to any recipient for claims brought against
+  recipient by any third party for infringement of that parties
+  intellectual property rights.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

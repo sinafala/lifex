@@ -137,6 +137,16 @@ What stays in R (the plan's R-overhead risk), from lifexR.json's split of each c
   bayesLife's does; the error is the fix `stop_negative_e0` (`docs/fidelity.md`, section 2;
   `tests/testthat/test-negative.R`: with `rng = "R"` every trajectory, summary, warning and the
   male step's error are bayesLife's).
+* **A country whose male e0 ends more years before the present year than projected.**
+  bayesLife's `.do.jmale.predict` weights the male years it fills by a vector with one value per
+  projected year, so it stops at such a country ("missing value where TRUE/FALSE needed"); lifexR
+  ran bayesLife's filling but passed the NA gap to lifex and wrote NaN male trajectories.
+  **Resolved 5 December 2026 (faithful by default):** where the gap is NA, bayesLife's own first
+  step of the first trajectory raises R's error, message and call; the fix
+  `impute_male_beyond_projection` fills every year with weight 1 (`docs/fidelity.md`, section 2;
+  `tests/testthat/test-male-imputation.R`: with `rng = "R"` the error, R's generator after it and
+  the trajectories written are bayesLife's, and with the fix the male prediction is bayesLife's
+  with its weights extended).
 * **bayesLife 5.3-1 cannot merge a user's e0 file with WPP's data in an annual run.**  bayesTFR's
   `get.observed.time.matrix.and.regions` stops with "missing value where TRUE/FALSE needed" for
   bayesLife's five-year template, for a file of `last.observed` only and for an annual file alike

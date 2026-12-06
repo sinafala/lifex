@@ -43,7 +43,11 @@ The first release for users other than the MDMx project.
   inputs and writing the outputs; built with extendr on the Mac and checked in its own workflow
   (`.github/workflows/lifexR.yml`). Its record is `docs/phase-3.md`.
 * `CITATION.cff` and `NOTICE`; the README names the authors and the copyright holders of the code
-  lifex ports.
+  lifex ports: bayesLife, bayesTFR, MortCast, hett's `tlm`, coda's diagnostics, R's own code
+  (`nmath`, the random number generators, `nlm`, `lm.fit`'s LINPACK routines, `ar.yw`) and the
+  reference BLAS routines R ships, whose licence (LAPACK's modified BSD licence) `NOTICE`
+  reproduces. lifexR's `DESCRIPTION` lists them as copyright holders and its `inst/COPYRIGHTS`
+  repeats the notice, since its source package contains lifex-core.
 
 ### Changed
 

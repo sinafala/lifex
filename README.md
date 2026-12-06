@@ -100,10 +100,15 @@ published on CRAN (<https://bayespop.csss.washington.edu>). The methods are desc
   mortality and fertility rates for probabilistic population projections. In R. Schoen (ed.),
   *Dynamic Demographic Analysis*, 285–310. Springer. doi:10.1007/978-3-319-26603-9_15
 
-lifex follows the code of bayesLife 5.3-1, bayesTFR 7.4-5 (which prepares bayesLife's data) and
-MortCast 2.8-0 as published on CRAN, function by function; each Rust function names the R or C
-function it mirrors. The normal distribution and density functions are ported from R 4.5.3's
-`nmath` library (R Core Team, GPL ≥ 2), so that the deterministic parts agree with R to rounding.
+lifex follows the code of bayesLife 5.3-1, bayesTFR 7.4-5 (which prepares bayesLife's data and
+diagnoses its chains) and MortCast 2.8-0 as published on CRAN, function by function; each Rust
+function names the R or C function it mirrors. So that the deterministic parts agree with R to
+rounding, lifex also ports the code that bayesLife relies on: hett 0.3-3's `tlm` (Julian Taylor,
+GPL ≥ 2), which fits the gap model; coda 0.19-4.1's `raftery.diag`, `gelman.diag` and
+`effectiveSize` (GPL ≥ 2); and from R 4.5.3 (R Core Team, GPL ≥ 2) the normal and gamma functions
+of its `nmath` library, its random number generators, `nlm`, the least squares of `lm.fit` with
+the LINPACK and reference BLAS routines R ships, and `ar.yw`. `NOTICE` lists what comes from each,
+its copyright holders and its licence.
 
 ## Authors and contributors
 
@@ -112,17 +117,24 @@ function it mirrors. The normal distribution and density functions are ported fr
 | Samuel J. Clark | author, maintainer, copyright holder (aut, cre, cph) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
 | Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of the bayesLife code lifex ports (cph); not involved in lifex | the authors of bayesLife 5.3-1 |
 | Hana Sevcikova, Nan Li, Patrick Gerland | copyright holders of the MortCast code lifex ports (cph); not involved in lifex | the authors of MortCast 2.8-0 |
+| Hana Sevcikova, Leontine Alkema, Peiran Liu, Adrian Raftery, Bailey Fosdick, Patrick Gerland | copyright holders of the bayesTFR code lifex ports (cph); not involved in lifex | the authors of bayesTFR 7.4-5 |
+| Julian Taylor | copyright holder of the hett code lifex ports (cph); not involved in lifex | the author of hett 0.3-3 |
+| Martyn Plummer, Nicky Best, Kate Cowles, Karen Vines, Deepayan Sarkar, Douglas Bates, Russell Almond, Arni Magnusson | copyright holders of the coda code lifex ports (cph); not involved in lifex | the authors of coda 0.19-4.1 |
+| The R Core Team; Ross Ihaka, Robert Gentleman, The R Foundation, Saikat DebRoy, Makoto Matsumoto, Takuji Nishimura, B.D. Ripley, the Royal Statistical Society | copyright holders of the R code lifex ports (cph); not involved in lifex | R 4.5.3, as its source files name them (`NOTICE` lists the files) |
+| The University of Tennessee and The University of Tennessee Research Foundation, The University of California Berkeley, The University of Colorado Denver | copyright holders of the reference BLAS routines lifex ports (cph), under LAPACK's licence (in `NOTICE`); not involved in lifex | the reference BLAS as R 4.5.3 ships it |
 
-The roles are R's (aut, cre, cph). The names are as the packages' DESCRIPTION files give them.
-How to cite lifex: `CITATION.cff`.
+The roles are R's (aut, cre, cph). The names are as the packages' DESCRIPTION files and R's
+source files give them. How to cite lifex: `CITATION.cff`.
 
 Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
 decision is the author's, and the author reviewed everything it produced.
 
 ## Licence
 
-GPL-3 (see `LICENSE`); the copyright notice and the authors of the code lifex derives from are in
-`NOTICE`. lifex is a translation of GPL-3 code, so it is GPL-3 too. The spread table
+GPL-3 (see `LICENSE`); the copyright notice, the authors of the code lifex derives from and their
+licences are in `NOTICE`. lifex is a translation of GPL-3 code, so it is GPL-3 too; the code it
+ports under GPL ≥ 2 and LAPACK's modified BSD licence (the reference BLAS routines) is compatible
+with GPL-3, and `NOTICE` reproduces LAPACK's licence as it asks. The spread table
 in `crates/core/data/loess_sd.csv` is bayesLife's `loess_sd` data set (GPL-3). The test fixtures in
 `fixtures/` and the example in `examples/wpp2019/` hold values computed by the R packages from the
 `wpp2019` data package (United Nations Population Division, *World Population Prospects 2019*),

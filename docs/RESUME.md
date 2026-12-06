@@ -49,16 +49,33 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   `rng = "R"` gives bayesLife's trajectories, summaries, warnings and error, `identical()`. No other number
   moved: every earlier test passes, and the wpp2019 example writes the same files byte for byte (run times
   apart). Records: `docs/fidelity.md` section 2, `CHANGELOG.md`, `docs/upstream-issues.md`.
+* **The male stop, faithful by default (5 December 2026, branch `faithful-male-stop-credits`).**
+  bayesLife's `.do.jmale.predict` stops at a population whose male e0 ends more years before the
+  present year than the prediction projects (its weights `W` are NA beyond the projection's
+  length). lifex now stops there too (`GapError::ImputedBeyondProjection`, R's message in its own),
+  and lifexR lets bayesLife's own first step of the first trajectory raise R's error, message and
+  call. The old behaviour is the fix `impute_male_beyond_projection` (CLI `--fix`, `[fixes]`,
+  `lifexR.options(fixes = ...)`), off by default; in lifexR it fills every year as lifex does
+  (lifexR's old NaN trajectories are gone). Proved against R 4.5.3 + bayesLife 5.3-1 with
+  `fixtures/make_fixtures_male_imputation.R` (synthetic data): the stop at 90002 after 90001, and
+  with the fix 900 male trajectory values bit-identical to bayesLife's with its weights extended
+  to every year it fills; lifexR `identical()` to bayesLife with `rng = "R"`, the error's call and
+  R's generator after it included. With the fix, the CLI writes the same files as before, byte for
+  byte; the wpp2019 example is byte-identical (run times apart).
+* **Credits (5 December 2026, the same branch).** `NOTICE`, `CITATION.cff` (`references`), both
+  READMEs, lifexR's `DESCRIPTION` (`cph` persons) and its new `inst/COPYRIGHTS` now credit every
+  source lifex ports: bayesLife, bayesTFR, MortCast, hett, coda, R 4.5.3 (the R Core Team and the
+  others its files' copyright lines name) and the reference BLAS routines R ships, whose licence
+  (LAPACK's modified BSD licence) `NOTICE` and `COPYRIGHTS` reproduce. `crates/cli/tests/metadata.rs`
+  checks that they agree.
 * **For Sam:**
-  * a second difference found on the way (`docs/upstream-issues.md`, last section): bayesLife's
-    `.do.jmale.predict` stops when it imputes more male years before the present year than the prediction
-    projects (its weights `W` are NA beyond the projection's length). lifex imputes them and goes on; lifexR
-    gives that population NaN male trajectories and goes on. It needs a projection shorter than the gap
-    between the male data and the present year, which MDMx's runs never have. Reproduce by default (with a
-    fix), or record as a difference?
-  * `NOTICE` and `CITATION.cff` credit bayesLife's and MortCast's authors, as asked; lifex also ports parts of
-    bayesTFR 7.4-5, R's `nmath` and `nlm`, hett's `tlm` and coda's `raftery.diag` (README, "The methods and
-    the original software"), whose authors the notice does not name. Whether to add them is your call.
+  * lifexR's error for the female NaN case (`test-negative.R`) has bayesLife's message but not its
+    call (lifexR's call is `lx_male_trajectories(...)`, bayesLife's `if (ftraj[time] <= maxe0)
+    ...`); the male stop above has both. Making the female case's call bayesLife's too is a small
+    change, left for your word.
+  * lifexR's source package also ships its 47 crates.io dependencies, vendored (MIT or Apache-2.0
+    for most; one Zlib, one with Unicode-3.0, all compatible with GPL-3); CRAN would want their
+    authors and licences listed (for example in `inst/AUTHORS`) before a submission.
 * **What is next, in order:**
   1. The independent check of phase 1 (`docs/brief-independent-check.md`, now pointing at `main`), run by
      the coordinator on `main` at `7c246b9` or later. The release rehearsal's archives (run 47573371575, built
