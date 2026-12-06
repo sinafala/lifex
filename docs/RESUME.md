@@ -49,6 +49,15 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   `rng = "R"` gives bayesLife's trajectories, summaries, warnings and error, `identical()`. No other number
   moved: every earlier test passes, and the wpp2019 example writes the same files byte for byte (run times
   apart). Records: `docs/fidelity.md` section 2, `CHANGELOG.md`, `docs/upstream-issues.md`.
+* **Merged into `main` and pushed (5 December 2026, `c508916`):** branch `faithful-male-stop-credits`
+  (`e9a729b` the male stop, `d6c101b` the credits), below. On `main` at `c508916`: CI green on macOS,
+  Linux and Windows (run 47590432521); lifexR's workflow green (run 47590432503: `R CMD check` 1 NOTE,
+  the `:::` calls as before; tests 2,244 passed, 0 failed, 1 skipped). Locally the same: `cargo test
+  --workspace` 126 passed, 1 ignored (116 before), clippy and fmt clean; lifexR's `R CMD check` from an
+  offline source build 1 NOTE, the same test counts. The development library's lifexR is reinstalled
+  from `c508916`. The testing scratch (a worktree of `main` and its build, the two wpp2019 and male
+  runs compared, the source builds, R's, bayesLife's and the other packages' tarballs and sources) is
+  deleted; the branch stays on GitHub.
 * **The male stop, faithful by default (5 December 2026, branch `faithful-male-stop-credits`).**
   bayesLife's `.do.jmale.predict` stops at a population whose male e0 ends more years before the
   present year than the prediction projects (its weights `W` are NA beyond the projection's
