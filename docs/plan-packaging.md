@@ -209,6 +209,7 @@ parity with R. Each fix lifex has is a named option, documented with the issue i
 | Option | What it changes | Issue | MDMx |
 |---|---|---|---|
 | `lower_bound` (value, tries) | redraws trajectories below a bound, then clamps | bayesLife #9 | BL-16 |
+| `stop_negative_e0` (added 5 December 2026) | stops where bayesLife leaves a trajectory's last year NaN (below e0 0 the year before) | bayesLife #9 | |
 | `gap_ref_year` | the gap model's covariate year when the data begin after 1953 | bayesLife #10 | BL-5, BL-19 |
 | `gap_min_e0d75` | leaves out (e0F - 75)+ when too few population-years have it | bayesLife #11 | BL-6 |
 | `gap_eq2_sigma_fallback` | equation 2's sigma when it cannot be estimated | bayesLife #11 | yes (0.3429213, bayesLife's annual value) |
@@ -542,9 +543,9 @@ Not counted below.
 
 | Phase | Content | Estimate | Gate |
 |---|---|---|---|
-| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). **Done 5 December 2026** (branch `phase-1.1`, about a day; below). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). **1.2 to 1.4 built 5 December 2026** (branch `phase-1-cli`; below): the gate's independent check is briefed (`docs/brief-independent-check.md`), no tag or release made. | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
+| **1. lifex 0.1, standalone** | 1.1 lifex's options and per-country bounds from settings (not only `Options::annual()`), supplemental rows in the prepared data, constant variance in the trajectories: shared with lifexR (2 to 3 days). **Done 5 December 2026** (branch `phase-1.1`, about a day; below). 1.2 The commands and TOML file of 4.2, the long CSV of 4.3, the run folder and manifest of 4.4, the fixes and profile of 4.5, `lifex check` (1.5 to 2 weeks). 1.3 Documentation and changelog (about a week). 1.4 The release workflow and binaries, v0.1.0 (3 to 4 days). **1.2 to 1.4 built 5 December 2026** (branch `phase-1-cli`; below): the gate's independent check is briefed (`docs/brief-independent-check.md`), no tag or release made. **Merged into `main` 5 December 2026** (`98e793b`), with the fidelity change for trajectories below e0 0 (`0b9db77`, below); the gate's independent check is next, then the tag. | **3.5 to 4 weeks** | CI green on three systems; an independent agent does a `wpp2019` annual run from the guide alone |
 | **2. MDMx on lifex** (in MDMx; any time after phase 1) | The bridge, the switch, the cache keys (4.7); the six US runs through MDMx's pipeline with lifex as an integration check, outside the record; lifex for new runs only, row D2 and the articles' text revised when the first lifex run enters a record (section 2). | **about 1 week** | MDMx's tests pass; the US check matches the parity report |
-| **3. lifexR 0.1, on the Mac** (can start after 1.1) | 3.1 The extendr package, the vendoring script, the `Makevars`, a binary build (3 to 4 days). 3.2 lifex's entry points for R: a chunk of a chain from bayesLife's meta and state, one country's trajectories, the gap estimates, one country's male trajectories, the added countries (about a week). 3.3 The R side: the hook for `run.e0.mcmc` and `continue.e0.mcmc`, the copies of the other five, the annual-only errors, `lifexR.options`, the version check, the rule for unported options, `lifexR.json` (1 to 1.5 weeks). 3.4 The sequential replay, `rng = "R"` (2 to 3 days). 3.5 The acceptance tests of section 6 and CI on macOS (1 to 1.5 weeks). 3.6 README, a vignette ("lifexR in place of bayesLife"), help pages for the seven functions (3 to 4 days). **3.1 to 3.6 done 5 December 2026** (branch `phase-3-lifexr`, about a day; `docs/phase-3.md`). | **4.5 to 6 weeks** | Section 6's criteria |
+| **3. lifexR 0.1, on the Mac** (can start after 1.1) | 3.1 The extendr package, the vendoring script, the `Makevars`, a binary build (3 to 4 days). 3.2 lifex's entry points for R: a chunk of a chain from bayesLife's meta and state, one country's trajectories, the gap estimates, one country's male trajectories, the added countries (about a week). 3.3 The R side: the hook for `run.e0.mcmc` and `continue.e0.mcmc`, the copies of the other five, the annual-only errors, `lifexR.options`, the version check, the rule for unported options, `lifexR.json` (1 to 1.5 weeks). 3.4 The sequential replay, `rng = "R"` (2 to 3 days). 3.5 The acceptance tests of section 6 and CI on macOS (1 to 1.5 weeks). 3.6 README, a vignette ("lifexR in place of bayesLife"), help pages for the seven functions (3 to 4 days). **3.1 to 3.6 done 5 December 2026** (branch `phase-3-lifexr`, about a day; `docs/phase-3.md`). **Merged into `main` 5 December 2026** (`063d3bf`). | **4.5 to 6 weeks** | Section 6's criteria |
 | **4. For Hana** | The performance report on public data (bayesLife against lifexR in both modes, and the CLI, on `wpp2019` annual; MDMx's runs only as the parity report's test statistics), with the script that makes it; the binary and source packages; a one-page note on what lifex and lifexR are and are not; a read by a fresh agent as a bayesLife user would read it, and its fixes. Sam reviews, then sends. | **0.5 to 1 week** | Sam's OK |
 
 **Phase 1.1, delivered (5 December 2026, branch `phase-1.1`).** In `lifex-core`, faithful by
@@ -642,6 +643,16 @@ program (`crates/cli`, now a library with a thin `main.rs`); **no core API chang
   running the example before it is packaged with the documents and the example; `SHA256SUMS`; a
   **draft** release only when a tag `vX.Y.Z` is pushed, after checking it against the version; a
   push to `release-check/<name>` rehearses everything but the draft.
+
+**The merge and the fidelity change (5 December 2026).** Phases 1 and 3 are merged into `main`
+(`98e793b`, `063d3bf`). Then, under Sam's standing rule (faithful by default, fixes as named
+options), a female trajectory that falls below e0 0 in the year before its last is NaN in its last
+year, as in bayesLife (a warning, the summaries without it, the male projection stopping where
+bayesLife's stops), with the old error as the fix `stop_negative_e0` (`0b9db77`;
+`docs/fidelity.md`, section 2; tested against R with `fixtures/make_fixtures_negative.R`). The core
+API grew `BoundCounts::nan`, `TrajectorySettings::stop_negative_e0`, `project_female_with`,
+`quantile7_na_rm` and `GapError::FemaleNaN`; `project_female` keeps its signature. Authors, roles and
+citation followed (`7c246b9`: `CITATION.cff`, `NOTICE`, the README sections).
 
 **In all: about 9.5 to 12 weeks of agent-assisted work.** Phases 1 and 3 can run side by side in two
 worktrees once 1.1 is done, and phase 2 beside either, so the calendar time is about 6 to 8 weeks.

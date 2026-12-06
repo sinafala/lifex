@@ -37,7 +37,13 @@ The first release for users other than the MDMx project.
 * Documentation: `docs/guide.md`, `docs/formats.md`, `docs/fidelity.md`, `--help` for every
   command; an example run on wpp2019 in `examples/wpp2019/`.
 * Release archives for macOS (Apple Silicon and Intel), Linux (x86_64) and Windows (x86_64), with
-  `SHA256SUMS`.
+  `SHA256SUMS`, the licence, the copyright notice (`NOTICE`) and `CITATION.cff`.
+* **lifexR** (`r/lifexR/`, its own version 0.1.0): an R package that runs scripts written for
+  bayesLife's annual model with lifex doing the computing, bayesLife's own R code reading the
+  inputs and writing the outputs; built with extendr on the Mac and checked in its own workflow
+  (`.github/workflows/lifexR.yml`). Its record is `docs/phase-3.md`.
+* `CITATION.cff` and `NOTICE`; the README names the authors and the copyright holders of the code
+  lifex ports.
 
 ### Changed
 

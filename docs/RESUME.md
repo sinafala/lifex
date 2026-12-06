@@ -1,6 +1,6 @@
 # Where to resume (5 December 2026)
 
-Everything is committed on `main` (not pushed: pushed after review). The parity testing is finished:
+Everything is committed on `main` and pushed to `sinafala/lifex` (private). The parity testing is finished:
 `docs/parity-report.md` section 9 gives the evaluation's scores from lifex's forecasts and the stop rule's verdict.
 **Verdict: lifex passes.** Nothing in its forecasts or scores differs from R by more than R differs from itself
 without a match in R's own runs; three findings beyond a single R rerun are each matched (section 9.6).
@@ -22,34 +22,55 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 
 ## Next
 
-* **Phase 1.2 to 1.4 built on branch `phase-1-cli`** (worktree `../lifex-cli`, 5 December; the plan,
-  section 7, after the phase table): the program's commands, TOML settings, run folder, fixes and
-  `lifex check`; the guide, formats, fidelity notes and changelog; version 0.1.0 and the release
-  workflow (a draft release only on a tag; `release-check/<name>` rehearses it). Not merged, no tag,
-  no release. Left for the gate: the independent check of the guide (`docs/brief-independent-check.md`,
-  for the coordinator to run), then the merge (Sam's word), then a tag and the draft release (Sam's
-  word). CI is green on macOS, Linux and Windows at `443ec40` (run 47573369703), and the release
-  rehearsal (branch `release-check/phase-1-cli`, run 47573371575) built, tested and packaged all four
-  targets; its archives are that run's artifact `lifex-release`. R fixtures of this phase: `fixtures/make_fixtures_cli.R` (a private library with bayesLife
-  5.3-1 from the CRAN tarballs in MDMx's `work/rust-scoping/src/`).
-* Packaging lifex (`docs/plan-packaging.md`). **Phase 1.1 is done and merged into `main`** (5 December):
-  options and per-country bounds from settings, supplemental rows in the prepared data, constant variance in the
-  trajectories, the model from parts and one country's trajectories, tested against R on synthetic data
-  (`fixtures/make_fixtures_settings.R`, run with bayesLife in a private library). What it delivered and the API
-  phases 1.2 and 3 build on: the plan, section 7, after the phase table. Next: phase 1.2 (the commands and the
-  TOML file) and phase 3 (lifexR), side by side.
-* **Phase 3, lifexR 0.1, is done on branch `phase-3-lifexr`** (5 December; pushed for CI, not merged; record
-  `docs/phase-3.md`). `r/lifexR/` masks bayesLife's seven compute functions; bayesLife's own R code does the inputs
-  and outputs, lifex the loops. Acceptance: bayesLife's examples and run tests (annual versions) pass through
-  lifexR; every reader, plot and table does on lifexR's runs what it does on bayesLife's; with `rng = "R"` a
-  sequential run is bayesLife's for the same seed, every file; with lifex's streams three lifexR runs of wpp2019
-  annual are within bayesLife's own seed-to-seed spread (three bayesLife runs; no bias). CI green on Apple Silicon.
-  Speed on wpp2019 annual: MCMC 24x bayesLife on one
-  thread, 60x on four; the female projection 35x; the male projection 2.1x (bayesTFR's ASCII conversion is 87 % of
-  it). The development library is `~/Library/R/lifexR-dev/4.5` (bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019 1.1-1 from
-  CRAN's tarballs, and lifexR); build with `bash r/lifexR/tools/build-source.sh <out> --binary`. For Sam: the
-  projection's edge case (lifex errors where R gives NaN in the last year; `docs/phase-3.md`, "Found on the way").
-  Core changes are additive (listed there). Next: phase 4 (for Hana) after Sam's review and the merge.
+* **Phases 1 and 3 are merged into `main` and pushed (5 December 2026).** Merge commits `98e793b` (branch
+  `phase-1-cli`: the program's commands, TOML settings, run folder, fixes and `lifex check`; the guide, formats,
+  fidelity notes and changelog; `examples/wpp2019/`; version 0.1.0 and the release workflow) and `063d3bf`
+  (branch `phase-3-lifexr`: lifexR, `r/lifexR/`, record `docs/phase-3.md`). One conflict, both branches'
+  sections appended to `docs/upstream-issues.md` (both kept); lifexR's `Cargo.lock` updated to lifex-core 0.1.0,
+  the workspace's version after phase 1.4 (lifexR builds with `--locked`). Then `0b9db77` (the fidelity change
+  below) and `7c246b9` (authors, roles and citation: `CITATION.cff`, `NOTICE`, the README sections, lifexR's
+  ORCID, a test that they agree). On `main` at `7c246b9`: CI green on macOS, Linux and Windows (run 47585169161); lifexR's workflow green
+  (run 47585169150: `R CMD check` 1 NOTE, the `:::` calls as before; tests 2,226 passed, 0 failed, 1 skipped).
+  Locally the same: `cargo test --workspace` 114 passed (the Geweke report, ignored by default, run too), clippy
+  and fmt clean, the wpp2019 example runs, lifexR's `R CMD check` from an offline source build 1 NOTE with the
+  same test counts.
+  **No tag and no release** (Sam's gate). The branches stay on GitHub; their worktrees (`../lifex-cli`,
+  `../lifexR`) were removed after the push.
+* **The fidelity change (`0b9db77`, Sam's rule: faithful by default, fixes as named options).** A female
+  trajectory that falls below e0 0 in the year before its last is NaN in its last year, as in bayesLife: lifex
+  and lifexR warn "NAs produced" (lifexR with R's own call), count the years (`nan_trajectory_years` in the
+  manifest), write `NA` and leave them out of the summaries (`na.rm = TRUE`), and the male projection stops at
+  that population, as bayesLife's does ("missing value where TRUE/FALSE needed"). The old error is the fix
+  `stop_negative_e0` (CLI `--fix`, `[fixes]`, `lifexR.options(fixes = ...)`), off by default. Proved against R
+  4.5.3 + bayesLife 5.3-1 (private library) with `fixtures/make_fixtures_negative.R` (synthetic data): R's
+  generator in 60 streams (488 values, 19 NaN last years, 45 streams stopped where R stops) and an
+  `e0.predict` with 17 NaN years (1,050 trajectory values, 378 reconstructed values and 399 summaries
+  bit-identical; the male projection stops at the same population after the same two); lifexR with
+  `rng = "R"` gives bayesLife's trajectories, summaries, warnings and error, `identical()`. No other number
+  moved: every earlier test passes, and the wpp2019 example writes the same files byte for byte (run times
+  apart). Records: `docs/fidelity.md` section 2, `CHANGELOG.md`, `docs/upstream-issues.md`.
+* **For Sam:**
+  * a second difference found on the way (`docs/upstream-issues.md`, last section): bayesLife's
+    `.do.jmale.predict` stops when it imputes more male years before the present year than the prediction
+    projects (its weights `W` are NA beyond the projection's length). lifex imputes them and goes on; lifexR
+    gives that population NaN male trajectories and goes on. It needs a projection shorter than the gap
+    between the male data and the present year, which MDMx's runs never have. Reproduce by default (with a
+    fix), or record as a difference?
+  * `NOTICE` and `CITATION.cff` credit bayesLife's and MortCast's authors, as asked; lifex also ports parts of
+    bayesTFR 7.4-5, R's `nmath` and `nlm`, hett's `tlm` and coda's `raftery.diag` (README, "The methods and
+    the original software"), whose authors the notice does not name. Whether to add them is your call.
+* **What is next, in order:**
+  1. The independent check of phase 1 (`docs/brief-independent-check.md`, now pointing at `main`), run by
+     the coordinator on `main` at `7c246b9` or later. The release rehearsal's archives (run 47573371575, built
+     from `443ec40`) predate the merge and the fidelity change; a new rehearsal (push `main` to a branch
+     `release-check/<name>`) would give current archives.
+  2. Then, on Sam's word, tag `v0.1.0` and let the workflow make the draft release.
+  3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
+  4. Phase 4, for Hana (the performance report, the packages, the one-page note).
+* The development library is `~/Library/R/lifexR-dev/4.5` (R 4.5.3; bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019
+  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `main` on 5 December); build lifexR with
+  `bash r/lifexR/tools/build-source.sh <out> --binary`. R fixtures: `fixtures/make_fixtures_*.R`, run with
+  `R_LIBS` set to that library.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their

@@ -14,8 +14,9 @@ You have never seen it before.
 ## What you may read
 
 * What a release archive holds: `docs/guide.md` and the documents it points to (`README.md`,
-  `CHANGELOG.md`, `docs/formats.md`, `docs/fidelity.md`, `docs/parity-report.md`,
-  `docs/upstream-issues.md`, `examples/wpp2019/README.md`), and `lifex --help` and
+  `CHANGELOG.md`, `NOTICE`, `CITATION.cff`, `docs/formats.md`, `docs/fidelity.md`,
+  `docs/parity-report.md`, `docs/upstream-issues.md`, `examples/wpp2019/README.md`), and
+  `lifex --help` and
   `lifex <command> --help`.
 * **Not** the source code (`crates/`), the tests, `fixtures/`, `bench/`, the other documents in
   `docs/` (the plans, briefs and records of the work) or the git history. If the guide sends you
@@ -23,13 +24,16 @@ You have never seen it before.
 
 ## Where
 
-* The repository: `~/Documents/GitHub/lifex-cli` (branch `phase-1-cli`), or the commit the person
-  who started you names. Do not change anything in it, and do not commit or push.
+* The repository: `~/Documents/GitHub/lifex` (branch `main`, where phases 1 and 3 were merged on
+  5 December 2026), at the commit the person who started you names. Do not change anything in it,
+  and do not commit or push.
 * Work in a scratch folder of your own outside the repository (your session's scratchpad).
 * Rust's `cargo` is at `~/.cargo/bin/cargo` (it is not on the non-login `PATH`). You may instead
   use the release rehearsal's macOS archive, as a user without Rust would:
   `gh run download 47573371575 --repo sinafala/lifex -n lifex-release -D <your scratch folder>`
-  gives the four archives and `SHA256SUMS` built from commit `443ec40`.
+  gives the four archives and `SHA256SUMS` built from commit `443ec40`.  Those archives predate
+  the merge and the change of 5 December 2026 to trajectories that fall below e0 0 (task 5): use
+  them only if the person who started you says so, or the archives of a newer rehearsal they name.
 * Keep runs moderate: at most four threads (`--threads 4`) and about fifteen minutes in all.
 * Use only the data the guide gives you (`examples/wpp2019/`). No other data.
 
