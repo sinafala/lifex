@@ -30,8 +30,8 @@ The first release for users other than the MDMx project.
   (bayesLife's 17 quantiles, means and standard deviations; every trajectory on request).
 * **Named fixes**, each off by default and tied to its upstream issue: `lower_bound`,
   `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback`,
-  `extra_from_all_chains`, `raftery_skip_constant`, `mortcast_ax`, `mortcast_unreachable`;
-  `--profile mdmx` sets the MDMx project's.
+  `impute_male_beyond_projection`, `extra_from_all_chains`, `raftery_skip_constant`,
+  `mortcast_ax`, `mortcast_unreachable`; `--profile mdmx` sets the MDMx project's.
 * `lifex --version` prints the version, the commit, the compiler, the target and the upstream
   versions mirrored (bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0).
 * Documentation: `docs/guide.md`, `docs/formats.md`, `docs/fidelity.md`, `--help` for every
@@ -43,7 +43,11 @@ The first release for users other than the MDMx project.
   inputs and writing the outputs; built with extendr on the Mac and checked in its own workflow
   (`.github/workflows/lifexR.yml`). Its record is `docs/phase-3.md`.
 * `CITATION.cff` and `NOTICE`; the README names the authors and the copyright holders of the code
-  lifex ports.
+  lifex ports: bayesLife, bayesTFR, MortCast, hett's `tlm`, coda's diagnostics, R's own code
+  (`nmath`, the random number generators, `nlm`, `lm.fit`'s LINPACK routines, `ar.yw`) and the
+  reference BLAS routines R ships, whose licence (LAPACK's modified BSD licence) `NOTICE`
+  reproduces. lifexR's `DESCRIPTION` lists them as copyright holders and its `inst/COPYRIGHTS`
+  repeats the notice, since its source package contains lifex-core.
 
 ### Changed
 
@@ -57,6 +61,16 @@ The first release for users other than the MDMx project.
   `nan`, `TrajectorySettings` a field `stop_negative_e0`, `project_female_with` takes the
   settings whole, and `GapError::FemaleNaN` is the male projection's stop. No estimate of a run
   without such trajectories moves.
+* **A population whose male e0 ends more years before the present year than the prediction
+  projects** stops the male projection, as in bayesLife, whose `.do.jmale.predict` weights the
+  male years it fills before the present year by a vector with one value per projected year (NA
+  beyond it). lifex used to fill every such year and go on; that is now the fix
+  `impute_male_beyond_projection`, which gives the same files as before, byte for byte. lifexR,
+  which gave that population NaN male trajectories and went on, now raises bayesLife's error
+  (message and call); with the fix it fills every year as lifex does. In the library,
+  `GapOptions` has a field `impute_male_beyond_projection` and `GapError::ImputedBeyondProjection`
+  is the stop. No estimate of a run without such a population moves (the wpp2019 example writes
+  the same files, byte for byte, run times apart).
 * `lifex mortcast` is faithful by default: a_x is MortCast's own (the mean over every year of the
   rates). The MDMx project's choice (the last year) is `--profile mdmx` or `--fix
   mortcast_ax=last`; `bench/mortcast_parity_all.sh` passes `--profile mdmx`.
@@ -75,7 +89,10 @@ the extra step processes; `e0.predict`'s quantiles, means and standard deviation
 bit-identical); `run.e0.mcmc.extra`'s choice of posterior draws; trajectories that fall below e0
 0 (`fixtures/make_fixtures_negative.R`: 60 streams of bayesLife's generator, and an
 `e0.predict` with 17 NaN years whose 1,050 trajectory values and 399 summaries are bit-identical
-to R's, its male projection stopping at the same population).
+to R's, its male projection stopping at the same population); male e0 that ends more years
+before the present year than projected (`fixtures/make_fixtures_male_imputation.R`: the stop at
+the same population, and with the fix 900 male trajectory values bit-identical to bayesLife's
+with its weights extended to every year it fills).
 
 ### Systems tested
 

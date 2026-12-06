@@ -54,8 +54,11 @@ extra file is `lifexR.json`, lifexR's record of what it ran.
   FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`.
 * **Fixes, off by default:** `lifexR.options(fixes = list(...))` with `lower_bound`,
   `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife
-  issues #9-#11).  By default, as in bayesLife, a female trajectory below e0 0 in the year before
-  its last is `NaN` in its last year, with bayesLife's warning "NAs produced".
+  issues #9-#11), and `impute_male_beyond_projection` (not reported to bayesLife).  By default, as
+  in bayesLife, a female trajectory below e0 0 in the year before its last is `NaN` in its last
+  year, with bayesLife's warning "NAs produced", and a country whose male e0 ends more years
+  before the present year than the prediction projects stops the male projection with
+  bayesLife's error.
 
 ## Installing
 
@@ -118,10 +121,17 @@ without it skips them), and `LIFEXR_LONG_TESTS=true` adds the longer checks.
 | Person | Roles | Affiliation, ORCID, contact |
 |---|---|---|
 | Samuel J. Clark | author, maintainer (aut, cre) | Department of Sociology, The Ohio State University; ORCID [0000-0002-4929-6231](https://orcid.org/0000-0002-4929-6231); work@samclark.net |
-| Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of bayesLife's R code that lifexR copies (cph); not involved in lifexR | the authors of bayesLife 5.3-1 |
+| Hana Sevcikova, Adrian Raftery, Jennifer Chunn | copyright holders of bayesLife's R code that lifexR copies and of the bayesLife code that lifex-core ports (cph); not involved in lifexR | the authors of bayesLife 5.3-1 |
+| Hana Sevcikova, Leontine Alkema, Peiran Liu, Adrian Raftery, Bailey Fosdick, Patrick Gerland | copyright holders of the bayesTFR code that lifex-core ports (cph); not involved in lifexR | the authors of bayesTFR 7.4-5 |
+| Hana Sevcikova, Nan Li, Patrick Gerland | copyright holders of the MortCast code that lifex-core ports (cph); not involved in lifexR | the authors of MortCast 2.8-0 |
+| Julian Taylor | copyright holder of the hett code that lifex-core ports (cph); not involved in lifexR | the author of hett 0.3-3 |
+| Martyn Plummer, Nicky Best, Kate Cowles, Karen Vines, Deepayan Sarkar, Douglas Bates, Russell Almond, Arni Magnusson | copyright holders of the coda code that lifex-core ports (cph); not involved in lifexR | the authors of coda 0.19-4.1 |
+| The R Core Team; Ross Ihaka, Robert Gentleman, The R Foundation, Saikat DebRoy, Makoto Matsumoto, Takuji Nishimura, B.D. Ripley, the Royal Statistical Society | copyright holders of the R code that lifex-core ports (cph); not involved in lifexR | R 4.5.3, as its source files name them (`COPYRIGHTS` lists the files) |
+| The University of Tennessee and The University of Tennessee Research Foundation, The University of California Berkeley, The University of Colorado Denver | copyright holders of the reference BLAS routines that lifex-core ports (cph), under LAPACK's licence (in `COPYRIGHTS`); not involved in lifexR | the reference BLAS as R 4.5.3 ships it |
 
-The roles are R's (aut, cre, cph), as in the DESCRIPTION file; the names are as bayesLife's
-DESCRIPTION gives them.
+lifex-core is lifex's computational core, which lifexR's source package contains. The roles are
+R's (aut, cre, cph), as in the DESCRIPTION file; the names are as the packages' DESCRIPTION files
+and R's source files give them.
 
 Developed with the assistance of Claude (Anthropic) as a research assistant; every scientific
 decision is the author's, and the author reviewed everything it produced.
@@ -130,6 +140,9 @@ decision is the author's, and the author reviewed everything it produced.
 
 GPL-3. The R code in `R/bayesLife-copies.R` and the examples in `tests/testthat/examples-bayesLife/`
 are bayesLife's, by Hana Ševčíková, Adrian Raftery and Jennifer Chunn (GPL-3), copied with the
-changes marked. The methods are described in Raftery, Chunn, Gerland and Ševčíková (2013),
+changes marked. lifex-core, inside the source package, ports code from bayesLife, bayesTFR,
+MortCast, hett, coda and R, and the reference BLAS routines R ships; `inst/COPYRIGHTS` (installed
+as `COPYRIGHTS`) lists what comes from each, its copyright holders and its licence (GPL-3,
+GPL ≥ 2, and LAPACK's modified BSD licence, which it reproduces). The methods are described in Raftery, Chunn, Gerland and Ševčíková (2013),
 *Demography* 50(3), 777-801, and Raftery, Lalic and Gerland (2014), *Demographic Research* 30,
 795-822.

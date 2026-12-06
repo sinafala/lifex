@@ -213,6 +213,7 @@ parity with R. Each fix lifex has is a named option, documented with the issue i
 | `gap_ref_year` | the gap model's covariate year when the data begin after 1953 | bayesLife #10 | BL-5, BL-19 |
 | `gap_min_e0d75` | leaves out (e0F - 75)+ when too few population-years have it | bayesLife #11 | BL-6 |
 | `gap_eq2_sigma_fallback` | equation 2's sigma when it cannot be estimated | bayesLife #11 | yes (0.3429213, bayesLife's annual value) |
+| `impute_male_beyond_projection` (added 5 December 2026) | fills every male year before the present year where bayesLife's weights run out and it stops | not reported | |
 | `extra_from_all_chains` | added populations take world parameters from every chain | bayesLife #12 | |
 | `raftery_skip_constant` | Raftery-Lewis skips parameters constant in a chain, reports short chains | bayesTFR #15 | |
 | `mortcast_ax` (`mean`, `last`) | a_x from every year (MortCast's default) or the last | MortCast #6 | `last` |

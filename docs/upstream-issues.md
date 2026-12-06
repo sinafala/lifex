@@ -167,13 +167,14 @@ Not reported.
   1's `while` ("missing value where TRUE/FALSE needed").  Found in R (bayesLife 5.3-1) on the
   synthetic file of `fixtures/make_fixtures_negative.R` predicted two years ahead, with male data
   ending three years before the present year for population 90002 (the fixture now gives male
-  data to the present year, to reach the case it is about).  Neither lifex nor lifexR reproduces
-  it.  lifex imputes those years without the weights and goes on (`gap::predict_male`).  lifexR
-  runs bayesLife's own imputation, which leaves the present year's male e0 NA, but then passes
-  the NA gap to lifex's male projection, where a comparison with NaN is false rather than an
-  error, so that population's male trajectories are all NaN and the projection goes on (checked
-  in R on the same file: bayesLife stops at 90002; lifexR writes 90002's NaN trajectories and
-  stops at 90099's NaN female years).  It needs a projection shorter than the gap between the
-  male data and the present year, which MDMx's runs never have.  A question for Sam: reproduce it
-  by default (lifex's male step would stop where R's `while` meets NA, and lifex would impute with
-  bayesLife's weights), with a fix that imputes, or record it as a difference.
+  data to the present year, to reach the case it is about).  It needs a projection shorter than
+  the gap between the male data and the present year, which MDMx's runs never have.  lifex
+  imputed those years without the weights and went on; lifexR ran bayesLife's own imputation but
+  then passed the NA gap to lifex, whose comparisons with NaN are false rather than errors, so it
+  wrote NaN male trajectories for that population and went on.  **Reproduced since 5 December
+  2026** (Sam's rule: faithful by default): lifex stops at that population
+  (`gap::GapError::ImputedBeyondProjection`, with R's message), and lifexR lets bayesLife's own
+  first step of the first trajectory raise R's error, message and call.  The old imputation is
+  the fix `impute_male_beyond_projection` (weight 1 for every year filled, in lifex and lifexR).
+  Checked against R with `fixtures/make_fixtures_male_imputation.R` (synthetic data;
+  `docs/fidelity.md`, section 2).

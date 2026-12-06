@@ -494,3 +494,61 @@ fn trajectories_below_zero_in_the_year_before_the_last_are_nan_as_in_bayeslife()
         "{e}"
     );
 }
+
+#[test]
+fn male_e0_ending_more_years_before_the_present_than_projected_stops_as_in_bayeslife() {
+    // the files of fixtures/make_fixtures_male_imputation.R: 90002's male e0 ends in 1955, three
+    // years before the present year, and the prediction projects two (1959, 1960); bayesLife's
+    // male projection stops at 90002 ("missing value where TRUE/FALSE needed")
+    let d = scratch("male-imputation");
+    let toml = format!(
+        "[data]\nfemale = '{}'\nmale = '{}'\nstart_year = 1905\npresent_year = 1958\n\
+         [mcmc]\nnr_chains = 1\niter = 200\nthin = 1\nseed = 5\n\
+         [predict]\nend_year = 1960\nburnin = 100\nnr_traj = 40\n",
+        root().join("fixtures/synth_e0.csv").display(),
+        root()
+            .join("fixtures/male_imputation_male_e0.csv")
+            .display()
+    );
+    let run = fit(settings(&d, &toml, &[]), &d.join("run"), false, None).unwrap();
+    let args = lifex_cli::predict::PredictArgs {
+        no_male: true,
+        trajectories: true,
+        ..Default::default()
+    };
+    lifex_cli::predict::predict(&run, &args).unwrap();
+    // the estimates the R fixture gave bayesLife's e0.jmale.predict (male e0 a fixed share of
+    // the female leaves the gap model nothing to estimate)
+    std::fs::write(
+        run.join("gap.csv"),
+        "name,value\neq1.(Intercept),0.5\neq1.e0.1953,-0.01\neq1.Gprev,0.9\neq1.e0,0.012\n\
+         eq1.e0d75,-0.05\neq1.sigma,0.2\neq1.dof,4\neq1.n,0\neq2.Gprev,0.98\neq2.sigma,0.34\n\
+         eq2.n,0\nref_year,1953\neq2.sigma_substituted,FALSE\n",
+    )
+    .unwrap();
+    let e = lifex_cli::predict::gap_predict(&run, Some(5), &[])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("population 90002's male e0 ends 3 years before the present year")
+            && e.contains("the 2 years the prediction projects")
+            && e.contains("missing value where TRUE/FALSE needed")
+            && e.contains("impute_male_beyond_projection"),
+        "{e}"
+    );
+    assert!(!run.join("predictions/male").exists());
+    // the fix fills every year, and the run records it
+    lifex_cli::predict::gap_predict(&run, Some(5), &["impute_male_beyond_projection".into()])
+        .unwrap();
+    let q = read(&run.join("predictions/male/quantiles.csv"));
+    let rows: Vec<&str> = q.lines().filter(|l| l.starts_with("90002,")).collect();
+    assert_eq!(rows.len(), 3 * 17, "{rows:?}");
+    assert!(rows.iter().all(|l| !l.ends_with(",NA")), "{rows:?}");
+    let (_, m) = RunDir::open(&run).unwrap();
+    let step = m.steps.last().unwrap();
+    assert_eq!(
+        step.details["fixes"],
+        serde_json::json!(["impute_male_beyond_projection (bayesLife, not reported)"])
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}

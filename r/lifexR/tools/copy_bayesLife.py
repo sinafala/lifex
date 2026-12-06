@@ -211,6 +211,11 @@ EDITS = {
          "\t}                                                                               # lifexR\n"
          "\tlx.rng <- .lx_rng_session()  # lifexR: lifex's seed for this prediction, or R's generator\n"
          "\tunblock.gtk('bDem.e0pred', list(bDem.e0pred.status='predicting joint male'))\n"),
+        ("\tif(!is.null(adj.factors)) \n"
+         "\t    W[1:length(adj.factors)] <- adj.factors\n",
+         "\tif(!is.null(adj.factors)) \n"
+         "\t    W[1:length(adj.factors)] <- adj.factors\n"
+         "\tW <- .lx_male_weights(W, nrow(e0m.data))  # lifexR: fix impute_male_beyond_projection\n"),
         ("\t\tfirst.year <- max(1953, as.integer(rownames(e0f.data[!is.na(e0f.data[,icountry]),, drop = FALSE])[1]))\n"
          "\t\tif(first.year > 1953 && !supress.warnings)\n",
          "\t\tfirst.year <- max(.lx_gap_ref_year(), as.integer(rownames(e0f.data[!is.na(e0f.data[,icountry]),, drop = FALSE])[1])) # lifexR: fix gap_ref_year\n"
@@ -219,6 +224,9 @@ EDITS = {
          "\t\t\tMtraj[1,itraj] <- e0m.data[last.obs.index,icountry]\n"
          "\t\t\tMtraj[2:nrow(Mtraj),itraj] <- predict.one.trajectory(G1, trajectoriesF[2:nrow(trajectoriesF),itraj])\n"
          "\t\t}\n",
+         "\t\t# lifexR: where the gap the trajectories start from is NA (more male years filled than\n"
+         "\t\t# projected), bayesLife's first step of the first trajectory, which stops as bayesLife does\n"
+         "\t\tif (is.na(G1)) predict.one.trajectory(G1, trajectoriesF[2, 1])                  # lifexR\n"
          "\t\t# lifexR: the loop over the trajectories (predict.one.trajectory for each) is one call\n"
          "\t\t# to lifex, which draws the gaps in bayesLife's order\n"
          "\t\tMtraj[1,] <- e0m.data[last.obs.index,icountry]                                 # lifexR\n"

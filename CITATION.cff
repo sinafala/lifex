@@ -41,3 +41,64 @@ references:
     license: GPL-2.0-or-later
     url: "https://CRAN.R-project.org/package=MortCast"
     notes: "The software lifex ports: its mortcast() and life tables."
+  - type: software
+    title: "bayesTFR: Bayesian Fertility Projection"
+    version: 7.4-5
+    authors:
+      - family-names: Sevcikova
+        given-names: Hana
+      - family-names: Alkema
+        given-names: Leontine
+      - family-names: Liu
+        given-names: Peiran
+      - family-names: Raftery
+        given-names: Adrian
+      - family-names: Fosdick
+        given-names: Bailey
+      - family-names: Gerland
+        given-names: Patrick
+    license: GPL-3.0-only
+    url: "https://CRAN.R-project.org/package=bayesTFR"
+    notes: "Code lifex ports: the data preparation bayesLife calls, the burn-in of stored chains and e0.diagnose's Raftery-Lewis runs."
+  - type: software
+    title: "hett: Heteroscedastic t-Regression"
+    version: 0.3-3
+    authors:
+      - family-names: Taylor
+        given-names: Julian
+    license: GPL-2.0-or-later
+    url: "https://CRAN.R-project.org/package=hett"
+    notes: "Code lifex ports: tlm() and dof.profile(), which bayesLife's gap model fits."
+  - type: software
+    title: "coda: Output Analysis and Diagnostics for MCMC"
+    version: 0.19-4.1
+    authors:
+      - family-names: Plummer
+        given-names: Martyn
+      - family-names: Best
+        given-names: Nicky
+      - family-names: Cowles
+        given-names: Kate
+      - family-names: Vines
+        given-names: Karen
+      - family-names: Sarkar
+        given-names: Deepayan
+      - family-names: Bates
+        given-names: Douglas
+      - family-names: Almond
+        given-names: Russell
+      - family-names: Magnusson
+        given-names: Arni
+    license: GPL-2.0-or-later
+    url: "https://CRAN.R-project.org/package=coda"
+    notes: "Code lifex ports: raftery.diag(), gelman.diag(), effectiveSize() and spectrum0.ar()."
+  - type: software
+    title: "R: A Language and Environment for Statistical Computing"
+    version: 4.5.3
+    authors:
+      - name: "R Core Team"
+    publisher:
+      name: "R Foundation for Statistical Computing"
+    license: GPL-2.0-or-later
+    url: "https://www.R-project.org/"
+    notes: "Code lifex ports: nmath's normal and gamma functions, R's random number generators, nlm (uncmin), the least squares of lm.fit (LINPACK as R ships it), ar.yw and the arithmetic of sum, mean, var, sd, quantile and signif; and the reference BLAS routines R ships (LAPACK's modified BSD licence). NOTICE names the files and their copyright holders."

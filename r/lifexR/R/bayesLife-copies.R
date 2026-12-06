@@ -670,6 +670,7 @@ e0.jmale.predict <- function(e0.pred, estimates=NULL, gap.lim=c(0,18),  #gap.lim
 	W <- rep(1, e0.pred$nr.projections)
 	if(!is.null(adj.factors)) 
 	    W[1:length(adj.factors)] <- adj.factors
+	W <- .lx_male_weights(W, nrow(e0m.data))  # lifexR: fix impute_male_beyond_projection
 	for (icountry in countries) {
 		country <- get.country.object(icountry, meta, index=TRUE)
 		if(verbose)
@@ -690,6 +691,9 @@ e0.jmale.predict <- function(e0.pred, estimates=NULL, gap.lim=c(0,18),  #gap.lim
 			e0m.data[imp.index,icountry] <- predict.one.trajectory(G1, e0f.data[imp.index, icountry], determ = TRUE)
 			G1 <- e0f.data[last.obs.index,icountry] - e0m.data[last.obs.index,icountry]
 		}
+		# lifexR: where the gap the trajectories start from is NA (more male years filled than
+		# projected), bayesLife's first step of the first trajectory, which stops as bayesLife does
+		if (is.na(G1)) predict.one.trajectory(G1, trajectoriesF[2, 1])                  # lifexR
 		# lifexR: the loop over the trajectories (predict.one.trajectory for each) is one call
 		# to lifex, which draws the gaps in bayesLife's order
 		Mtraj[1,] <- e0m.data[last.obs.index,icountry]                                 # lifexR

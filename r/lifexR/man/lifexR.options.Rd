@@ -47,7 +47,13 @@ lifexR.options(...)
         fewer population-years than this have it positive; its coefficient is then 0
         (bayesLife issue #11);}
       \item{\code{gap_eq2_sigma_fallback}}{equation 2's sigma when it cannot be estimated (no
-        female e0 above 83; bayesLife issue #11); \pkg{bayesLife}'s annual value is 0.3429213.}
+        female e0 above 83; bayesLife issue #11); \pkg{bayesLife}'s annual value is 0.3429213;}
+      \item{\code{impute_male_beyond_projection = TRUE}}{the male projection fills every male
+        year between a country's last male observation and the present year, each with weight 1.
+        \pkg{bayesLife} (and lifexR by default) weights the years it fills by a vector with one
+        value per projected year, so a country with more years to fill than the prediction
+        projects stops the male projection (\dQuote{missing value where TRUE/FALSE needed}; not
+        reported to \pkg{bayesLife}).}
     }}
   \item{\code{allow.untested}}{\code{TRUE} lets lifexR run with versions of \pkg{bayesLife} and
     \pkg{bayesTFR} other than those it was tested with (5.3-1 and 7.4-5).  lifexR copies some of

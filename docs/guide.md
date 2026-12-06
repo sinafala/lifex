@@ -483,6 +483,7 @@ tied to the issue reported upstream:
 | `gap_ref_year=YEAR` or `=mdmx` | the gap model's covariate year when the data begin after 1953 or end before it (`mdmx`: MDMx's rule) | bayesLife #10 |
 | `gap_min_e0d75=N` or `=mdmx` | equation 1 without its (e0F - 75)+ term when fewer than N population-years have it | bayesLife #11 |
 | `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma when the data cannot estimate it (default value bayesLife's annual 0.3429213) | bayesLife #11 |
+| `impute_male_beyond_projection` | the male projection fills every male year between a population's last male observation and the present year, however many, rather than stopping as bayesLife does when there are more of them than projected years | not reported |
 | `extra_from_all_chains` | `lifex extra` picks world draws from every chain, not chain 1's only | bayesLife #12 |
 | `raftery_skip_constant` | Raftery-Lewis skips parameters constant in a chain and reports chains too short for it | bayesTFR #15 |
 | `mortcast_ax=last` | MortCast's a_x from the last year of the rates, not the mean over every year | MortCast #6 |
@@ -556,6 +557,11 @@ scripts keep working.
   TRUE/FALSE needed"). The female prediction is written; `--no-male` predicts without the male
   projection, the fix `lower_bound` keeps trajectories above a bound, and `stop_negative_e0`
   stops at once instead.
+* **"population ...'s male e0 ends N years before the present year, more than the M years the
+  prediction projects"**: bayesLife's male projection stops here too ("missing value where
+  TRUE/FALSE needed"), because it fills those male years with weights that run out after M
+  years. Predict at least N years ahead, give male e0 nearer the present year, or use the fix
+  `impute_male_beyond_projection`, which fills every year.
 * **"the gap model's covariate year ... is not in the data"** or **"equation 1 cannot be
   fitted"**: bayesLife issues #10 and #11; see the fixes `gap_ref_year` and `gap_min_e0d75`, or
   predict with `--no-male`.

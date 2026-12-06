@@ -93,6 +93,14 @@ only: the synthetic file with one synthetic population added whose e0 falls to a
 R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_negative.R
 ```
 
+The fixtures of male e0 that ends more years before the present year than the prediction
+projects (`male_imputation_*.csv`) come from `make_fixtures_male_imputation.R` (the same versions;
+`sessionInfo_male_imputation.txt`), on the synthetic file and a male file made from it:
+
+```
+R_LIBS=<private library> Rscript --vanilla fixtures/make_fixtures_male_imputation.R
+```
+
 No data from the Human Mortality Database, from MDMx's data folders or from UNAIDS are used.
 
 ## The files
@@ -145,3 +153,7 @@ No data from the Human Mortality Database, from MDMx's data folders or from UNAI
 | `negative_chain.csv` | Case P's chain (one chain, seed 5, 200 iterations), every draw |
 | `negative_predict.csv`, `negative_predict_reconstructed.csv`, `negative_predict_quantiles.csv`, `negative_predict_mean_sd.csv` | Case P's `e0.predict(end.year = 1960, burnin = 100, nr.traj = 40, seed = 9)`: every trajectory (17 NaN in 90099's 1960), the reconstructed medians, the quantiles, means and standard deviations |
 | `negative_gap_estimates.csv`, `negative_outcome.csv` | The gap estimates given to the male projection, and what happened: the warnings, the NaN count, the male projection's error and the populations whose male trajectories it wrote before it stopped |
+| `male_imputation_male_e0.csv`, `male_imputation_gap_estimates.csv` | Case M of `make_fixtures_male_imputation.R`: male e0 0.93 times the synthetic file's female e0, observed to the present year 1958 but for 90001 (to 1957) and 90002 (to 1955); the gap estimates given to the male projection |
+| `male_imputation_female_traj.csv`, `male_imputation_female_data.csv`, `male_imputation_male_data.csv` | Case M's female prediction (`e0.predict(end.year = 1960, burnin = 100, nr.traj = 40, seed = 9)` from one chain of 200 iterations, seed 5): every trajectory; and what `.do.jmale.predict` starts from, the female e0 with the reconstructed medians and the male e0 as read |
+| `male_imputation_outcome.csv` | Case M's male projection from `set.seed(21)`: its error (message and call), the population it stopped at, that population's years to fill and the projection's length, the populations written before the stop |
+| `male_imputation_male_traj.csv`, `male_imputation_male_filled.csv` | The same from `set.seed(21)` with bayesLife's weights extended to every year it fills (the reference for the fix `impute_male_beyond_projection`): every male trajectory and the male years filled |
