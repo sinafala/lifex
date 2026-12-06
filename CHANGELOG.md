@@ -47,7 +47,8 @@ The first release for users other than the MDMx project.
   (`nmath`, the random number generators, `nlm`, `lm.fit`'s LINPACK routines, `ar.yw`) and the
   reference BLAS routines R ships, whose licence (LAPACK's modified BSD licence) `NOTICE`
   reproduces. lifexR's `DESCRIPTION` lists them as copyright holders and its `inst/COPYRIGHTS`
-  repeats the notice, since its source package contains lifex-core.
+  repeats the notice, since its source package contains lifex-core. Samuel J. Clark is lifexR's
+  author, maintainer and copyright holder (R's roles `aut`, `cre`, `cph`), as in lifex's README.
 
 ### Changed
 
