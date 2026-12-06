@@ -116,7 +116,7 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
   4. Phase 4, for Hana (the performance report, the packages, the one-page note).
 * The development library is `~/Library/R/lifexR-dev/4.5` (R 4.5.3; bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019
-  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `0a7f5f7`'s tree on 5 December); build lifexR with
+  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `cf0a7bb`, the tree of `main` at `6b056ee`, on 5 December); build lifexR with
   `bash r/lifexR/tools/build-source.sh <out> --binary`. R fixtures: `fixtures/make_fixtures_*.R`, run with
   `R_LIBS` set to that library.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
@@ -127,7 +127,14 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 ## Independent check, 2026-12-05
 
 A fresh agent ran `docs/brief-independent-check.md` on `c38ff1e`: no blocker, two major and ten minor
-findings, all resolved on branch `independent-check`. No estimate moved but where M2's fix makes a continued
+findings, all resolved on branch `independent-check` (`d00cb5f` M2, `846c5e8` the program, `cf0a7bb` the
+documents), merged into `main` locally (`6b056ee`, no fast-forward). **Not pushed:** the push of `main` was
+refused by the session's permission system, so `main` on GitHub is still `07557fc`; the branch is on GitHub.
+On the branch: CI green on macOS, Linux and Windows (run 47596159207); lifexR's workflow green (run
+47596159184: `R CMD check` 1 NOTE, the `:::` calls; tests 2,795 passed, 0 failed, 1 skipped; 2,246 before
+plus the 549 of the new continuation test). Locally the same: `cargo test --workspace` 131 passed, 0
+failed, 1 ignored (126 before), clippy and fmt clean (lifexR's crate too); lifexR's `R CMD check` from an
+offline source build 1 NOTE, the same test counts. No `lifex-*` folder left in TMPDIR. No estimate moved but where M2's fix makes a continued
 run exact: the wpp2019 example writes the same files byte for byte (run times apart), and a run folder made
 before the change predicts the same files with the new program.
 
