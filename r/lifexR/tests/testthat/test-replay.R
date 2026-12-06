@@ -17,17 +17,6 @@ replay_run <- function(engine, dir) {
     invisible()
 }
 
-# An object as loaded from a run folder, with the folder's path in its strings replaced.
-load_rda <- function(file, dir) {
-    env <- new.env()
-    load(file, envir = env)
-    x <- as.list(env)
-    dir <- normalizePath(dir)
-    fix <- function(s) gsub(dir, "<dir>", gsub(normalizePath(dir, mustWork = FALSE), "<dir>", s,
-                                               fixed = TRUE), fixed = TRUE)
-    rapply(x, fix, classes = "character", how = "replace")
-}
-
 test_that("with rng = \"R\" a sequential run is bayesLife's for the same seed", {
     skip_on_cran()
     skip_if_not(apple_silicon(), "the replay of R's arithmetic is shown on Apple Silicon only")
@@ -58,8 +47,8 @@ test_that("with rng = \"R\" a sequential run is bayesLife's for the same seed", 
 # state bayesLife stored (R's doubles, passed to lifex as they are) and takes R's generator as it
 # finds it (bayesLife issue #14), which for one chain is where the run left it, so the continued
 # chain is the chain of one run without a stop, every trace file byte for byte.  With lifex's
-# streams a continuation seeds a new stream from R's generator, so it is a valid continuation but
-# not the same draws (README, "Random numbers").
+# streams a continuation is one run without a stop in any session, for any number of chains
+# (test-continuation.R).
 continue_run <- function(dir, split) {
     suppressPackageStartupMessages(library(lifexR))
     lifexR.options(engine = "lifex", rng = "R")

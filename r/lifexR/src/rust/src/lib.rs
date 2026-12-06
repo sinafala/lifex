@@ -11,7 +11,9 @@
 //!   so that the draws are the ones bayesLife would make with the same seed.
 //!
 //! The functions mirror bayesLife 5.3-1's loops: `e0.mcmc.sampling` ([`lx_chain_new`],
-//! [`lx_chain_advance`]), `e0.mcmc.sampling.extra` ([`lx_extra_new`], [`lx_extra_advance`]),
+//! [`lx_chain_advance`], with [`lx_streams_find`] and [`lx_streams_save`] for a chain that goes
+//! on with its streams where they stood), `e0.mcmc.sampling.extra` ([`lx_extra_new`],
+//! [`lx_extra_advance`]),
 //! the trajectory loop of `run.e0.projection.for.all.countries` ([`lx_trajectories`]), hett's
 //! `tlm` as `e0.jmale.estimate` calls it ([`lx_tlm`]) and the trajectory loop of
 //! `.do.jmale.predict` ([`lx_male_trajectories`]).
@@ -21,7 +23,9 @@ use extendr_api::prelude::*;
 use lifex_core::dl::{CountryData, DlPars, FastWork};
 use lifex_core::extra::update_extra;
 use lifex_core::gap::{GapError, GapEstimates, GapOptions, male_path, tlm};
-use lifex_core::mcmc::{self, ChainRunner, Kernel, Model, State, SweepConfig, World};
+use lifex_core::mcmc::{
+    self, ChainRunner, Kernel, Model, State, StreamPositions, SweepConfig, World,
+};
 use lifex_core::options::{CountryBounds, Options};
 use lifex_core::projection::{
     BoundCounts, LowerBound, ProjectionError, TrajectorySettings, country_trajectories,
@@ -300,8 +304,9 @@ pub struct Chain {
 }
 
 enum ChainRun {
-    /// lifex's streams: each country its own, so threads do not change the draws.
-    Lifex(Box<ChainRunner>),
+    /// lifex's streams: each country its own, so threads do not change the draws.  `seed` is the
+    /// chain's, kept for lifexR-streams.json.
+    Lifex { runner: Box<ChainRunner>, seed: u64 },
     /// R's generator, every step in R's sequential order (bayesLife with `parallel = FALSE`).
     R(Box<RChain>),
 }
@@ -319,7 +324,9 @@ struct RChain {
 
 /// A chain at the state bayesLife's R code holds (`finished.iter` iterations done), to be run to
 /// iteration `last` (`mcmc$iter`) with bayesLife's thinning.  `chain_id` (1-based) picks lifex's
-/// streams; R's generator is the session's.
+/// streams; R's generator is the session's.  `positions` is `NULL` for the streams' start, or
+/// (lifex's streams only) where they stood after `finished_iter`, from [`lx_streams_find`]: the
+/// world stream's word position, then each country's, as decimal strings.
 #[extendr]
 #[allow(clippy::too_many_arguments)]
 fn lx_chain_new(
@@ -342,6 +349,7 @@ fn lx_chain_new(
     threads: Robj,
     kernel_name: Robj,
     chain_id: Robj,
+    positions: Robj,
 ) -> Result<Robj> {
     let inputs = ModelInputs {
         e0: &e0,
@@ -355,6 +363,7 @@ fn lx_chain_new(
     };
     let m = inputs.build()?;
     let c = m.n_countries();
+    let positions = stream_positions(&positions)?;
     let state = State {
         world: world(&reals(&world_now, "world parameters")?)?,
         countries: country_pars(&countries_now, c, "country parameters")?,
@@ -371,9 +380,18 @@ fn lx_chain_new(
                 kernel: k,
                 parallel: threads > 1,
             };
-            ChainRun::Lifex(Box::new(ChainRunner::resume(
-                &m, state, iter, thin, s, id, cfg,
-            )))
+            let runner = match &positions {
+                None => ChainRunner::resume(&m, state, iter, thin, s, id, cfg),
+                Some(p) => ChainRunner::resume_at(&m, state, iter, thin, s, id, cfg, p)
+                    .map_err(|e| fail(e.to_string()))?,
+            };
+            ChainRun::Lifex {
+                runner: Box::new(runner),
+                seed: s,
+            }
+        }
+        Source::R(_) if positions.is_some() => {
+            return err("stream positions are for lifex's streams, not R's generator");
         }
         Source::R(r) => ChainRun::R(Box::new(RChain {
             state,
@@ -420,7 +438,7 @@ fn lx_chain_advance(mut chain: Robj, end: Robj) -> Result<Robj> {
     let t0 = std::time::Instant::now();
     let mut go = || -> std::result::Result<(), SamplerError> {
         match run {
-            ChainRun::Lifex(r) => r.advance_to(model, end, *last),
+            ChainRun::Lifex { runner, .. } => runner.advance_to(model, end, *last),
             ChainRun::R(r) => {
                 for it in r.iter + 1..=end {
                     mcmc::sweep_shared(
@@ -450,7 +468,7 @@ fn lx_chain_advance(mut chain: Robj, end: Robj) -> Result<Robj> {
     let mut w = Vec::new();
     let mut cs = Vec::new();
     let (seeds, seed_end, events): (Robj, Robj, Events) = match run {
-        ChainRun::Lifex(r) => {
+        ChainRun::Lifex { runner: r, .. } => {
             let d = r.take_draws();
             iters.extend(d.iters.iter().map(|&i| i as f64));
             for a in &d.world {
@@ -484,6 +502,180 @@ fn lx_chain_advance(mut chain: Robj, end: Robj) -> Result<Robj> {
         seconds = seconds
     )
     .into())
+}
+
+// ------------------------------------------------------------------------------------------
+// Where a chain's streams stand: lifexR-streams.json
+
+/// Stream positions from R: `NULL`, or the world stream's and each country's as decimal strings.
+fn stream_positions(x: &Robj) -> Result<Option<StreamPositions>> {
+    if x.is_null() {
+        return Ok(None);
+    }
+    let Some(v) = x.as_str_vector() else {
+        return err("the stream positions must be strings");
+    };
+    let Some((world, countries)) = v.split_first() else {
+        return err("the stream positions are empty");
+    };
+    StreamPositions::from_decimal(world, countries)
+        .map(Some)
+        .map_err(|e| fail(e.to_string()))
+}
+
+/// The layout of lifexR-streams.json.
+const STREAMS_LAYOUT: u64 = 1;
+
+/// The world parameters as their doubles' bits (16 hexadecimal digits each), so that they are
+/// kept and compared exactly.
+fn world_bits(w: &[f64]) -> Vec<String> {
+    w.iter().map(|v| format!("{:016x}", v.to_bits())).collect()
+}
+
+fn streams_doc() -> serde_json::Value {
+    serde_json::json!({
+        "about": concat!(
+            "lifexR's record of where each chain's lifex random streams stand after the ",
+            "chain's last stored iteration (lifexR.options(rng = \"lifex\")), so that ",
+            "continue.e0.mcmc goes on with the draws of one run without a stop. bayesLife ",
+            "does not read this file; without it a continuation starts new streams seeded ",
+            "from R's generator."
+        ),
+        "layout": STREAMS_LAYOUT,
+        "chains": {}
+    })
+}
+
+/// Keeps where a chain on lifex's streams stands after its last iteration: the entry `chain_id`
+/// of the JSON file `path` (lifexR-streams.json), with the chain's seed, its iteration, its world
+/// parameters (their bits) and the country codes, which [`lx_streams_find`] checks before it
+/// gives the positions back.  The other chains' entries are kept.  The file is written whole to
+/// a temporary file, then renamed, so it is never left half written.
+#[extendr]
+fn lx_streams_save(mut chain: Robj, path: Robj, chain_id: Robj, codes: Robj) -> Result<()> {
+    let ptr: &mut ExternalPtr<Chain> = (&mut chain).try_into()?;
+    let ch = ptr.try_addr_mut()?;
+    let ChainRun::Lifex { runner, seed } = &ch.run else {
+        return err("only a chain on lifex's streams has stream positions");
+    };
+    let path = string(&path, "path")?;
+    let id = count(&chain_id, "chain id")?;
+    let codes = ints(&codes, "country codes")?;
+    if codes.len() != runner.state.countries.len() {
+        return err("one country code per country of the chain is needed");
+    }
+    let (world_pos, country_pos) = runner.positions().to_decimal();
+    let entry = serde_json::json!({
+        "iter": runner.iter,
+        "seed": seed.to_string(),
+        "world": world_bits(&runner.state.world.to_array()),
+        "country_codes": codes,
+        "rng_world": world_pos,
+        "rng_countries": country_pos,
+    });
+    // a file that cannot be read as this layout is replaced: none of its entries could be used
+    let mut doc = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .filter(|d| {
+            d.get("layout").and_then(serde_json::Value::as_u64) == Some(STREAMS_LAYOUT)
+                && d.get("chains").is_some_and(serde_json::Value::is_object)
+        })
+        .unwrap_or_else(streams_doc);
+    doc["chains"][id.to_string()] = entry;
+    let text = serde_json::to_string_pretty(&doc).expect("JSON") + "\n";
+    let tmp = format!("{path}.tmp");
+    std::fs::write(&tmp, text).map_err(|e| fail(format!("{tmp}: {e}")))?;
+    std::fs::rename(&tmp, &path).map_err(|e| fail(format!("{path}: {e}")))
+}
+
+/// The entry `chain_id` of lifexR-streams.json (`path`), if it is this chain's state: after
+/// iteration `iter` (the chain's `finished.iter`), for the same countries (`codes`) and with the
+/// same world parameters, bit for bit (`world_now`, from bayesLife's stored chain).  Returns the
+/// chain's seed (two 32-bit halves, as the R side draws one) and its stream positions for
+/// [`lx_chain_new`], with `why` `NULL`; otherwise `seed` and `positions` are `NULL` and `why`
+/// says why, in a few words, for lifexR.json.
+#[extendr]
+fn lx_streams_find(
+    path: Robj,
+    chain_id: Robj,
+    iter: Robj,
+    codes: Robj,
+    world_now: Robj,
+) -> Result<Robj> {
+    let path = string(&path, "path")?;
+    let id = count(&chain_id, "chain id")?;
+    let iter = count(&iter, "finished.iter")?;
+    let codes = ints(&codes, "country codes")?;
+    let world = reals(&world_now, "world parameters")?;
+    Ok(match find_streams(&path, id, iter, &codes, &world) {
+        Ok((seed, p)) => {
+            let (w, c) = p.to_decimal();
+            let mut positions = vec![w];
+            positions.extend(c);
+            let halves = vec![(seed >> 32) as f64, (seed & 0xffff_ffff) as f64];
+            list!(seed = halves, positions = positions, why = ())
+        }
+        Err(why) => list!(seed = (), positions = (), why = why),
+    }
+    .into())
+}
+
+fn find_streams(
+    path: &str,
+    id: u64,
+    iter: u64,
+    codes: &[i32],
+    world: &[f64],
+) -> std::result::Result<(u64, StreamPositions), String> {
+    use serde_json::Value;
+    let text = std::fs::read_to_string(path).map_err(|_| "no lifexR-streams.json".to_string())?;
+    let doc: Value = serde_json::from_str(&text)
+        .map_err(|_| "lifexR-streams.json is not lifexR's JSON".to_string())?;
+    if doc.get("layout").and_then(Value::as_u64) != Some(STREAMS_LAYOUT) {
+        return Err("lifexR-streams.json has another layout".into());
+    }
+    let e = doc
+        .get("chains")
+        .and_then(|c| c.get(id.to_string()))
+        .ok_or_else(|| format!("no state for chain {id}"))?;
+    let bad = || format!("chain {id}'s state is incomplete");
+    let at = e.get("iter").and_then(Value::as_u64).ok_or_else(bad)?;
+    if at != iter {
+        return Err(format!(
+            "the state is after iteration {at}, the chain's stored draws end at {iter}"
+        ));
+    }
+    let strings = |key: &str| -> Option<Vec<&str>> {
+        e.get(key)?
+            .as_array()?
+            .iter()
+            .map(Value::as_str)
+            .collect::<Option<Vec<_>>>()
+    };
+    let stored_codes: Vec<i64> = e
+        .get("country_codes")
+        .and_then(Value::as_array)
+        .and_then(|a| a.iter().map(Value::as_i64).collect())
+        .ok_or_else(bad)?;
+    if stored_codes != codes.iter().map(|&c| c as i64).collect::<Vec<_>>() {
+        return Err("the state's countries are not the chain's".into());
+    }
+    if strings("world").ok_or_else(bad)? != world_bits(world) {
+        return Err("the state's world parameters are not the chain's".into());
+    }
+    let seed = e
+        .get("seed")
+        .and_then(Value::as_str)
+        .and_then(|s| s.parse::<u64>().ok())
+        .ok_or_else(bad)?;
+    let world_pos = e.get("rng_world").and_then(Value::as_str).ok_or_else(bad)?;
+    let country_pos = strings("rng_countries").ok_or_else(bad)?;
+    if country_pos.len() != codes.len() {
+        return Err(bad());
+    }
+    let p = StreamPositions::from_decimal(world_pos, &country_pos).map_err(|_| bad())?;
+    Ok((seed, p))
 }
 
 // ------------------------------------------------------------------------------------------
@@ -956,6 +1148,8 @@ extendr_module! {
     mod lifexR;
     fn lx_chain_new;
     fn lx_chain_advance;
+    fn lx_streams_save;
+    fn lx_streams_find;
     fn lx_extra_new;
     fn lx_extra_advance;
     fn lx_trajectories;

@@ -76,8 +76,9 @@ bayesLife's R code reads the data, builds the run's `meta`, draws the starting v
 draws and writes every output file.  lifexR keeps all of it and replaces only the loops where the
 time goes: the MCMC sweep (through bayesLife's own hook, `mcmc.options$estimation.function`), the
 female trajectories, the gap model's fit and the male trajectories.  The run folder holds
-bayesLife's files, written by bayesLife's code, and one more: `lifexR.json`, lifexR's record of
-what it ran.
+bayesLife's files, written by bayesLife's code, and two more, which bayesLife does not read:
+`lifexR.json`, lifexR's record of what it ran, and `lifexR-streams.json`, where each chain's
+random streams stand, so that `continue.e0.mcmc` goes on with them.
 
 ```{r}
 list.files(sim.dir)
@@ -88,7 +89,10 @@ list.files(sim.dir)
 By default lifex draws from its own random streams, seeded from R's generator at the start of each
 chain and each prediction.  `set.seed()`, or a `seed` argument, makes a run repeatable, and the
 number of threads does not change it.  The results differ from bayesLife's as one bayesLife run
-differs from another with another seed.
+differs from another with another seed.  A run continued in steps with `continue.e0.mcmc` stores
+the draws of one run without a stop: each chain goes on with its streams where they stood, kept
+in `lifexR-streams.json`.  A chain without a matching state there (a run that bayesLife made or
+advanced, for example) starts new streams seeded from R's generator.
 
 `lifexR.options(rng = "R")` uses R's own generator in bayesLife's order, so that a sequential run
 gives bayesLife's results for the same seed, trace by trace and trajectory by trajectory.  This is

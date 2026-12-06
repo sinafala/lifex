@@ -54,6 +54,18 @@ copy_run <- function(engine) {
     dir
 }
 
+# An object as loaded from a run folder, with the folder's path in its strings replaced, as
+# given and normalised (bayesLife keeps the path it was given; macOS's temporary folders are
+# links, /var to /private/var).
+load_rda <- function(file, dir) {
+    env <- new.env()
+    load(file, envir = env)
+    x <- as.list(env)
+    full <- normalizePath(dir)
+    fix <- function(s) gsub(dir, "<dir>", gsub(full, "<dir>", s, fixed = TRUE), fixed = TRUE)
+    rapply(x, fix, classes = "character", how = "replace")
+}
+
 # What an expression does: "ok", or its error message with the run's folder taken out.
 outcome <- function(expr, dir) {
     res <- tryCatch({ quietly(suppressWarnings(expr)); "ok" },

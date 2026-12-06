@@ -30,8 +30,10 @@ time goes:
   for the lines marked `# lifexR`.
 
 A lifexR run is therefore a bayesLife run in every respect but who did the arithmetic: bayesLife's
-readers, plots, maps and tables work on it, and bayesLife alone can read and continue it. The one
-extra file is `lifexR.json`, lifexR's record of what it ran.
+readers, plots, maps and tables work on it, and bayesLife alone can read and continue it. lifexR
+adds two files of its own, which bayesLife does not read: `lifexR.json`, lifexR's record of what it
+ran, and, with lifex's random streams, `lifexR-streams.json`, where each chain's streams stand
+(below).
 
 ## What differs from bayesLife
 
@@ -43,12 +45,22 @@ extra file is `lifexR.json`, lifexR's record of what it ran.
   change it; results differ from bayesLife's as one bayesLife run differs from another with another
   seed. `lifexR.options(rng = "R")` uses R's generator in bayesLife's order: a sequential run then
   gives bayesLife's results for the same seed, every file the same (tested on Apple Silicon).
-  `continue.e0.mcmc` goes on from each chain's stored state, exactly; with `rng = "R"` it takes
-  R's generator as it finds it, as bayesLife does (bayesLife issue #14), and with lifex's streams
-  it seeds a new stream from R's generator. So a run continued in steps is a valid continuation of
-  its chains but, unlike a run of the lifex program, not in general the same draws as one run
-  without a stop (it is for one chain with `rng = "R"` in the same R session, which the tests
-  show).
+  `continue.e0.mcmc` goes on from each chain's stored state, exactly. With lifex's streams (the
+  default) it also goes on with each chain's streams where they stood. So a run continued in
+  steps stores the draws of one run without a stop, for every chain, in any R session and on any
+  number of threads, `chain.ids` included. bayesLife's own continuation is not exact in general
+  (bayesLife issue #14). At the end of each chain lifexR writes where its streams stand to
+  `lifexR-streams.json`, beside bayesLife's files, with the chain's seed, iteration, world
+  parameters and country codes. A continuation uses that state only if it matches the chain as
+  bayesLife stored it. Otherwise the chain starts new streams seeded from R's generator, as
+  lifexR did before: a valid continuation, but other draws. That happens for a run that bayesLife
+  made or advanced, a run made by an older lifexR, a step with `rng = "R"`, a call that was
+  stopped part way, and populations added by `run.e0.mcmc.extra`. It prints nothing, as bayesLife
+  prints nothing there; `lifexR.json` records it (`"streams": "new"`, and `"streams.why"`). With
+  `rng = "R"` lifexR keeps no streams, and a continuation takes R's generator as it finds it, as
+  bayesLife does; it gives the draws of one run only for one chain continued in its R session.
+  One caveat in either mode: bayesLife also stores the last iteration of each step, so a step
+  that ends between multiples of `thin` stores one draw more than one run does.
 * **Threads, not workers.** `parallel = TRUE` and `nr.nodes` update the countries of each
   iteration on `nr.nodes` threads in the R process; no snowFT cluster is started.
 * **Progress and warnings.** Progress lines are printed after each chunk of iterations, and
@@ -115,6 +127,9 @@ edit that no longer applies, so a new bayesLife release shows what to review.
   marked), each passing under bayesLife and through lifexR;
 * every reader, plot, table, converter, diagnostic, median adjustment and subnational function of
   bayesLife does on a lifexR run what it does on bayesLife's own run of the same settings;
+* with lifex's streams, a run continued in steps (in other R sessions, on other threads, chain by
+  chain with `chain.ids`) is one run without a stop: every file the same; without a state that
+  matches the chain, a continuation starts new streams from R's generator;
 * with `rng = "R"`, a sequential run (two chains, added countries, predictions with the male
   projection, a continuation) is bayesLife's for the same seed: every text file byte for byte,
   every `.rda` object identical but for the folder's path.

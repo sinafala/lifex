@@ -3,12 +3,18 @@
 
 lx_chain_new <- function(e0, dct, loess, n, low, up, opt_names, opt_values, world_now,
                          countries_now, finished_iter, thin, last, rng, seed, r_seed, threads,
-                         kernel_name, chain_id)
+                         kernel_name, chain_id, positions)
     .Call(wrap__lx_chain_new, e0, dct, loess, n, low, up, opt_names, opt_values, world_now,
           countries_now, finished_iter, thin, last, rng, seed, r_seed, threads, kernel_name,
-          chain_id)
+          chain_id, positions)
 
 lx_chain_advance <- function(chain, end) .Call(wrap__lx_chain_advance, chain, end)
+
+lx_streams_save <- function(chain, path, chain_id, codes)
+    .Call(wrap__lx_streams_save, chain, path, chain_id, codes)
+
+lx_streams_find <- function(path, chain_id, iter, codes, world_now)
+    .Call(wrap__lx_streams_find, path, chain_id, iter, codes, world_now)
 
 lx_extra_new <- function(e0, dct, loess, n, low, up, opt_names, opt_values, init, rng, seed,
                          r_seed, kernel_name, chain_id)
