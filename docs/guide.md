@@ -42,16 +42,12 @@ lifex does **not**:
 * read the WPP data packages (`wpp2019`, `wpp2024`, ...) or WPP's include tables: you give it a
   file, with an include code for every country (section 4);
 * write bayesLife's `.rda` files, so bayesLife's plotting functions cannot read a lifex run; lifex
-  writes CSV files instead (`docs/formats.md`). The R package lifexR, in development, will run
-  bayesLife's own R code around lifex for R users;
+  writes CSV files instead (`docs/formats.md`). For bayesLife's files, plots and tables, R users
+  have the R package lifexR (`r/lifexR/`; its packages are on the releases page), which runs
+  bayesLife's own R code around lifex;
 * port a few of bayesLife's rarer options (listed in `docs/fidelity.md`, section 4).
 
 ## 2. Installing
-
-**Until version 0.1.0 is released**, the first two routes below do not work yet: the releases
-page has no archives and the repository no tag `v0.1.0`. Until then, build lifex from a clone
-of the repository (the last paragraph of this section), or install it from the repository's
-main branch with `cargo install --git https://github.com/sinafala/lifex lifex-cli`.
 
 ### The ready-made program
 
@@ -70,8 +66,8 @@ licence and copyright notice (`LICENSE`, `NOTICE`), how to cite lifex (`CITATION
 changelog and the `examples/` folder. Unpack it and run the program from a terminal:
 
 ```sh
-tar -xzf lifex-0.1.0-aarch64-apple-darwin.tar.gz
-cd lifex-0.1.0-aarch64-apple-darwin
+tar -xzf lifex-0.1.1-aarch64-apple-darwin.tar.gz
+cd lifex-0.1.1-aarch64-apple-darwin
 ./lifex --version
 ```
 
@@ -95,7 +91,7 @@ Put the program on your `PATH` (for example `cp lifex /usr/local/bin/`) or call 
 With Rust installed (<https://rustup.rs>) and access to the repository:
 
 ```sh
-cargo install --git https://github.com/sinafala/lifex --tag v0.1.0 lifex-cli
+cargo install --git https://github.com/sinafala/lifex --tag v0.1.1 lifex-cli
 ```
 
 or, in a clone of the repository, `cargo build --release` (the program is then
@@ -533,9 +529,9 @@ k moves very slowly. lifex has the same sampler, so its chains do the same
   (`docs/formats.md`, section 2.5).
 * k mixes so slowly that the iterations Raftery-Lewis asks for are out of reach: in a run on the
   example's data (3 chains of 30,000 iterations, seed 4711, diagnosed with thin 10 and burn-in
-  10,000) it asked for about 16 million iterations for k (15,977,600). bayesLife's rule
-  (`bayeslife-auto`, and the verdict of `lifex diagnose`) can then stay red for any practical
-  length of run.
+  10,000) it asked for about 16 million iterations for k (15,977,600). In the runs made for lifex
+  so far, bayesLife's rule (`bayeslife-auto`, and the verdict of `lifex diagnose`) therefore
+  stayed red: the runs would have had to be far longer than is practical for it to turn green.
 
 The MDMx project's rule, `convergence = "mdmx"`, is lifex's documented way around this: it leaves
 k and lambda_k out of its R-hat check and judges the chains by what they are for, their
@@ -566,8 +562,12 @@ depend, and `[predict] nr_traj`, whose default depends on the chains' length whe
 ## 9. Fixes and profiles
 
 By default lifex reproduces bayesLife 5.3-1, bayesTFR 7.4-5 and MortCast 2.8-0 as published,
-including their known problems. Each problem lifex can fix is a named option, off by default,
-tied to the issue reported upstream:
+including their known problems. Each change lifex offers is a named option, off by default, tied
+to the issue reported upstream. Most repair a published behaviour that stops a run or leaves a
+value missing where the model has an answer; three are alternatives to a choice the published
+model makes on purpose, which the MDMx project needed for its data (`stop_negative_e0`,
+`gap_ref_year` and `mortcast_ax`; `docs/fidelity.md`, section 3, gives the kind of each). The
+command line calls them all fixes:
 
 | Fix | What it changes | Acts in | Issue |
 |---|---|---|---|

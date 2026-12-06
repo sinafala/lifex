@@ -33,7 +33,10 @@ lifexR.options(...)
   \item{\code{kernel}}{\code{"fast"} (the default: a country's log-density on the log scale with
     cached terms) or \code{"exact"} (\pkg{bayesLife}'s C code operation by operation; always
     used with \code{rng = "R"}).}
-  \item{\code{fixes}}{a named list of fixes of \pkg{bayesLife}'s issues, all off by default:
+  \item{\code{fixes}}{a named list of fixes, all off by default.  Most repair a published
+    behaviour that stops a run or leaves a value missing where the model has an answer; two
+    (\code{stop_negative_e0} and \code{gap_ref_year}) are alternatives to a choice
+    \pkg{bayesLife} makes on purpose, offered because the MDMx project needed them for its data:
     \describe{
       \item{\code{lower_bound = c(value, tries)}}{a female trajectory below \code{value} is
         redrawn, up to \code{tries} draws in all, then set to \code{value} (bayesLife issue #9,
@@ -55,11 +58,14 @@ lifexR.options(...)
         \pkg{bayesLife} (and lifexR by default) weights the years it fills by a vector with one
         value per projected year, so a country with more years to fill than the prediction
         projects stops the male projection (\dQuote{missing value where TRUE/FALSE needed}; not
-        reported to \pkg{bayesLife}).}
+        yet reported to \pkg{bayesLife}).}
     }}
   \item{\code{allow.untested}}{\code{TRUE} lets lifexR run with versions of \pkg{bayesLife} and
-    \pkg{bayesTFR} other than those it was tested with (5.3-1 and 7.4-5).  lifexR copies some of
-    \pkg{bayesLife}'s code and calls its internal functions, so another release may break it.}
+    \pkg{bayesTFR} other than those it was tested with (5.3-1 and 7.4-5): a later \pkg{bayesLife}
+    (lifexR's DESCRIPTION refuses an earlier one) and any other \pkg{bayesTFR}.  lifexR copies
+    some of \pkg{bayesLife}'s code and calls its internal functions, so another release may break
+    it; each new release of \pkg{bayesLife} or \pkg{bayesTFR} is followed by a lifexR release
+    tested with it.}
 }
 }
 \value{The current options (a list) when called without arguments; otherwise the previous

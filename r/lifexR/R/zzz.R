@@ -30,8 +30,8 @@
         "lifexR ", utils::packageVersion("lifexR"), ": bayesLife's annual model, computed by lifex.\n",
         "lifexR is not bayesLife. It is not part of bayesLife and is not endorsed by its authors.\n",
         "It uses bayesLife's own R code for its inputs and outputs and lifex, an independent port\n",
-        "to Rust, for the computing. Please report problems with lifexR to lifex, not to\n",
-        "bayesLife's authors.")
+        "to Rust, for the computing. Please report problems with lifexR to lifex\n",
+        "(https://github.com/sinafala/lifex/issues), not to bayesLife's authors.")
     have <- .lx_installed_versions()
     if (any(have != .lx_tested))
         packageStartupMessage("lifexR was tested with bayesLife 5.3-1 and bayesTFR 7.4-5; ",

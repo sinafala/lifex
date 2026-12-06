@@ -1,7 +1,7 @@
 Package: lifexR
 Type: Package
 Title: Bayesian Projection of Life Expectancy, Annual Model, Computed by 'lifex'
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: c(
     person("Samuel J.", "Clark", role = c("aut", "cre", "cph"), email = "work@samclark.net",
            comment = c(ORCID = "0000-0002-4929-6231")),
@@ -70,7 +70,10 @@ Description: Runs scripts written for the annual model of 'bayesLife' 5.3-1
     work on 'lifexR's runs. 'lifexR' is not 'bayesLife', is not part of it and is not
     endorsed by its authors.
 License: GPL-3
-Copyright: See file COPYRIGHTS (the code of others that lifexR contains, and its licences).
+Copyright: See file COPYRIGHTS (the code of others that lifexR contains, and its licences) and
+    file THIRD-PARTY-LICENSES (the Rust crates its compiled code is built from).
+URL: https://github.com/sinafala/lifex
+BugReports: https://github.com/sinafala/lifex/issues
 Depends: R (>= 4.5.0), bayesLife (>= 5.3-1)
 Imports: bayesTFR, stats, utils
 Suggests: testthat (>= 3.0.0), withr, callr, wpp2019, ggplot2, knitr, rmarkdown

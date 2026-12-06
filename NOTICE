@@ -63,6 +63,12 @@ each compatible with the GNU General Public License, version 3. What lifex ports
   the Univ. of Tennessee, Univ. of California Berkeley, Univ. of Colorado Denver and NAG Ltd.,
   under LAPACK's licence, reproduced at the end of this file.
 
+The lifex program is also built from Rust crates published on crates.io, by their own authors,
+who are not involved in lifex either: most under the MIT or Apache-2.0 licences, a few under
+other permissive licences, all compatible with GPL-3. THIRD-PARTY-LICENSES.md lists each crate,
+its version and licence, and the text of every licence file it ships; the release archives carry
+it beside this file.
+
 lifex is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License, version 3, as published by the Free Software Foundation (the file
 LICENSE). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;

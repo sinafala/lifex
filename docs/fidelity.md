@@ -93,23 +93,28 @@ By default lifex does what bayesLife does, including:
 
 ## 3. The fixes
 
-Each fix is off by default; `docs/guide.md`, section 9, shows how to turn them on and which
-command each acts in.
+Each fix is a named option, off by default; `docs/guide.md`, section 9, shows how to turn them on
+and which command each acts in. They are of two kinds, which the second column gives. Most are
+**repairs**: the published code stops, or gives a missing value, where the model has an answer.
+The others are **alternatives** to a choice the published model makes on purpose (the gap
+model's covariate year, MortCast's a_x, stopping at a negative e0), offered because the MDMx
+project needed them for its data, not because bayesLife's or MortCast's choice is wrong. The
+command line calls them all fixes.
 
-| Fix | Default (as R) | With the fix | Issue | MDMx (`--profile mdmx`) |
-|---|---|---|---|---|
-| `lower_bound=VALUE[:TRIES]` | no lower bound (`docs/guide.md`, section 6, "Trajectories that fall below e0 0") | a year's error that would take female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then e0 is set to VALUE; the counts are reported | [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | `0:50` (BL-16) |
-| `stop_negative_e0` | a trajectory below 0 in the year before its last leaves its last year NaN (the same section) | the prediction stops there, as it does when a trajectory falls below 0 in an earlier year (lifex's default until 5 December 2026) | bayesLife #9 | (not needed: the bound at 0 keeps every trajectory above 0) |
-| `gap_ref_year=YEAR` | the covariate year is max(1953, the data's first year); an error if it is not in the data | YEAR | [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | |
-| `gap_ref_year=mdmx` | | MDMx's rule: when bayesLife's covariate year is observed in fewer than half of the female file's populations, the latest first observed year of the file's populations | bayesLife #10 | yes (BL-5, BL-19) |
-| `gap_min_e0d75=N` | equation 1 always has its (e0F - 75)+ term | the term is left out when fewer than N population-years have it positive | [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | |
-| `gap_min_e0d75=mdmx` | | N = 10, only when MDMx's rule for the covariate year applies | bayesLife #11 | yes (BL-6) |
-| `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma is missing when no population-year has female e0 above 83 | VALUE (default bayesLife's annual value 0.3429213, from `subnat.gap.estimates(annual = TRUE)`) | bayesLife #11 | yes |
-| `impute_male_beyond_projection` | the male projection stops at a population whose male e0 ends more years before the present year than the prediction projects (the weights of the years it fills are NA beyond the projection) | every such year is filled with weight 1 and the projection goes on (lifex's default until 5 December 2026) | not reported (`docs/upstream-issues.md`) | (never arises: MDMx's male data reach the present year) |
-| `extra_from_all_chains` | the added populations take world draws from chain 1 | from every chain | [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | |
-| `raftery_skip_constant` | Raftery-Lewis fails as bayesTFR fails | the parameters constant in a chain are dropped and listed; short chains reported with the minimum | [bayesTFR #15](https://github.com/PPgp/bayesTFR/issues/15) | |
-| `mortcast_ax=last` | a_x the mean over every year of the rates | a_x from the last year | [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | yes |
-| `mortcast_unreachable=report` or `=error` | the schedule at the bound of k, silently | the same schedules and `shortfall.csv`; or an error | [MortCast #7](https://github.com/PPgp/MortCast/issues/7) | (BL-22 is handled in MDMx) |
+| Fix | Kind | Default (as R) | With the fix | Issue | MDMx (`--profile mdmx`) |
+|---|---|---|---|---|---|
+| `lower_bound=VALUE[:TRIES]` | repair | no lower bound (`docs/guide.md`, section 6, "Trajectories that fall below e0 0") | a year's error that would take female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then e0 is set to VALUE; the counts are reported | [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | `0:50` |
+| `stop_negative_e0` | alternative | a trajectory below 0 in the year before its last leaves its last year NaN (the same section) | the prediction stops there, as it does when a trajectory falls below 0 in an earlier year | bayesLife #9 | (not needed: the bound at 0 keeps every trajectory above 0) |
+| `gap_ref_year=YEAR` | alternative | the covariate year is max(1953, the data's first year); an error if it is not in the data | YEAR | [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | |
+| `gap_ref_year=mdmx` | alternative | | MDMx's rule: when bayesLife's covariate year is observed in fewer than half of the female file's populations, the latest first observed year of the file's populations | bayesLife #10 | yes |
+| `gap_min_e0d75=N` | repair | equation 1 always has its (e0F - 75)+ term | the term is left out when fewer than N population-years have it positive | [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | |
+| `gap_min_e0d75=mdmx` | repair | | N = 10, only when MDMx's rule for the covariate year applies | bayesLife #11 | yes |
+| `gap_eq2_sigma_fallback[=VALUE]` | repair | equation 2's sigma is missing when no population-year has female e0 above 83 | VALUE (default bayesLife's annual value 0.3429213, from `subnat.gap.estimates(annual = TRUE)`) | bayesLife #11 | yes |
+| `impute_male_beyond_projection` | repair | the male projection stops at a population whose male e0 ends more years before the present year than the prediction projects (the weights of the years it fills are NA beyond the projection) | every such year is filled with weight 1 and the projection goes on | not reported (`docs/upstream-issues.md`) | (never arises: MDMx's male data reach the present year) |
+| `extra_from_all_chains` | repair | the added populations take world draws from chain 1 | from every chain | [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | |
+| `raftery_skip_constant` | repair | Raftery-Lewis fails as bayesTFR fails | the parameters constant in a chain are dropped and listed; short chains reported with the minimum | [bayesTFR #15](https://github.com/PPgp/bayesTFR/issues/15) | |
+| `mortcast_ax=last` | alternative | a_x the mean over every year of the rates | a_x from the last year | [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | yes |
+| `mortcast_unreachable=report` or `=error` | repair | the schedule at the bound of k, silently | the same schedules and `shortfall.csv`; or an error | [MortCast #7](https://github.com/PPgp/MortCast/issues/7) | (MDMx stops on it in its own code) |
 
 A different sampler (for example the slice step for k and lambda_k considered for bayesLife #8)
 would be a separately named sampler, never the default.
@@ -148,5 +153,5 @@ interpolation and include tables; `my.locations.file` and subnational data; `con
 `constant.gap.eq2 = FALSE` or `include.suppl.gap = TRUE`, and `e0.jmale.predict` with
 `resample.outrange = FALSE`; `e0.diagnose`'s `express` and `country.sampling.prop` (lifex
 diagnoses every parameter); parallel runs with snowFT (lifex runs chains in threads); bayesLife's
-plotting, mapping and table functions. The R package lifexR, in development, will cover what
-bayesLife's own R code handles.
+plotting, mapping and table functions. For those, the R package lifexR (`r/lifexR/`, with its
+packages on the releases page) runs bayesLife's own R code with lifex doing the computing.
