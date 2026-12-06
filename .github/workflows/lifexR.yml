@@ -6,9 +6,19 @@ name: lifexR
 # examples and annual tests through lifexR, the readers on lifexR's runs, and the same-seed
 # comparison with bayesLife in rng = "R" mode).
 
+#
+# Runs by hand (Actions, "Run workflow") and on a release tag only: it is a macOS job, billed at ten
+# times Linux's rate on this private repository, and the same check runs on the developer's Mac
+# before every merge.
+
 on:
   push:
-  pull_request:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always

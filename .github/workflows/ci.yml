@@ -1,8 +1,23 @@
 name: CI
 
+# Runs on a push to main and by hand (Actions, "Run workflow"), never on other branches: the
+# repository is private, so every minute counts against the account's monthly allowance, and
+# every check here runs on the developer's Mac before a merge.  Routine runs use Linux and
+# Windows; macOS (billed at ten times Linux's rate) only when started by hand with "macos".
+
 on:
   push:
-  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Also run on macOS (ten times the minutes)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -13,8 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(inputs.macos && '["macos-latest", "ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain (pinned by rust-toolchain.toml)

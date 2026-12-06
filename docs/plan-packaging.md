@@ -643,7 +643,8 @@ program (`crates/cli`, now a library with a thin `main.rs`); **no core API chang
   Linux on Ubuntu 22.04, Windows with the C runtime linked in), each tested on its own system and
   running the example before it is packaged with the documents and the example; `SHA256SUMS`; a
   **draft** release only when a tag `vX.Y.Z` is pushed, after checking it against the version; a
-  push to `release-check/<name>` rehearses everything but the draft.
+  push to `release-check/<name>` rehearses everything but the draft (since 6 December 2026, a run
+  started by hand, to save the private repository's minutes).
 
 **The merge and the fidelity change (5 December 2026).** Phases 1 and 3 are merged into `main`
 (`98e793b`, `063d3bf`). Then, under Sam's standing rule (faithful by default, fixes as named
