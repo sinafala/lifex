@@ -1,12 +1,15 @@
 //! The pieces of lifex-core that lifexR uses to run bayesLife's loops from R: R's `.Random.seed`
-//! in and out, a chain run in chunks that store bayesLife's draws, and the added populations'
-//! updates from given world parameters.
+//! in and out, a chain run in chunks that store bayesLife's draws, a chain resumed with its
+//! streams where they stood, and the added populations' updates from given world parameters.
 
 mod common;
 use common::load;
 use lifex_core::dl::CountryData;
 use lifex_core::extra::{sample_extra_chain, update_extra};
-use lifex_core::mcmc::{ChainRunner, Kernel, Model, SweepConfig, World, initial_state, run_chain};
+use lifex_core::mcmc::{
+    ChainRunner, Kernel, Model, PositionsError, StreamPositions, SweepConfig, World, initial_state,
+    run_chain,
+};
 use lifex_core::options::Options;
 use lifex_core::rrng::{RRng, RSeedError};
 use lifex_core::samplers::{Events, runif};
@@ -97,6 +100,56 @@ fn chunks_store_bayeslifes_draws() {
     assert_eq!(world, whole.draws.world);
     assert_eq!(r.state, whole.last);
     assert_eq!(r.iter, niter);
+}
+
+#[test]
+fn a_chain_resumed_at_its_stream_positions_is_one_run_without_a_stop() {
+    let m = model();
+    let (niter, thin, seed, chain) = (60, 3, 17, 1);
+    for threads in [false, true] {
+        let cfg = SweepConfig {
+            kernel: Kernel::Fast,
+            parallel: threads,
+        };
+        let init = initial_state(&m, seed, chain, 2);
+        let whole = run_chain(&m, init.clone(), niter, thin, seed, chain, cfg).unwrap();
+        // a first call to iteration 30, as lifexR's run.e0.mcmc(iter = 30) makes it
+        let mut first = ChainRunner::resume(&m, init, 1, thin, seed, chain, cfg);
+        first.advance_to(&m, 30, 30).unwrap();
+        let mut world = vec![whole.draws.world[0]];
+        world.extend(first.take_draws().world);
+        let (state, positions) = (first.state.clone(), first.positions());
+        // the positions through their decimal form, as lifexR keeps them in its file
+        let (w, c) = positions.to_decimal();
+        let positions = StreamPositions::from_decimal(&w, &c).unwrap();
+        // the continuation from bayesLife's stored state, with the streams where they stood
+        let mut next =
+            ChainRunner::resume_at(&m, state.clone(), 30, thin, seed, chain, cfg, &positions)
+                .unwrap();
+        next.advance_to(&m, niter, niter).unwrap();
+        let rest = next.take_draws();
+        world.extend(&rest.world);
+        assert_eq!(world, whole.draws.world);
+        assert_eq!(next.state, whole.last);
+        // with new streams (lifexR's fallback) the continuation is another chain
+        let mut fresh = ChainRunner::resume(&m, state, 30, thin, seed, chain, cfg);
+        fresh.advance_to(&m, niter, niter).unwrap();
+        assert_ne!(fresh.take_draws().world, rest.world);
+    }
+    // positions for another number of countries are refused
+    let init = initial_state(&m, seed, chain, 2);
+    let short = StreamPositions {
+        world: 0,
+        countries: vec![0; 5],
+    };
+    let cfg = SweepConfig::default();
+    assert!(matches!(
+        ChainRunner::resume_at(&m, init, 1, thin, seed, chain, cfg, &short),
+        Err(PositionsError::Countries {
+            positions: 5,
+            streams: 6
+        })
+    ));
 }
 
 #[test]
