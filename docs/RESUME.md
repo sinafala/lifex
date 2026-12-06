@@ -1,4 +1,4 @@
-# Where to resume (5 December 2026)
+# Where to resume (6 December 2026)
 
 Everything is committed on `main` and pushed to `sinafala/lifex` (private). The parity testing is finished:
 `docs/parity-report.md` section 9 gives the evaluation's scores from lifex's forecasts and the stop rule's verdict.
@@ -22,6 +22,10 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 
 ## Next
 
+* **Branch `lifexr-exact-continuation` (6 December 2026), to review and merge:** a lifexR run
+  continued in steps with lifex's streams now stores the draws of one run without a stop (section
+  "lifexR's exact continuation, 2026-12-06" below). Checked locally only (no CI minutes left this
+  month).
 * **Phases 1 and 3 are merged into `main` and pushed (5 December 2026).** Merge commits `98e793b` (branch
   `phase-1-cli`: the program's commands, TOML settings, run folder, fixes and `lifex check`; the guide, formats,
   fidelity notes and changelog; `examples/wpp2019/`; version 0.1.0 and the release workflow) and `063d3bf`
@@ -97,14 +101,13 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   Locally the same: `cargo test --workspace` 126 passed, 1 ignored, clippy and fmt clean (lifexR's
   crate too); lifexR's `R CMD check` from an offline source build 1 NOTE, the same test counts.
 * **For Sam:**
-  * lifexR's continuation with lifex's streams starts a new stream (seeded from R's generator), so a
-    lifexR run continued in steps is not the draws of one run without a stop, as a run of the lifex
-    program now is. bayesLife's own continuation is not either in general (bayesLife #14). Making it
-    exact would mean keeping lifex's stream positions with the run, beside bayesLife's objects; left for
-    your word (documented in lifexR's README meanwhile).
-  * `lifex diagnose` now exits with status 1 when Raftery-Lewis cannot be computed (the independent
-    check's m3, decided as bayesLife's `e0.diagnose` behaves); say if you prefer status 0 with the
-    verdict `error`.
+  * **Done (Sam, 2026-12-06: yes).** lifexR's continuation with lifex's streams started a new stream
+    (seeded from R's generator), so a lifexR run continued in steps was not the draws of one run
+    without a stop. It now keeps each chain's stream positions with the run, beside bayesLife's
+    objects, and is exact (section "lifexR's exact continuation, 2026-12-06" below).
+  * **Decided (Sam, 2026-12-06): keep exit status 1.** `lifex diagnose` exits with status 1 when
+    Raftery-Lewis cannot be computed (the independent check's m3), matching bayesLife's
+    `e0.diagnose`, which stops with an error. No code change.
   * lifexR's source package also ships its 47 crates.io dependencies, vendored (MIT or Apache-2.0
     for most; one Zlib, one with Unicode-3.0, all compatible with GPL-3); CRAN would want their
     authors and licences listed (for example in `inst/AUTHORS`) before a submission.
@@ -123,6 +126,69 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   the US book's national runs end to end.
 * If MDMx's US book is ever rendered with lifex (or a second run of R), its recorded look readings change in their
   last digit (section 9.5).
+
+## lifexR's exact continuation, 2026-12-06
+
+Sam's word on the first "For Sam" item (2026-12-06: yes). Branch `lifexr-exact-continuation`, from
+`195c788`; not merged (the main session merges after review) and not pushed: the month's GitHub
+Actions minutes are used up, so every check ran locally (below).
+
+* **What changed.** With lifex's streams (lifexR's default), `continue.e0.mcmc` now goes on with each
+  chain's streams where they stood, so a run continued in steps stores the draws of one run without a
+  stop, for every chain. At the end of each chain, after bayesLife has stored the last draw, lifexR
+  writes the chain's entry in `lifexR-streams.json`, at the top of the run folder beside `lifexR.json`:
+  its iteration, seed (decimal), world parameters (the 16 hexadecimal digits of each double's bits),
+  country codes, and the ChaCha20 word positions of the world stream and of each country's (decimal
+  strings, as `state.json` has them). The file is written whole to a temporary file and renamed. A
+  continuation uses an entry only if it is the chain's: the iteration is bayesLife's stored
+  `finished.iter`, the countries are the same, and the world parameters equal the stored chain's, bit
+  for bit. The chain then also keeps its stored `rng.state` (R's generator where its streams were
+  seeded), as one run does, so the chains' objects are the same too.
+* **Fallback.** Without a matching entry the chain starts new streams seeded from R's generator,
+  exactly as before: a run that bayesLife made or advanced, an older lifexR's run, a step with
+  `rng = "R"`, a call stopped part way (its entry is of an earlier iteration, so it can never claim a
+  later position than the stored draws), populations added by `run.e0.mcmc.extra`. Decided: no
+  message, as bayesLife prints nothing there; `lifexR.json` records each chain's `"streams"`
+  (`"new"` or `"continued"`) and, when an entry did not match, `"streams.why"`. With `rng = "R"`
+  nothing is written or read, so the replay tests are unchanged. bayesLife's files do not change, and
+  bayesLife alone still reads and continues the run.
+* **Also changes:** an `iter = "auto"` run, whose later loops are bayesLife's own continuations through
+  lifexR's sampler, now goes on with the streams too, so its draws differ from those of lifexR before
+  (both are valid runs).
+* **lifex-core.** The stream positions are now the core's: `StreamPositions` (with its exact decimal
+  form), `ChainRng::positions` and `set_positions`, `ChainRunner::resume_at` and `positions`, and
+  `PositionsError`. `lifex continue` uses them for `state.json` (format unchanged); lifexR's crate has
+  `lx_streams_save` and `lx_streams_find`, and `lx_chain_new` takes the positions.
+* **Tests.** lifexR's new `tests/testthat/test-continuation.R` (wpp2019, 2 chains, thin 3, each step
+  in its own R process, `set.seed()` before each continuation): 30 iterations in one run against
+  12 + 9 + 9 (the second step in the run's session, the third in another, on 3 threads) and against
+  12, then chain 2 alone and chain 1 alone 18 more each (`chain.ids`, each in its own session). Every
+  file of the three folders is the same: 1,094 trace files byte for byte (11 draws of 1,093 values
+  per chain, 13,116 of them made by the continuations), both chains' `bayesLife.mcmc.rda` and the meta
+  as objects, and `lifexR-streams.json` byte for byte. The matching itself (another iteration, chain,
+  set of countries, world parameter in its last bits, a missing or broken file) and the fallbacks (no
+  state; a state that bayesLife's own continuation made stale, which then gives exactly the
+  continuation without a state; a step with `rng = "R"`, which leaves the file as it was) are tested
+  too. Without the fix the new test fails (13 failures and 2 errors with `main`'s lifexR: trace files
+  after iteration 12 differ, no state file). lifex-core: `stream_positions_round_trip_through_their_decimal_form`,
+  `streams_set_to_their_positions_draw_what_they_would_have_drawn` and
+  `a_chain_resumed_at_its_stream_positions_is_one_run_without_a_stop` (1 and several threads).
+* **Checked against `main`'s lifexR** (the development library's, from `cf0a7bb`), by hand: a run
+  without a stop writes the same files (1,097, all but `lifexR.json` and the new file), and a
+  continuation without a state is the old continuation, draw for draw (1,096 chain files the same).
+* **Test helpers.** `load_rda` (now in `helper-lifexR.R`) replaces the run folder's path as given as
+  well as normalised: bayesLife keeps the path given, and macOS's temporary folders sit under a link
+  (`/var` to `/private/var`). The new test compares the chains' components by name: bayesLife's sampler
+  (and lifexR's) stores `as.list()` of an environment, which reverses their order at each call, so a
+  chain stored after two calls has them in the opposite order to one stored after one or three.
+* **Checks (local; no CI).** `cargo test --workspace` 134 passed, 0 failed, 1 ignored (131 before);
+  clippy (`-D warnings`) and fmt clean, lifexR's crate too (its clippy as CI runs it, `--release`).
+  lifexR's `R CMD check --no-manual` from an offline source build (`tools/build-source.sh`, a fresh
+  `CARGO_HOME`, `NOT_CRAN=true`): 1 NOTE, the `:::` calls as before; tests 2,828 passed, 0 failed, 1
+  skipped (2,795 before, plus the new test's 33), the replay tests among them; the 5 warnings are
+  bayesLife's own, in `test-api.R` (hett's "NaNs produced" and "iter is smaller than thin").
+  The development library's lifexR was not reinstalled (it is still `cf0a7bb`'s): the branch's was
+  installed into a temporary library for the tests, deleted afterwards.
 
 ## Independent check, 2026-12-05
 
@@ -163,8 +229,9 @@ before the change predicts the same files with the new program.
   (documented). Found on the way: an infinite option (`inf` in TOML, which bayesLife allows) was written as
   `null` and broke every later command; it is now `"Inf"`.
 * **m3:** `lifex diagnose` now exits 1 when Raftery-Lewis cannot be computed (decided: as bayesLife's
-  `e0.diagnose` stops with an error), after writing `convergence.json` and the step; the message gives each
-  chain's draws, the 600 needed and the remedy. `lifex run` still goes on, as bayesLife's auto run does.
+  `e0.diagnose` stops with an error; confirmed by Sam on 2026-12-06: keep exit status 1), after writing
+  `convergence.json` and the step; the message gives each chain's draws, the 600 needed and the remedy.
+  `lifex run` still goes on, as bayesLife's auto run does.
 * **m4:** an unknown `[mcmc_options]` name points to `docs/formats.md`, section 1.4.
 * **m5:** guide section 2 and the README say the release archive and `--tag v0.1.0` wait for the release.
 * **m6:** each shipped document says which files it names are repository-only, for developers; fidelity's,
