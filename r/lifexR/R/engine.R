@@ -8,7 +8,7 @@
                           fixes = list(), allow.untested = FALSE)
 
 .lx_fix_names <- c("lower_bound", "stop_negative_e0", "gap_ref_year", "gap_min_e0d75",
-                   "gap_eq2_sigma_fallback")
+                   "gap_eq2_sigma_fallback", "impute_male_beyond_projection")
 .lx_fixes_elsewhere <- c("extra_from_all_chains", "raftery_skip_constant", "mortcast_ax",
                          "mortcast_unreachable")
 
@@ -49,6 +49,7 @@ lifexR.options <- function(...) {
             gap_ref_year = is.numeric(v) && length(v) == 1 && !is.na(v),
             gap_min_e0d75 = is.numeric(v) && length(v) == 1 && !is.na(v) && v >= 0,
             gap_eq2_sigma_fallback = is.numeric(v) && length(v) == 1 && !is.na(v) && v > 0,
+            impute_male_beyond_projection = is.logical(v) && length(v) == 1 && !is.na(v),
             stop("lifexR.options: unknown fix '", name, "' (lifexR's fixes are ",
                  paste(.lx_fix_names, collapse = ", "), ")", call. = FALSE))
         if (!ok) stop("lifexR.options: the value of the fix '", name, "' is not valid (see ",
@@ -341,6 +342,15 @@ lifexR.options <- function(...) {
 .lx_gap_eq2_sigma <- function(sigma) {
     v <- .lx_fix("gap_eq2_sigma_fallback")
     if (!is.null(v) && !is.finite(sigma)) v else sigma
+}
+
+# The weights of the male years .do.jmale.predict fills before the present year: bayesLife's W,
+# one per projected year (NA beyond them, which stops the male projection where a country has
+# more years to fill); with the fix impute_male_beyond_projection, one for each of the n years.
+.lx_male_weights <- function(W, n) {
+    if (isTRUE(.lx_fix("impute_male_beyond_projection")) && length(W) < n)
+        W <- c(W, rep(1, n - length(W)))
+    W
 }
 
 # hett's tlm(G ~ ., estDof = TRUE, start = list(dof = ...)) as e0.jmale.estimate uses it: the

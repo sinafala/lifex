@@ -107,8 +107,8 @@ lifexR.options()
 * `engine = "bayesLife"` makes the seven functions call bayesLife's own, to compare the two in one
   session;
 * `fixes` turns on named fixes of bayesLife's issues, all off by default: `lower_bound`,
-  `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback` (see
-  `?lifexR.options`);
+  `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75`, `gap_eq2_sigma_fallback`,
+  `impute_male_beyond_projection` (see `?lifexR.options`);
 * `allow.untested = TRUE` lets lifexR run with versions of bayesLife other than 5.3-1, which it was
   tested with.
 

@@ -21,6 +21,7 @@ pub const NAMES: &[&str] = &[
     "gap_ref_year",
     "gap_min_e0d75",
     "gap_eq2_sigma_fallback",
+    "impute_male_beyond_projection",
     "extra_from_all_chains",
     "raftery_skip_constant",
     "mortcast_ax",
@@ -70,6 +71,12 @@ pub struct Fixes {
     /// bayesLife #11: equation 2's sigma when it cannot be estimated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gap_eq2_sigma_fallback: Option<f64>,
+    /// Not reported upstream: the male projection fills every male year between a population's
+    /// last male observation and the present year (bayesLife stops when there are more such years
+    /// than the prediction projects, because it weights them by a vector as long as the
+    /// projection).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub impute_male_beyond_projection: bool,
     /// bayesLife #12: the added populations take their world parameters from every chain.
     #[serde(default, skip_serializing_if = "is_false")]
     pub extra_from_all_chains: bool,
@@ -221,6 +228,9 @@ impl Fixes {
                 };
             }
             "stop_negative_e0" => self.stop_negative_e0 = parse_bool(value, &bad)?,
+            "impute_male_beyond_projection" => {
+                self.impute_male_beyond_projection = parse_bool(value, &bad)?
+            }
             "extra_from_all_chains" => self.extra_from_all_chains = parse_bool(value, &bad)?,
             "raftery_skip_constant" => self.raftery_skip_constant = parse_bool(value, &bad)?,
             "mortcast_ax" => {
@@ -314,6 +324,9 @@ impl Fixes {
         if let Some(s) = self.gap_eq2_sigma_fallback {
             out.push(format!("gap_eq2_sigma_fallback={s} (bayesLife #11)"));
         }
+        if self.impute_male_beyond_projection {
+            out.push("impute_male_beyond_projection (bayesLife, not reported)".into());
+        }
         if self.extra_from_all_chains {
             out.push("extra_from_all_chains (bayesLife #12)".into());
         }
@@ -382,6 +395,7 @@ impl Fixes {
             ref_year,
             min_n_e0d75,
             eq2_sigma_fallback: self.gap_eq2_sigma_fallback,
+            impute_male_beyond_projection: self.impute_male_beyond_projection,
         }
     }
 
@@ -474,12 +488,34 @@ mod tests {
         );
         f.set_arg("stop_negative_e0=false").unwrap();
         assert!(!f.stop_negative_e0);
+        let mut g = Fixes::default();
+        let opts = |g: &Fixes| g.gap_options(&tiny_table(), 83.0, 86.0, [0.0, 18.0]);
+        assert!(!opts(&g).impute_male_beyond_projection);
+        g.set_arg("impute_male_beyond_projection").unwrap();
+        assert!(g.impute_male_beyond_projection && opts(&g).impute_male_beyond_projection);
+        assert_eq!(
+            g.describe(),
+            ["impute_male_beyond_projection (bayesLife, not reported)"]
+        );
+        g.set_arg("impute_male_beyond_projection=off").unwrap();
+        assert!(g.is_empty());
         assert!(matches!(f.set_arg("lower_bnd"), Err(FixError::Unknown(_))));
         assert!(matches!(
             f.set_arg("gap_ref_year=soon"),
             Err(FixError::Value { .. })
         ));
         assert_eq!(f.describe().len(), 3);
+    }
+
+    fn tiny_table() -> lifex_core::data::E0Table {
+        lifex_core::data::E0Table {
+            codes: vec![1],
+            names: vec!["a".into()],
+            include_codes: vec![2],
+            last_observed: vec![None],
+            years: vec![1953, 1954],
+            values: vec![vec![60.0, 61.0]],
+        }
     }
 
     #[test]
@@ -504,13 +540,13 @@ mod tests {
     #[test]
     fn fixes_from_toml() {
         let t: toml::Table = toml::from_str(
-            "lower_bound = { value = 0, max_tries = 25 }\nextra_from_all_chains = true\nmortcast_ax = \"last\"\ngap_min_e0d75 = 12\nstop_negative_e0 = true\n",
+            "lower_bound = { value = 0, max_tries = 25 }\nextra_from_all_chains = true\nmortcast_ax = \"last\"\ngap_min_e0d75 = 12\nstop_negative_e0 = true\nimpute_male_beyond_projection = true\n",
         )
         .unwrap();
         let mut f = Fixes::default();
         f.set_table(&t).unwrap();
         assert_eq!(f.lower_bound.unwrap().max_tries, 25);
-        assert!(f.stop_negative_e0);
+        assert!(f.stop_negative_e0 && f.impute_male_beyond_projection);
         assert!(f.extra_from_all_chains && f.mortcast_ax_last);
         assert_eq!(f.gap_min_e0d75, Some(MinE0d75::Count(12)));
         let bad: toml::Table = toml::from_str("lower_bound = { val = 0 }").unwrap();

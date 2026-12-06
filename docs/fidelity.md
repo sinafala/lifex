@@ -60,6 +60,20 @@ By default lifex does what bayesLife does, including:
   (488 values, 19 NaN last years, 45 streams stopped where R stops) and an `e0.predict` with 17
   NaN years (1,050 trajectory values and every summary bit-identical; the male projection stops
   at the same population). The fix `stop_negative_e0` stops in that year too.
+* The male projection fills the male years between a population's last male observation and
+  the present year with the gap model's deterministic part, as bayesLife's `.do.jmale.predict`
+  does, and stops, as bayesLife stops, at a population with more such years than the prediction
+  projects: bayesLife weights each year it fills by a vector `W` with one value per projected
+  year, so the weights beyond the projection are NA, the present year's gap is NA, and R stops at
+  the population's first trajectory ("missing value where TRUE/FALSE needed", in the `while` that
+  keeps a gap within its bounds). lifex stops at the same population, with R's message in its
+  own; lifexR raises bayesLife's error itself (message and call). Checked against R
+  (`fixtures/make_fixtures_male_imputation.R`, synthetic data): the stop at the same population
+  after the same population's trajectories, and, with the fix `impute_male_beyond_projection`,
+  900 male trajectory values bit-identical to bayesLife's with its weights extended to every year
+  it fills (its own `e0.jmale.predict` with `adj.factors` of that length). Within the
+  projection's length the weights are 1, so the years filled there are the same with or without
+  the fix.
 * The gap model's covariate year is 1953 (bayesLife #10), and its equation 1 cannot be fitted
   without female e0 above 75 (bayesLife #11); equation 2's sigma is missing without female e0
   above 83, and the prediction stops when a trajectory needs it.
@@ -89,6 +103,7 @@ Each fix is off by default; `docs/guide.md`, section 9, shows how to turn them o
 | `gap_min_e0d75=N` | equation 1 always has its (e0F - 75)+ term | the term is left out when fewer than N population-years have it positive | [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | |
 | `gap_min_e0d75=mdmx` | | N = 10, only when MDMx's rule for the covariate year applies | bayesLife #11 | yes (BL-6) |
 | `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma is missing when no population-year has female e0 above 83 | VALUE (default bayesLife's annual value 0.3429213, from `subnat.gap.estimates(annual = TRUE)`) | bayesLife #11 | yes |
+| `impute_male_beyond_projection` | the male projection stops at a population whose male e0 ends more years before the present year than the prediction projects (the weights of the years it fills are NA beyond the projection) | every such year is filled with weight 1 and the projection goes on (lifex's default until 5 December 2026) | not reported (`docs/upstream-issues.md`) | (never arises: MDMx's male data reach the present year) |
 | `extra_from_all_chains` | the added populations take world draws from chain 1 | from every chain | [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | |
 | `raftery_skip_constant` | Raftery-Lewis fails as bayesTFR fails | the parameters constant in a chain are dropped and listed; short chains reported with the minimum | [bayesTFR #15](https://github.com/PPgp/bayesTFR/issues/15) | |
 | `mortcast_ax=last` | a_x the mean over every year of the rates | a_x from the last year | [MortCast #6](https://github.com/PPgp/MortCast/issues/6) | yes |
@@ -103,14 +118,6 @@ would be a separately named sampler, never the default.
 
 * **Random numbers.** lifex's own streams (section 1). The results do not depend on the number of
   threads.
-* **Not yet reproduced: male years imputed beyond the projection's length.** When a population's
-  male data end more years before the present year than the prediction projects,
-  bayesLife's `.do.jmale.predict` multiplies the imputed gaps by a weight vector as long as the
-  projection, which is NA beyond it, and stops ("missing value where TRUE/FALSE needed"). lifex
-  imputes those years without the weights and goes on; lifexR runs bayesLife's imputation but
-  then gives that population NaN male trajectories and goes on. Found on 5 December 2026
-  (`docs/upstream-issues.md`); it needs a short projection to arise, and it does not arise in
-  the MDMx project's runs. Left for Sam's decision.
 * **Unknown columns in a `country.overwrites` file are refused.** bayesLife means to warn and
   ignore such a column, but calls `warnings()` where it means `warning()`, so a misspelt bound is
   ignored without a message; lifex stops and names it. Rows of countries not in the run are

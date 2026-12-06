@@ -54,8 +54,11 @@ extra file is `lifexR.json`, lifexR's record of what it ran.
   FALSE`; `e0.jmale.predict` with `resample.outrange = FALSE`.
 * **Fixes, off by default:** `lifexR.options(fixes = list(...))` with `lower_bound`,
   `stop_negative_e0`, `gap_ref_year`, `gap_min_e0d75` and `gap_eq2_sigma_fallback` (bayesLife
-  issues #9-#11).  By default, as in bayesLife, a female trajectory below e0 0 in the year before
-  its last is `NaN` in its last year, with bayesLife's warning "NAs produced".
+  issues #9-#11), and `impute_male_beyond_projection` (not reported to bayesLife).  By default, as
+  in bayesLife, a female trajectory below e0 0 in the year before its last is `NaN` in its last
+  year, with bayesLife's warning "NAs produced", and a country whose male e0 ends more years
+  before the present year than the prediction projects stops the male projection with
+  bayesLife's error.
 
 ## Installing
 

@@ -21,7 +21,10 @@
 //!   population-years have female e0 in (75, 83] (bayesLife issue #11; MDMx's BL-6);
 //! * [`GapOptions::eq2_sigma_fallback`]: equation 2's sigma when it cannot be estimated
 //!   (bayesLife issue #11; MDMx uses bayesLife's own annual value, 0.3429213, from
-//!   `subnat.gap.estimates(annual = TRUE)`).
+//!   `subnat.gap.estimates(annual = TRUE)`);
+//! * [`GapOptions::impute_male_beyond_projection`]: every male year between a population's last
+//!   male observation and the present year filled, however many there are (bayesLife stops when
+//!   there are more than the prediction projects; not reported upstream, `docs/upstream-issues.md`).
 //!
 //! hett's `tlm` is ported line for line, on R's own least squares ([`crate::rlinalg`]: LINPACK
 //! `dqrls` on the reference BLAS) and R's `nlm` ([`crate::nlm`]) for the degrees of freedom, so
@@ -55,6 +58,23 @@ pub enum GapError {
          stop_negative_e0 prevent it)"
     )]
     FemaleNaN(String),
+    /// `.do.jmale.predict` fills a population's male years between its last male observation and
+    /// the present year with the gaps' deterministic part times `W[time]`, where `W` has one value
+    /// per projected year (`rep(1, nr.projections)`): with more years to fill than the prediction
+    /// projects, the present year's male e0 and gap are NA, and R stops at the population's first
+    /// trajectory, in the `while` that keeps a gap within its bounds.
+    #[error(
+        "population {code}'s male e0 ends {imputed} years before the present year, more than the \
+         {projected} years the prediction projects: bayesLife's male projection stops here too \
+         (\"missing value where TRUE/FALSE needed\"), because it weights the male years it fills \
+         before the present year by a vector with one value per projected year, NA beyond them \
+         (the fix impute_male_beyond_projection fills every year)"
+    )]
+    ImputedBeyondProjection {
+        code: i64,
+        imputed: usize,
+        projected: usize,
+    },
     #[error("least squares: {0}")]
     Lm(#[from] LmError),
     #[error("nlm: {0}")]
@@ -77,6 +97,10 @@ pub struct GapOptions {
     pub min_n_e0d75: Option<usize>,
     /// MDMx: equation 2's sigma when it cannot be estimated.
     pub eq2_sigma_fallback: Option<f64>,
+    /// Fill every male year between a population's last male observation and the present year
+    /// (bayesLife: the male projection stops when there are more such years than projected
+    /// years; [`GapError::ImputedBeyondProjection`]).
+    pub impute_male_beyond_projection: bool,
 }
 
 impl Default for GapOptions {
@@ -88,6 +112,7 @@ impl Default for GapOptions {
             ref_year: 1953,
             min_n_e0d75: None,
             eq2_sigma_fallback: None,
+            impute_male_beyond_projection: false,
         }
     }
 }
@@ -536,6 +561,11 @@ pub fn male_path<S: RandomSource + ?Sized>(
 /// `.do.jmale.predict`: male e0 trajectories from the female ones, country by country, in
 /// bayesLife's order of draws.  Returns the male trajectories and each country's male e0 with
 /// the years between its last observation and the present year filled deterministically.
+///
+/// As in bayesLife, a population whose male e0 ends more years before the present year than the
+/// female trajectories project stops the projection ([`GapError::ImputedBeyondProjection`]),
+/// unless `opts.impute_male_beyond_projection`; the years it fills within the projection's length
+/// have weight 1 in bayesLife, so their values are the same either way.
 #[allow(clippy::too_many_arguments)]
 pub fn predict_male<S: RandomSource + ?Sized>(
     years: &[i32],
@@ -573,11 +603,22 @@ pub fn predict_male<S: RandomSource + ?Sized>(
             }
         };
         if tc < present_index {
+            // bayesLife's weights of the filled years: one per projected year (nr.projections)
+            let imputed = present_index - tc;
+            let projected = female_traj[k].traj.len().saturating_sub(1);
             let fill =
                 one(g1, &inp.female[tc + 1..=present_index], true, rng).map_err(at(format!(
                     " in population {}'s years before the present year",
                     inp.code
                 )))?;
+            // R fills every year, NA beyond the weights, and stops at the first trajectory
+            if imputed > projected && !opts.impute_male_beyond_projection {
+                return Err(GapError::ImputedBeyondProjection {
+                    code: inp.code,
+                    imputed,
+                    projected,
+                });
+            }
             male[tc + 1..=present_index].copy_from_slice(&fill);
             g1 = inp.female[present_index] - male[present_index];
         }
