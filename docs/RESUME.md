@@ -8,39 +8,41 @@ without a match in R's own runs; three findings beyond a single R rerun are each
 Nothing runs for lifex on the M1 or the M4. R's last rerun (seed + 4 of US `full-1990`, four loops) finished
 after the verdict was written and is in section 9.4's table; it confirms the verdict.
 
-## Phase 4, "For Hana" (6 December 2026, branch `phase-4-hana`; in progress)
+## Phase 4, "For Hana" (6 December 2026): released as 0.1.1, waiting for Sam's review
 
 Sam: assume Hana has an Apple-silicon Mac and current R (4.6.2); he invites her to the repository
-himself. The v0.1.0 release (the program) is published; it is visible to collaborators only.
+himself, after his review. **lifex 0.1.1 is published** (the latest release; collaborators only):
+the program's four archives, lifexR's binary packages for R 4.5 and R 4.6 on Apple Silicon
+(`lifexR_0.1.1_R-4.x_arm64.tgz`), its source package, and `SHA256SUMS` for all seven. No computed
+result changed from 0.1.0.
 
-* **lifexR under R 4.6.2:** `lifexR.yml` (on `main`, `18726d0`) checks lifexR under the R version
-  given and builds `lifexR_<v>_R-<x.y>_arm64.tgz`, installs it in a new library, runs it, and keeps
-  the packages as artifacts; on a tag it runs R 4.5.3 and R's release. Run 47668593659 (R 4.6.2,
-  by hand): 2,828 tests passed, 0 failed (the same five warnings of bayesLife's gap fit as under
-  4.5.3), the binary built and ran; about 90 billed minutes.
-* **The independent read as a bayesLife user** (an agent, from the documents alone, on v0.1.0):
-  2 blockers (no lifexR on the release page; the shipped documents saying the release was still
-  to come), 7 major and several minor findings, and points on how bayesLife is described. Fixed in
-  0.1.1 (`35bb499`, CHANGELOG 0.1.1): lifexR's packages for the release page, the crates' licence
-  notices (`tools/third_party_licenses.py`), lifexR's CITATION, NEWS, URL and BugReports, the help
-  page on trajectories below e0 0, the versions lifexR works with, how to tell a lifexR run apart,
-  the internal language, fixes as repairs or alternatives, bayesLife #14 worded fairly, behaviours
-  found since the issues marked "not reported yet". Its own measurements (busy laptop, 3 x 1,500
-  iterations): the whole script 1,201 s with bayesLife, 63 s with lifexR on one thread; `rng = "R"`
-  gave bayesLife's run, 2,216 text files and every quantile identical. Not acted on, for Sam:
-  bayesLife's gap-fit warnings are documented, not reproduced; the remaining behaviours of
-  `docs/upstream-issues.md` to report or not.
-* **Local checks of 0.1.1** (`10228ed`): `cargo test --workspace`, clippy, fmt, the licence check,
-  lifexR's crate lint, lifexR's `R CMD check` from an offline source build (1 NOTE, tests 2,828
-  passed), and the wpp2019 example: the same files as 0.1.0's but run times and time stamps.
-* **The performance report's runs** (`bench/perf_report.sh`): on the M4, `~/Data/lifex-perf-20261206`
-  (job `lifex-perf-20261206`, started 10:47), with the released lifex 0.1.0 and lifexR 0.1.0 built
-  from the tag (the same computing as 0.1.1). A dry run at 400 iterations on the M1 ran every step;
-  lifexR with `rng = "R"` equalled bayesLife's run, 2,192 text files and 367 `.rda` objects.
-* **Next:** `docs/performance.md` from the M4's results; the numbers into `docs/overview.md` (drafted,
-  not committed); merge into `main`; tag v0.1.1 (release.yml about 130 billed minutes, lifexR.yml
-  about 180); add lifexR's packages and their checksums to the release; Sam's review; a cover email
-  for Sam to send.
+* **lifexR under R 4.6.2:** `lifexR.yml` checks lifexR under R 4.5.3 and R's release on a tag (by
+  hand, the `r_version` given), builds `lifexR_<v>_R-<x.y>_arm64.tgz`, installs it in a new library,
+  runs it, and keeps the packages as artifacts; they are added to the release by hand (`gh release
+  upload`, with their lines appended to `SHA256SUMS`). On the v0.1.1 tag (run 47715019973): both
+  versions 2,828 tests passed, 0 failed, 1 NOTE (the `:::` calls). The source package on the
+  release is the R 4.5.3 job's.
+* **The independent read as a bayesLife user** (on v0.1.0): 2 blockers, 7 major findings and points
+  on how bayesLife is described, all acted on in 0.1.1 (`35bb499`; CHANGELOG 0.1.1). Not acted on,
+  for Sam: bayesLife's gap-fit warnings are documented, not reproduced; whether to report the
+  behaviours of `docs/upstream-issues.md` marked "not reported yet".
+* **The performance report** (`docs/performance.md`, `docs/performance/`): the M4, wpp2019 at
+  bayesLife's default length. Same seed: lifexR with `rng = "R"` is bayesLife's run file for file
+  (2,192 text files, 955 MB, and 367 `.rda` objects). Seeds: nine runs of bayesLife (six made with
+  `rng = "R"`), nine of lifexR, five of the program; the labels' permutation test cannot tell them
+  apart (lifexR 1.0006, p 0.39; program 1.005, p 0.21); lifexR's median lower by up to 0.006 years at
+  51-80 years ahead for men (2.2 SE; the program's -0.0002), read as chance. Times: the whole run 5.9
+  hours with bayesLife on one core, 15.0 minutes with lifexR (24x), 13.2 with the program (27x); on
+  three cores 2.3 hours, 7.4 and 4.7 minutes. A second independent check of the report's numbers
+  found seven errors and some overstatements, all fixed (`683ab75`), and proposed the permutation
+  test and the run-level standard errors now in `bench/perf_summarise.R`.
+* **The one-page overview** for Hana and other bayesLife users: `docs/overview.md`.
+* **CI minutes, 6 December:** about 90 billed for the R 4.6 check by hand, 15 for CI on `main` and
+  367 for the v0.1.1 tag (Release 177, of which the Intel Mac 130; lifexR 190).
+* **On the M4:** `~/Data/lifex-perf-20261206` (36 GB of run folders, summarised in the report) waits
+  for Sam's word before it is deleted.
+* **Next:** Sam's review of `docs/overview.md`, `docs/performance.md` and the cover email (drafted
+  for him, not in the repository); he invites Hana. Then phase 2 (MDMx on lifex).
 
 ## Done
 
