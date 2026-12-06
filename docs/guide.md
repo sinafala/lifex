@@ -48,6 +48,11 @@ lifex does **not**:
 
 ## 2. Installing
 
+**Until version 0.1.0 is released**, the first two routes below do not work yet: the releases
+page has no archives and the repository no tag `v0.1.0`. Until then, build lifex from a clone
+of the repository (the last paragraph of this section), or install it from the repository's
+main branch with `cargo install --git https://github.com/sinafala/lifex lifex-cli`.
+
 ### The ready-made program
 
 Each release has an archive per system on the repository's releases page:
@@ -136,7 +141,10 @@ wpp2019.output/
 ```
 
 The projections are in `predictions/<sex>/quantiles.csv`: one row per country, year and quantile
-(bayesLife's 17 quantiles, from 0 to 1), the first year being the present year. In R:
+(bayesLife's 17 quantiles, from 0 to 1), the first year being the present year. Every trajectory
+starts from the present year's e0, so its 17 quantiles are equal; in this example the data end in
+2018, so 2019 and 2020 are filled with the projection's medians, as bayesLife fills them
+(`reconstructed.csv`), and the 2020 quantiles are all that median. In R:
 
 ```r
 q <- read.csv("examples/wpp2019/wpp2019.output/predictions/female/quantiles.csv")
@@ -277,26 +285,28 @@ female = "e0F.txt"
 Paths are relative to the settings file's folder. On Windows, write a path with forward slashes
 (`"C:/data/e0F.txt"`) or in single quotes (`'C:\data\e0F.txt'`): inside double quotes TOML reads
 a backslash as the start of an escape. A misspelt key is an error, not ignored. The
-tables and their keys, with bayesLife's argument and default:
+tables and their keys, each with its default and bayesLife's argument; a line commented out (`#`)
+is a setting with no default, absent unless you give it:
 
 ```toml
 [data]                        # run.e0.mcmc's data arguments
 female = "e0F.txt"            # my.e0.file (required)
-male = "e0M.txt"              # the male file of e0.predict / e0.jmale.predict (optional)
-format = "wide"               # "wide" or "long"; detected from the header if not given
+# male = "e0M.txt"            # the male file of e0.predict / e0.jmale.predict
+# format = "wide"             # "wide" or "long" (default: detected from the header)
 start_year = 1873             # start.year
 present_year = 2020           # present.year
 constant_variance = false     # constant.variance
 include_hiv_countries = false # mcmc.options$include.hiv.countries
-country_overwrites = "bounds.csv"   # mcmc.options$country.overwrites (optional)
-supplemental = "suppl.txt"    # supplemental data (optional)
+# country_overwrites = "bounds.csv"   # mcmc.options$country.overwrites
+# supplemental = "suppl.txt"  # supplemental data
 
 [mcmc]                        # run.e0.mcmc's sampler arguments
 nr_chains = 3                 # nr.chains
 iter = 160000                 # iter (or "auto", bayesLife's automatic run)
 thin = 10                     # thin
-seed = 1                      # seed; without one lifex picks one and records it
-threads = 4                   # lifex: threads (default one per chain); results do not change
+# seed = 1                    # seed (default: lifex picks one and records it)
+# threads = 3                 # lifex: threads (default: one per chain, at most the cores);
+                              # the results do not depend on them
 kernel = "fast"               # lifex: "fast" or "exact" (bayesLife's C code, step by step)
 convergence = "none"          # lifex: "none", "bayeslife-auto" or "mdmx" (section 7)
 
@@ -315,26 +325,26 @@ rhat_max = 1.05
 tol_median = 0.10
 tol_bounds = 0.20
 diag_thin = 100
-# check_year = 2035           # default: [predict] end_year
+# check_year = 2100           # default: [predict] end_year
 # burnin = 10000              # default: [predict] burnin
 
-[mcmc_options]                # mcmc.options, by e0mcmc.options()'s names
-"Triangle.c.prior.up" = [90, 95, 45, 95]
-nu = 4
-# the same name may be written as TOML tables: [mcmc_options.Triangle.c] prior.up = [...]
+[mcmc_options]                # mcmc.options, by e0mcmc.options()'s names; empty: bayesLife's
+                              # defaults, e0mcmc.options(annual = TRUE)
 
-[extra]                       # run.e0.mcmc.extra, run by `lifex run` if this table is present
-e0 = "e0F.txt"                # my.e0.file (default: [data] female)
-countries = [840]             # countries
-burnin = 0                    # burnin
-thin = 1                      # thin
-country_overwrites = "extra-bounds.csv"   # country.overwrites (optional)
+# [extra]                     # run.e0.mcmc.extra: `lifex run` runs it when this table is present
+# e0 = "e0F.txt"              # my.e0.file (default: [data] female)
+# countries = [840]           # countries (default: none listed)
+# burnin = 0                  # burnin (default 0)
+# thin = 1                    # thin (default 1)
+# country_overwrites = "extra-bounds.csv"   # country.overwrites
+# seed = 1                    # default: [mcmc] seed, plus the number of earlier extra steps
 
 [predict]                     # e0.predict's arguments
 end_year = 2100               # end.year
 burnin = 10000                # burnin
-nr_traj = 2000                # nr.traj (default: the smaller of the stored draws and 2000)
-seed = 1                      # seed (default: [mcmc] seed)
+# nr_traj = 2000              # nr.traj (default: the smaller of the stored draws after
+                              # burn-in and 2000)
+# seed = 1                    # seed (default: [mcmc] seed)
 jmale = true                  # predict.jmale (needs [data] male)
 trajectories = false          # lifex: also write every trajectory (trajectories.csv.gz)
 run = true                    # lifex: whether `lifex run` predicts
@@ -355,8 +365,29 @@ run = true                    # lifex: whether `lifex run` diagnoses
 # profile = "mdmx"            # (at the top of the file) a set of fixes, section 9
 
 [output]
-dir = "lifex.output"          # the run folder (default: lifex.output beside this file)
+# dir = "lifex.output"        # the run folder (default: lifex.output beside this file)
 replace = false               # replace.output
+```
+
+An example that changes a few of them: male data, per-country bounds, a narrower prior for the
+countries' D's, and the extra step for one country:
+
+```toml
+[data]
+female = "e0F.txt"
+male = "e0M.txt"
+start_year = 1950
+country_overwrites = "bounds.csv"
+
+[mcmc]
+seed = 1
+
+[mcmc_options]
+"Triangle.c.prior.up" = [90, 95, 45, 95]   # bayesLife's default is [100, 100, 50, 100]
+# the same name may be written as a TOML table: [mcmc_options.Triangle.c] prior.up = [...]
+
+[extra]                       # present, so `lifex run` adds the populations after the fit
+countries = [840]
 ```
 
 **`[mcmc_options]`** takes the names of `e0mcmc.options(annual = TRUE)`, nested names joined by
@@ -389,25 +420,27 @@ the run folder, copies the inputs into it, and runs the chains with the converge
 settings. As in bayesLife, the starting state is the first stored draw, and a chain stores every
 `thin`-th iteration and its last; an `iter` below `thin` is raised to `thin` with bayesLife's
 warning. An existing folder is replaced only with `--replace`, and lifex only deletes a folder it
-made (one with a `manifest.json`).
+made (one with a `manifest.json`). When per-country bounds are in force, `fit` says which
+populations and which bounds they change, and how many rows it ignores because their population
+is not in the run.
 
 **`lifex continue --run DIR --iter N`** runs N more iterations of every chain. Each chain goes on
-from its saved state and random streams, so a run continued in steps equals a run without a stop
-(if each stop falls on a multiple of `thin`; otherwise the draws are the same and the stops are
-stored too, as in bayesLife). `--iter auto` is bayesLife's `continue.e0.mcmc(iter = "auto")`.
-Continue a run before adding populations with `lifex extra`: bayesLife would sample the added
-populations along with the world model after that, which lifex does not port.
+from its saved state and random streams, so a run continued in steps equals a run without a stop,
+bit for bit (if each stop falls on a multiple of `thin`; otherwise the draws are the same and the
+stops are stored too, as in bayesLife). `--iter auto` is bayesLife's `continue.e0.mcmc(iter =
+"auto")`. Continue a run before adding populations with `lifex extra`: bayesLife would sample the
+added populations along with the world model after that, which lifex does not port.
 
 **`lifex extra --run DIR [--e0 FILE] [--countries C1,C2] [--burnin B] [--thin T]
-[--country-overwrites FILE] [--seed S]`** samples populations given the world model's draws. As
-in bayesLife with a file: every population of the file that is not in the estimation is
-processed, those already in the run (the prediction-only ones) sampled again with the file's
-data, the others appended in file order; the file defaults to the run's female file, so its
-include-code-0 (and code-3) rows are added and its prediction-only rows sampled again. In every
-chain, each iteration takes the world parameters of a stored draw picked from chain 1's draws
-after the burn-in (bayesLife issue #12; the fix `extra_from_all_chains` picks from every chain),
-and each chain gets as many draws of the added populations as it has stored draws. The file must
-have the run's years.
+[--country-overwrites FILE] [--seed S] [--fix extra_from_all_chains]`** samples populations given
+the world model's draws. As in bayesLife with a file: every population of the file that is not in
+the estimation is processed, those already in the run (the prediction-only ones) sampled again
+with the file's data, the others appended in file order; the file defaults to the run's female
+file, so its include-code-0 (and code-3) rows are added and its prediction-only rows sampled
+again. In every chain, each iteration takes the world parameters of a stored draw picked from
+chain 1's draws after the burn-in (bayesLife issue #12; the fix `extra_from_all_chains`, given to
+`extra` itself or to `fit`, picks from every chain), and each chain gets as many draws of the
+added populations as it has stored draws. The file must have the run's years.
 
 **`lifex diagnose --run DIR [--thin T] [--burnin B]`** is bayesLife's `e0.diagnose`: the
 Raftery-Lewis diagnostic of every world and country parameter through bayesTFR's code, with
@@ -415,7 +448,12 @@ bayesLife's defaults (`thin = 225`, `burnin = 10000`), and bayesLife's verdict (
 parameter needs more iterations). It writes `convergence.json` and `diagnostics.csv`, which also
 has the Gelman-Rubin R-hat and the effective sample size of every parameter. bayesLife's
 diagnosis fails when the chains are too short for it ("Problem in e0.raftery.diag"); lifex
-reports the failure in the same words.
+reports the failure in the same words, then how many draws each chain has after the burn-in and
+thinning, how many Raftery-Lewis needs (600 per chain with bayesLife's settings) and what to do.
+It still writes `convergence.json` (with `status` `error`) and records the step, and then exits
+with status 1, as bayesLife's `e0.diagnose` stops with an error; `lifex run` goes on to the
+prediction after a failed diagnosis, as bayesLife's automatic run does. The R-hat and effective
+sizes of `diagnostics.csv` are written either way.
 
 **`lifex predict --run DIR [--end-year Y] [--burnin B] [--nr-traj N] [--seed S] [--no-male]
 [--trajectories] [--replace]`** is `e0.predict`: the chains' draws after the burn-in are pooled
@@ -423,17 +461,47 @@ and thinned to `nr_traj` trajectories as bayesLife thins them, each country is p
 last observation, the years between it and the present year are filled by the projection's
 medians, and, with male data, the gap model is estimated (`gap.csv`) and male e0 projected from
 each female trajectory. The command-line values override `[predict]`. `--trajectories` also
-writes every trajectory (large: countries x years x trajectories values per sex). As in
-bayesLife, a trajectory that falls below e0 0 in the year before its last is `NA` (NaN) in its
-last year: lifex warns "NAs produced", counts such years in the manifest
-(`nan_trajectory_years`) and leaves them out of the summaries, and the male projection stops at
-them, as bayesLife's does (section 13).
+writes every trajectory (large: countries x years x trajectories values per sex). The projection
+runs on one thread, drawing its random numbers from one stream in bayesLife's order (`--threads`
+belongs to `fit` and `continue`). A trajectory that falls below e0 0 is the subject of the next
+subsection.
 
 **`lifex gap estimate --run DIR`** estimates the gap model alone; **`lifex gap predict --run DIR
 [--seed S]`** projects male e0 from the female trajectories a `predict --trajectories` kept, with
 the estimates in `gap.csv`.
 
 **`lifex check`** is section 4.5; **`lifex mortcast`** section 11.
+
+### Trajectories that fall below e0 0
+
+bayesLife puts no lower bound on a projected female trajectory (bayesLife issue #9). Each year's
+error has a spread that bayesLife looks up, by the previous year's e0, in a table that covers e0 0
+to 999, so below 0 there is no spread (lifex's messages say "outside the spread table"). What
+happens then depends on the year, and lifex does what bayesLife does:
+
+* **Below 0 in a year before the second-to-last projected year:** the next year cannot be
+  projected, and the whole prediction stops with an error ("country C: a trajectory reached e0
+  X, outside the spread table, so its next year cannot be projected").
+* **Below 0 in the year before the last projected year:** R's `rnorm` gets no spread, returns
+  NaN without drawing a number and warns "NAs produced", so the trajectory's last year is NaN
+  and the prediction goes on. lifex warns "NAs produced" once, with the number of such years;
+  counts them in the manifest (the `predict` step's `nan_trajectory_years`); writes them as `NA`
+  in `trajectories.csv.gz`; and leaves them out of the quantiles, means and standard deviations,
+  as bayesLife's `na.rm = TRUE` does (a year with no other value is `NA`).
+* **The male projection** (`predict` with male data, or `gap predict`) then stops at the first
+  population with such a year, as bayesLife's `.do.jmale.predict` stops ("missing value where
+  TRUE/FALSE needed"): lifex's error begins "female e0 is NaN in population C". The female
+  prediction is already written.
+* **Below 0 in the last projected year:** nothing follows it, so the value stays as it is,
+  below 0, in the trajectories and the summaries.
+* With `constant_variance = true` the spread is not looked up, so no trajectory stops, whatever
+  its level.
+
+The options: the fix `lower_bound=VALUE[:TRIES]` redraws a year's error that would take e0
+below VALUE, up to TRIES draws in all, and then sets e0 to VALUE (MDMx uses `0:50`); the fix
+`stop_negative_e0` stops the prediction in the year before the last too, as in every earlier year;
+`--no-male` predicts female e0 without the male projection. `docs/fidelity.md`, section 2, says
+how this was checked against R.
 
 ## 7. Convergence
 
@@ -454,6 +522,27 @@ the estimates in `gap.csv`.
 
 `lifex diagnose` can be run on any run, whatever its rule.
 
+**The world k and lambda_k (bayesLife issue #8).** In the annual model with many countries,
+bayesLife's Metropolis-Hastings step for lambda_k (the precision of the countries' k around the
+world k) almost never accepts a proposal, so lambda_k stays at its starting value, and the world
+k moves very slowly. lifex has the same sampler, so its chains do the same
+(`docs/upstream-issues.md`, the row of bayesLife #8). Two consequences:
+
+* In `diagnostics.csv`, lambda_k has R-hat `Inf`, effective size 0 and `NA` in every
+  Raftery-Lewis column: bayesTFR's diagnosis leaves out a parameter that is constant in a chain
+  (`docs/formats.md`, section 2.5).
+* k mixes so slowly that the iterations Raftery-Lewis asks for are out of reach: in a run on the
+  example's data (3 chains of 30,000 iterations, seed 4711, diagnosed with thin 10 and burn-in
+  10,000) it asked for about 16 million iterations for k (15,977,600). bayesLife's rule
+  (`bayeslife-auto`, and the verdict of `lifex diagnose`) can then stay red for any practical
+  length of run.
+
+The MDMx project's rule, `convergence = "mdmx"`, is lifex's documented way around this: it leaves
+k and lambda_k out of its R-hat check and judges the chains by what they are for, their
+projections (the chains' medians and 95 % bounds of every country's female e0 at the check year
+must agree). It changes neither the sampler nor any default. A sampler that mixes k and lambda_k
+(a slice step) is planned as a separately named sampler, never the default.
+
 ## 8. Random numbers and reproducibility
 
 Every chain draws from its own random streams (ChaCha20), derived from the run's seed and the
@@ -467,8 +556,12 @@ These are not R's random numbers, so a lifex run does not reproduce an R run dra
 results differ from R's as R's differ between two seeds.
 
 `manifest.json` records everything needed to repeat a run: lifex's version and commit, the
-compiler and system, every setting (with defaults filled in), the fixes in force, the seeds, the
-SHA-256 of every input, and each command run with its time and details.
+compiler and system, every setting with the defaults in force filled in (every one of
+`[mcmc_options]`, the seed, the file's layout, the prediction's seed, the `mdmx` rule's check
+year and burn-in), the fixes in force, the seeds, the SHA-256 of every input, and each command run
+with its time and details. Two settings stay as given: `threads`, on which the results do not
+depend, and `[predict] nr_traj`, whose default depends on the chains' length when predicting
+(each prediction records the number it used).
 
 ## 9. Fixes and profiles
 
@@ -476,24 +569,26 @@ By default lifex reproduces bayesLife 5.3-1, bayesTFR 7.4-5 and MortCast 2.8-0 a
 including their known problems. Each problem lifex can fix is a named option, off by default,
 tied to the issue reported upstream:
 
-| Fix | What it changes | Issue |
-|---|---|---|
-| `lower_bound=VALUE[:TRIES]` | a projected female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then set to VALUE (bayesLife stops the prediction when a trajectory falls below 0, or leaves the last year NaN when it falls below 0 the year before) | bayesLife #9 |
-| `stop_negative_e0` | a trajectory below 0 in the year before its last stops the prediction, rather than leaving its last year NaN as bayesLife does | bayesLife #9 |
-| `gap_ref_year=YEAR` or `=mdmx` | the gap model's covariate year when the data begin after 1953 or end before it (`mdmx`: MDMx's rule) | bayesLife #10 |
-| `gap_min_e0d75=N` or `=mdmx` | equation 1 without its (e0F - 75)+ term when fewer than N population-years have it | bayesLife #11 |
-| `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma when the data cannot estimate it (default value bayesLife's annual 0.3429213) | bayesLife #11 |
-| `impute_male_beyond_projection` | the male projection fills every male year between a population's last male observation and the present year, however many, rather than stopping as bayesLife does when there are more of them than projected years | not reported |
-| `extra_from_all_chains` | `lifex extra` picks world draws from every chain, not chain 1's only | bayesLife #12 |
-| `raftery_skip_constant` | Raftery-Lewis skips parameters constant in a chain and reports chains too short for it | bayesTFR #15 |
-| `mortcast_ax=last` | MortCast's a_x from the last year of the rates, not the mean over every year | MortCast #6 |
-| `mortcast_unreachable=report` or `=error` | a target e0 the schedule cannot reach is reported or stops the run (MortCast returns the schedule at its bound, silently) | MortCast #7 |
+| Fix | What it changes | Acts in | Issue |
+|---|---|---|---|
+| `lower_bound=VALUE[:TRIES]` | a year's error that would take projected female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then e0 is set to VALUE (bayesLife's behaviour: section 6, "Trajectories that fall below e0 0") | `predict` | bayesLife #9 |
+| `stop_negative_e0` | a trajectory below 0 in the year before its last stops the prediction, rather than leaving its last year NaN (section 6) | `predict` | bayesLife #9 |
+| `gap_ref_year=YEAR` or `=mdmx` | the gap model's covariate year when the data begin after 1953 or end before it (`mdmx`: MDMx's rule) | `predict`, `gap estimate`, `gap predict` | bayesLife #10 |
+| `gap_min_e0d75=N` or `=mdmx` | equation 1 without its (e0F - 75)+ term when fewer than N population-years have it | `predict`, `gap estimate`, `gap predict` | bayesLife #11 |
+| `gap_eq2_sigma_fallback[=VALUE]` | equation 2's sigma when the data cannot estimate it (default value bayesLife's annual 0.3429213) | `predict`, `gap estimate`, `gap predict` | bayesLife #11 |
+| `impute_male_beyond_projection` | the male projection fills every male year between a population's last male observation and the present year, however many, rather than stopping as bayesLife does when there are more of them than projected years | `predict`, `gap predict` | not reported |
+| `extra_from_all_chains` | `lifex extra` picks world draws from every chain, not chain 1's only | `extra` | bayesLife #12 |
+| `raftery_skip_constant` | Raftery-Lewis skips parameters constant in a chain and reports chains too short for it | `diagnose` (and `fit`'s convergence rules) | bayesTFR #15 |
+| `mortcast_ax=last` | MortCast's a_x from the last year of the rates, not the mean over every year | `mortcast` | MortCast #6 |
+| `mortcast_unreachable=report` or `=error` | a target e0 the schedule cannot reach is reported or stops the run (MortCast returns the schedule at its bound, silently) | `mortcast` | MortCast #7 |
 
-Give them as `--fix NAME[=VALUE]` (repeatable) to `run`, `fit`, `predict`, `diagnose`, `gap` and
-`mortcast`, or in the `[fixes]` table (`lower_bound = { value = 0, max_tries = 50 }`,
-`extra_from_all_chains = true`, `gap_ref_year = 1960`). A fix given to `fit` or `run` stays in
-force for the run's later commands; one given to a later command acts on that command only. Every
-fix in force is written to `manifest.json`. `docs/fidelity.md` says what each fix does in detail.
+Give a fix to the command it acts in, as `--fix NAME[=VALUE]` (repeatable), where it acts on that
+command only; or give it to `fit` or `run` (`--fix`, or the `[fixes]` table:
+`lower_bound = { value = 0, max_tries = 50 }`, `extra_from_all_chains = true`,
+`gap_ref_year = 1960`), where it stays in force for the run's later commands. A command refuses a
+fix that does nothing there, and says where it acts. `lifex mortcast` does not read a run folder,
+so MortCast's two fixes are given to it alone. Every fix in force is written to `manifest.json`.
+`docs/fidelity.md` says what each fix does in detail.
 
 **`--profile mdmx`** (or `profile = "mdmx"` in the settings file) turns on the set the MDMx
 project uses: `lower_bound=0:50`, `gap_ref_year=mdmx`, `gap_min_e0d75=mdmx`,
@@ -537,9 +632,10 @@ MDMx's `settings.json`), `forecast-from-r` (MDMx's final forecast from R bayesLi
 chains, with R's generators), `replay` (one chain with R's generators, compared with R's chain),
 `check-prepared` (lifex's data preparation against bayesLife's, bit for bit), `prepare`, `mcmc`
 (chains without a run folder, for benchmarks) and `geweke` (Geweke's joint-distribution test of
-the sampler). They serve the MDMx project and lifex's own parity checks (for developers, the
-repository's `bench/README.md` describes those), and keep their names and files so that those
-scripts keep working.
+the sampler). They serve the MDMx project and lifex's own parity checks, and keep their names and
+files so that those scripts keep working. They are for developers: the scripts that use them are
+in the repository's `bench/` folder (described in its `README.md`), which the release archives do
+not include.
 
 ## 13. When something goes wrong
 
@@ -548,15 +644,16 @@ scripts keep working.
   values"** (bayesLife's words): the prediction's burn-in (default 10,000) is at least the chains'
   length; lower `[predict] burnin` or `--burnin`.
 * **"Problem in e0.raftery.diag"**: the chains are too short for Raftery-Lewis at this thinning
-  (each chain needs some 600 draws after burn-in and thinning); lower `--thin` or run longer.
-* **"a trajectory reached e0 ..., outside the spread table"**: bayesLife stops here too (bayesLife
-  issue #9); the fix `lower_bound` keeps trajectories above a bound.
-* **"NAs produced"**, and then **"female e0 is NaN in population ..."** from the male projection:
-  some trajectories fell below e0 0 in the year before the last projected year, which bayesLife
-  leaves NaN in the last year (its male projection then stops with "missing value where
-  TRUE/FALSE needed"). The female prediction is written; `--no-male` predicts without the male
-  projection, the fix `lower_bound` keeps trajectories above a bound, and `stop_negative_e0`
-  stops at once instead.
+  (each chain needs 600 draws after burn-in and thinning; the message gives the number each chain
+  has); lower `--thin` or `--burnin`, or run longer with `lifex continue`. `lifex diagnose` then
+  exits with status 1 (section 6). If the chains are long enough, a parameter is constant within
+  a chain (bayesTFR issue #15; the fix `raftery_skip_constant`).
+* **R-hat `Inf`, effective size 0 and `NA` for lambda_k** in `diagnostics.csv`, and a red
+  verdict that asks for millions of iterations for k: bayesLife issue #8 (section 7).
+* **"a trajectory reached e0 ..., outside the spread table"**, or **"NAs produced"** and then
+  **"female e0 is NaN in population ..."**: a projected trajectory fell below e0 0; bayesLife
+  does the same. Section 6, "Trajectories that fall below e0 0", says what happens in each case
+  and what to do.
 * **"population ...'s male e0 ends N years before the present year, more than the M years the
   prediction projects"**: bayesLife's male projection stops here too ("missing value where
   TRUE/FALSE needed"), because it fills those male years with weights that run out after M

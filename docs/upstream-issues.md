@@ -7,10 +7,15 @@ the first round) on 4 December. By default lifex reproduces the packages as publ
 with R. Where MDMx fixed or worked around an issue, lifex offers the fix as a named option. Neither
 changes anything else.
 
+The program's fixes are named in `docs/guide.md`, section 9. Names written as Rust paths
+(`projection::LowerBound`, `mcmc::step_lambda_k`, ...) are the items of lifex's library that do
+the work, in the repository's source (`crates/core`), for developers; so are the files of
+`fixtures/` and `bench/` named below, which the release archives do not include.
+
 | Issue | What it is | lifex by default (as R) | lifex's option (MDMx's fix) | Status in lifex |
 |---|---|---|---|---|
-| [bayesLife #8](https://github.com/PPgp/bayesLife/issues/8) | Annual model: λ_k is (almost) never updated with many countries; world k nearly stops | The same independence Metropolis–Hastings step (`mcmc::step_lambda_k`); the replay reproduces R's stuck stretches draw for draw | none yet (a slice step for k and λ_k is planned as a separate, clearly named sampler) | ported |
-| [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | e0 trajectories that fall below 0 end the whole prediction | No lower bound; a trajectory that leaves the spread table stops the prediction with an error | `projection::LowerBound` (MDMx's BL-16: redraw below the bound, up to `max_tries`, then the bound) | ported |
+| [bayesLife #8](https://github.com/PPgp/bayesLife/issues/8) | Annual model: λ_k is (almost) never updated with many countries; world k nearly stops | The same independence Metropolis–Hastings step (`mcmc::step_lambda_k`); the replay reproduces R's stuck stretches draw for draw. What it does to the diagnostics and to bayesLife's convergence rule, and the `mdmx` rule around it: `docs/guide.md`, section 7 | none yet (a slice step for k and λ_k is planned as a separate, clearly named sampler) | ported |
+| [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | e0 trajectories that fall below 0 end the whole prediction | No lower bound: a trajectory below 0 stops the prediction, or, in the year before its last, leaves that year NaN ("NAs produced"), and the male projection then stops (every case: `docs/guide.md`, section 6, "Trajectories that fall below e0 0") | the fix `lower_bound` (`projection::LowerBound`; MDMx's BL-16: redraw below the bound, up to `max_tries`, then the bound); the fix `stop_negative_e0` stops in the year before the last too | ported |
 | [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | Gap model: the 1953 covariate year fails before 1953, can make equation 1 singular, differs between estimation and prediction | Covariate year 1953; an error if the data do not include it | `gap::GapOptions::ref_year` (MDMx's BL-5) | ported |
 | [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | Gap model fails without female e0 above 75; equation 2's σ is NaN without female e0 above 83 | An error when equation 1 is singular; σ₂ NaN | `GapOptions::min_n_e0d75` (MDMx's BL-6) and `GapOptions::eq2_sigma_fallback` (bayesLife's annual value 0.3429213) | ported |
 | [bayesLife #12](https://github.com/PPgp/bayesLife/issues/12) | `run.e0.mcmc.extra`: every chain's added countries take their world parameters from chain 1 only | The same: every chain's added populations are sampled with world parameters drawn from chain 1 (`extra::sample_extra_chain`) | `extra::ExtraOptions::from_all_chains` | ported |

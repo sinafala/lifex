@@ -43,6 +43,12 @@ extra file is `lifexR.json`, lifexR's record of what it ran.
   change it; results differ from bayesLife's as one bayesLife run differs from another with another
   seed. `lifexR.options(rng = "R")` uses R's generator in bayesLife's order: a sequential run then
   gives bayesLife's results for the same seed, every file the same (tested on Apple Silicon).
+  `continue.e0.mcmc` goes on from each chain's stored state, exactly; with `rng = "R"` it takes
+  R's generator as it finds it, as bayesLife does (bayesLife issue #14), and with lifex's streams
+  it seeds a new stream from R's generator. So a run continued in steps is a valid continuation of
+  its chains but, unlike a run of the lifex program, not in general the same draws as one run
+  without a stop (it is for one chain with `rng = "R"` in the same R session, which the tests
+  show).
 * **Threads, not workers.** `parallel = TRUE` and `nr.nodes` update the countries of each
   iteration on `nr.nodes` threads in the R process; no snowFT cluster is started.
 * **Progress and warnings.** Progress lines are printed after each chunk of iterations, and

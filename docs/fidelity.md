@@ -5,8 +5,10 @@ bayesLife's data and diagnoses its chains) and MortCast 2.8-0 as published on CR
 function, including their known problems. Each Rust function names the R or C function it
 mirrors. Where lifex can fix a problem, the fix is a named option, off by default (section 3),
 so that the default stays the reference for parity with R. The detailed evidence is in
-`docs/parity-report.md`, `docs/phase-1.md` and `docs/phase-2.md`; the reported issues in
-`docs/upstream-issues.md`.
+`docs/parity-report.md`; the reported issues in `docs/upstream-issues.md`. Files named here that
+the release archives do not include (the records `docs/phase-1.md` and `docs/phase-2.md`, the R
+scripts in `fixtures/` that write the reference values, and lifex's source) are in the repository,
+for developers.
 
 ## 1. What is exact, and where
 
@@ -28,6 +30,7 @@ BLAS), where R's C code fuses multiply-adds; lifex fuses them in the same places
 | `e0.diagnose` (coda's `raftery.diag` through bayesTFR) | exact | simulated series and R's chains; MDMx's 65 runs |
 | MortCast's `lileecarter.estimate`, `mortcast`, life tables | exact | tests; 33 million rates of MDMx's runs |
 | MDMx's final forecast from R's chains (`forecast-from-r`) | to R's 15 digits | all of MDMx's 65 distinct runs |
+| A run continued in steps (`lifex continue`) against one run without a stop | identical, bit for bit (lifex's own streams) | the repository's tests (120 iterations against 60 + 60 on wpp2019); 30,000 against 20,000 + 10,000 on wpp2019, 3 chains, every stored draw |
 
 **On Intel Macs, Linux and Windows** the same tests run in CI. A few functions take `exp`, `log`
 and `pow` from the system's mathematical library, whose results can differ from Apple's in the
@@ -48,36 +51,29 @@ no more than R's reruns move them (`docs/parity-report.md`, sections 6 and 9).
 By default lifex does what bayesLife does, including:
 
 * `start.year` drops earlier data without a message (bayesLife #15); `lifex check` says so.
-* A projected female trajectory has no lower bound (bayesLife #9). One that falls below e0 0
-  stops the prediction, except in the year before its last projected year: there bayesLife's
-  spread look-up gives NA, `rnorm` returns NaN (drawing no random number) and warns "NAs
-  produced", and the prediction goes on with the last year NaN. lifex does the same: it warns,
-  counts the NaN years (`nan_trajectory_years` in the manifest), writes them as `NA`, and leaves
-  them out of the quantiles, means and standard deviations as bayesLife's `na.rm = TRUE` does.
-  The male projection then stops at the first population with a NaN year, as bayesLife's
-  `.do.jmale.predict` stops ("missing value where TRUE/FALSE needed", in its `if` on the female
-  year); lifexR lets bayesLife's own step raise that error, message and call, with R's
-  generator where bayesLife leaves it. Checked against R with R's generator
-  (`fixtures/make_fixtures_negative.R`): 60 streams of `generate.e0.trajectory` (488 values, 19
-  NaN last years, 45 streams stopped where R stops) and an `e0.predict` with 17 NaN years (1,050
-  trajectory values and every summary bit-identical; the male projection stops at the same
-  population); lifexR's error `identical()` to bayesLife's, and with `rng = "R"` R's generator
-  after it too (`r/lifexR/tests/testthat/test-negative.R`). The fix `stop_negative_e0` stops in
-  that year too.
-* The male projection fills the male years between a population's last male observation and
-  the present year with the gap model's deterministic part, as bayesLife's `.do.jmale.predict`
-  does, and stops, as bayesLife stops, at a population with more such years than the prediction
+* A projected female trajectory has no lower bound (bayesLife #9): one that falls below e0 0
+  stops the prediction, or, in the year before its last projected year, leaves that last year
+  NaN, and then the male projection stops. `docs/guide.md`, section 6 ("Trajectories that fall
+  below e0 0"), describes every case and what lifex writes. Checked against R with R's generator
+  (the repository's `fixtures/make_fixtures_negative.R`): 60 streams of
+  `generate.e0.trajectory` (488 values, 19 NaN last years, 45 streams stopped where R stops) and
+  an `e0.predict` with 17 NaN years (1,050 trajectory values and every summary bit-identical; the
+  male projection stops at the same population); lifexR's error is `identical()` to bayesLife's
+  (message and call, in bayesLife's `if` on the female year), and with `rng = "R"` so is R's
+  generator after it (lifexR's `tests/testthat/test-negative.R`).
+* The male projection fills the male years between a population's last male observation and the
+  present year with the gap model's deterministic part, as bayesLife's `.do.jmale.predict` does,
+  and stops, as bayesLife stops, at a population with more such years than the prediction
   projects: bayesLife weights each year it fills by a vector `W` with one value per projected
   year, so the weights beyond the projection are NA, the present year's gap is NA, and R stops at
   the population's first trajectory ("missing value where TRUE/FALSE needed", in the `while` that
-  keeps a gap within its bounds). lifex stops at the same population, with R's message in its
-  own; lifexR raises bayesLife's error itself (message and call). Checked against R
-  (`fixtures/make_fixtures_male_imputation.R`, synthetic data): the stop at the same population
-  after the same population's trajectories, and, with the fix `impute_male_beyond_projection`,
-  900 male trajectory values bit-identical to bayesLife's with its weights extended to every year
-  it fills (its own `e0.jmale.predict` with `adj.factors` of that length). Within the
-  projection's length the weights are 1, so the years filled there are the same with or without
-  the fix.
+  keeps a gap within its bounds). lifex stops at the same population, with R's message in its own;
+  lifexR raises bayesLife's error itself (message and call). Checked against R (the repository's
+  `fixtures/make_fixtures_male_imputation.R`, synthetic data): the stop at the same population
+  after the same population's trajectories, and, with the fix `impute_male_beyond_projection`, 900
+  male trajectory values bit-identical to bayesLife's with its weights extended to every year it
+  fills (its own `e0.jmale.predict` with `adj.factors` of that length). Within the projection's
+  length the weights are 1, so the years filled there are the same with or without the fix.
 * The gap model's covariate year is 1953 (bayesLife #10), and its equation 1 cannot be fitted
   without female e0 above 75 (bayesLife #11); equation 2's sigma is missing without female e0
   above 83, and the prediction stops when a trajectory needs it.
@@ -96,12 +92,13 @@ By default lifex does what bayesLife does, including:
 
 ## 3. The fixes
 
-Each fix is off by default; `docs/guide.md`, section 9, shows how to turn them on.
+Each fix is off by default; `docs/guide.md`, section 9, shows how to turn them on and which
+command each acts in.
 
 | Fix | Default (as R) | With the fix | Issue | MDMx (`--profile mdmx`) |
 |---|---|---|---|---|
-| `lower_bound=VALUE[:TRIES]` | no lower bound; a trajectory below 0 stops the prediction, or, in the year before its last, leaves its last year NaN | a year's error that would take female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then e0 is set to VALUE; the counts are reported | [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | `0:50` (BL-16) |
-| `stop_negative_e0` | a trajectory below 0 in the year before its last leaves its last year NaN, with a warning, and the prediction goes on | the prediction stops there, as it does when a trajectory falls below 0 in an earlier year (lifex's default until 5 December 2026) | bayesLife #9 | (not needed: the bound at 0 keeps every trajectory in the spread table) |
+| `lower_bound=VALUE[:TRIES]` | no lower bound (`docs/guide.md`, section 6, "Trajectories that fall below e0 0") | a year's error that would take female e0 below VALUE is redrawn, up to TRIES draws in all (default 50), then e0 is set to VALUE; the counts are reported | [bayesLife #9](https://github.com/PPgp/bayesLife/issues/9) | `0:50` (BL-16) |
+| `stop_negative_e0` | a trajectory below 0 in the year before its last leaves its last year NaN (the same section) | the prediction stops there, as it does when a trajectory falls below 0 in an earlier year (lifex's default until 5 December 2026) | bayesLife #9 | (not needed: the bound at 0 keeps every trajectory above 0) |
 | `gap_ref_year=YEAR` | the covariate year is max(1953, the data's first year); an error if it is not in the data | YEAR | [bayesLife #10](https://github.com/PPgp/bayesLife/issues/10) | |
 | `gap_ref_year=mdmx` | | MDMx's rule: when bayesLife's covariate year is observed in fewer than half of the female file's populations, the latest first observed year of the file's populations | bayesLife #10 | yes (BL-5, BL-19) |
 | `gap_min_e0d75=N` | equation 1 always has its (e0F - 75)+ term | the term is left out when fewer than N population-years have it positive | [bayesLife #11](https://github.com/PPgp/bayesLife/issues/11) | |

@@ -53,3 +53,40 @@ test_that("with rng = \"R\" a sequential run is bayesLife's for the same seed", 
                               ignore.environment = TRUE, ignore.bytecode = TRUE,
                               ignore.srcref = TRUE), label = f)
 })
+
+# A chain continued with rng = "R" in the R session that ran it: continue.e0.mcmc starts from the
+# state bayesLife stored (R's doubles, passed to lifex as they are) and takes R's generator as it
+# finds it (bayesLife issue #14), which for one chain is where the run left it, so the continued
+# chain is the chain of one run without a stop, every trace file byte for byte.  With lifex's
+# streams a continuation seeds a new stream from R's generator, so it is a valid continuation but
+# not the same draws (README, "Random numbers").
+continue_run <- function(dir, split) {
+    suppressPackageStartupMessages(library(lifexR))
+    lifexR.options(engine = "lifex", rng = "R")
+    utils::capture.output({
+        if (split) {
+            run.e0.mcmc(nr.chains = 1, iter = 20, thin = 1, annual = TRUE, output.dir = dir,
+                        seed = 3, verbose.iter = 0)
+            continue.e0.mcmc(iter = 20, output.dir = dir, verbose.iter = 0)
+        } else {
+            run.e0.mcmc(nr.chains = 1, iter = 40, thin = 1, annual = TRUE, output.dir = dir,
+                        seed = 3, verbose.iter = 0)
+        }
+    })
+    invisible()
+}
+
+test_that("with rng = \"R\" a chain continued in its session equals one run without a stop", {
+    skip_on_cran()
+    skip_if_not_installed("callr")
+    a <- file.path(withr::local_tempdir(), "straight")
+    b <- file.path(withr::local_tempdir(), "continued")
+    callr::r(continue_run, list(a, FALSE))
+    callr::r(continue_run, list(b, TRUE))
+    fa <- sort(list.files(file.path(a, "mc1"), pattern = "[.]txt$"))
+    expect_gt(length(fa), 500)
+    expect_identical(fa, sort(list.files(file.path(b, "mc1"), pattern = "[.]txt$")))
+    for (f in fa)
+        expect_identical(readLines(file.path(b, "mc1", f)), readLines(file.path(a, "mc1", f)),
+                         label = f)
+})

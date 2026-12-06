@@ -41,7 +41,8 @@ The first release for users other than the MDMx project.
 * **lifexR** (`r/lifexR/`, its own version 0.1.0): an R package that runs scripts written for
   bayesLife's annual model with lifex doing the computing, bayesLife's own R code reading the
   inputs and writing the outputs; built with extendr on the Mac and checked in its own workflow
-  (`.github/workflows/lifexR.yml`). Its record is `docs/phase-3.md`.
+  (`.github/workflows/lifexR.yml`). It is in the repository (not in the release archives), with its
+record, `docs/phase-3.md`, for developers.
 * `CITATION.cff` and `NOTICE`; the README names the authors and the copyright holders of the code
   lifex ports: bayesLife, bayesTFR, MortCast, hett's `tlm`, coda's diagnostics, R's own code
   (`nmath`, the random number generators, `nlm`, `lm.fit`'s LINPACK routines, `ar.yw`) and the
@@ -75,11 +76,51 @@ The first release for users other than the MDMx project.
   the same files, byte for byte, run times apart).
 * `lifex mortcast` is faithful by default: a_x is MortCast's own (the mean over every year of the
   rates). The MDMx project's choice (the last year) is `--profile mdmx` or `--fix
-  mortcast_ax=last`; `bench/mortcast_parity_all.sh` passes `--profile mdmx`.
+  mortcast_ax=last`; the repository's `bench/mortcast_parity_all.sh` passes `--profile mdmx`.
 * The development commands (`run-job`, `forecast-from-r`, `replay`, `check-prepared`, `prepare`,
   `mcmc`, `geweke`) are listed apart, after `--help`'s public commands. Their names, arguments and
   files are unchanged: on a wpp2019 job and on an R run of it, `run-job` and `forecast-from-r`
   write the same files, byte for byte, as before this release.
+* **`manifest.json` records the values in force** (`docs/formats.md`, section 2.1): all 59
+  `[mcmc_options]` by name (bayesLife's defaults with the settings file's), the e0 file's layout,
+  the prediction's seed and the `mdmx` rule's check year and burn-in. `threads` and `[predict]
+  nr_traj` stay as given (the second's default depends on the chains when predicting; each
+  prediction records the number used). Nothing computed changes: the wpp2019 example writes the
+  same files, byte for byte (run times apart), and a run folder made before reads as before.
+* **`lifex diagnose` exits with status 1 when Raftery-Lewis cannot be computed**, as bayesLife's
+  `e0.diagnose` stops with an error, after writing `convergence.json` (status `error`) and the
+  step; the message gives each chain's draws after the burn-in and thinning, the 600 Raftery-Lewis
+  needs, and what to do. `lifex run` still goes on to the prediction, as bayesLife's automatic run
+  does.
+* **A command's `--fix` takes only the fixes that act there** (`predict`, `gap estimate`, `gap
+  predict`, `diagnose`, `extra`, `mortcast`; `docs/guide.md`, section 9, lists them), and refuses
+  another with a message that says where it acts; `run` and `fit` take every fix, which stays in
+  force for the run's later commands. `lifex extra` takes `--fix extra_from_all_chains`, which
+  before could only be given to `fit` or `run`. Each command's `--help` lists its fixes.
+* `lifex fit` says when per-country bounds are in force: the populations and bounds they change,
+  and the rows it ignores because their population is not in the run.
+* An unknown name in `[mcmc_options]` is refused with a pointer to the 59 names in
+  `docs/formats.md`, section 1.4.
+* The guide: what happens to a trajectory that falls below e0 0, in one place (section 6); what
+  bayesLife issue #8 does to the diagnostics and to bayesLife's convergence rule, and the `mdmx`
+  rule around it (section 7); the settings block with defaults only and an example apart (section
+  5); that the first two ways to install wait for the release (section 2); that `predict` runs on
+  one thread; why the example's present-year quantiles are equal. `docs/formats.md` says which
+  burn-in and thinning `diagnostics.csv` uses and why lambda_k's row is `Inf`, 0 and `NA`. The
+  shipped documents say which files they name are in the repository only, for developers.
+
+### Fixed
+
+* **A run continued in steps now equals a run without a stop, bit for bit.** `lifex continue`
+  read a chain's state back from `chains/<k>/state.json` with serde_json's default parser, which
+  reads about one double in ten one unit in the last place away, so a continued run drifted from
+  an unbroken one in the last bits (found by the independent check: wpp2019, 3 chains, 30,000
+  iterations against 20,000 + 10,000, from iteration 20,010 on). lifex now reads its JSON files
+  exactly (serde_json's `float_roundtrip`); the same case gives identical draws in every chain.
+  Runs without a stop do not change.
+* **An infinite value in `[mcmc_options]`** (a bound such as `"Triangle.prior.up" = [inf, inf,
+  inf, inf]`, which bayesLife allows) was written to `manifest.json` as `null`, so every later
+  command on the run failed to read it; it is now written as `"Inf"`.
 
 ### Parity
 
@@ -89,7 +130,7 @@ runs differ from R's no more than R's runs with another seed differ from each ot
 release and tested against R: the populations of a run with include code 3 and the populations
 the extra step processes; `e0.predict`'s quantiles, means and standard deviations (3,534 values,
 bit-identical); `run.e0.mcmc.extra`'s choice of posterior draws; trajectories that fall below e0
-0 (`fixtures/make_fixtures_negative.R`: 60 streams of bayesLife's generator, and an
+0 (the repository's `fixtures/make_fixtures_negative.R`: 60 streams of bayesLife's generator, and an
 `e0.predict` with 17 NaN years whose 1,050 trajectory values and 399 summaries are bit-identical
 to R's, its male projection stopping at the same population); male e0 that ends more years
 before the present year than projected (`fixtures/make_fixtures_male_imputation.R`: the stop at
