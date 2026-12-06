@@ -116,7 +116,7 @@ edit that no longer applies, so a new bayesLife release shows what to review.
 ## Tests
 
 `R CMD check` runs them (`tests/testthat/`), and CI runs `R CMD check` on Apple Silicon
-(`.github/workflows/lifexR.yml`):
+(`.github/workflows/lifexR.yml`) on a release tag or when started by hand:
 
 * the seven functions have bayesLife's arguments and defaults; five-year runs stop with the
   message; a lifexR run has bayesLife's default sampler in its `meta` and is continued by

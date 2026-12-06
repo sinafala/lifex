@@ -114,12 +114,13 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
 * **What is next, in order:**
   1. The independent check of phase 1 is done (below, "Independent check, 2026-12-05"). The release
      rehearsal's archives (run 47573371575, built from `443ec40`) predate the merges of 5 December; a new
-     rehearsal (push `main` to a branch `release-check/<name>`) would give current archives.
+     rehearsal (since 6 December started by hand: Actions, Release, "Run workflow") would give current
+     archives.
   2. Then, on Sam's word, tag `v0.1.0` and let the workflow make the draft release.
   3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
   4. Phase 4, for Hana (the performance report, the packages, the one-page note).
 * The development library is `~/Library/R/lifexR-dev/4.5` (R 4.5.3; bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019
-  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `cf0a7bb`, the tree of `main` at `6b056ee`, on 5 December); build lifexR with
+  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `main` at `abc4fbf` on 6 December); build lifexR with
   `bash r/lifexR/tools/build-source.sh <out> --binary`. R fixtures: `fixtures/make_fixtures_*.R`, run with
   `R_LIBS` set to that library.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
