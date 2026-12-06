@@ -1,0 +1,5 @@
+files in bayesLife's run: 2559 (2192 text, 955 MB; 367 .rda)
+only in lifexR's run: lifexR.json, predictions/lifexR.json
+only in bayesLife's run: none
+text files identical byte for byte: 2192 of 2192
+.rda objects identical (the folders' paths aside): 367 of 367

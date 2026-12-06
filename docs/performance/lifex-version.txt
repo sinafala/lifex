@@ -1,0 +1,3 @@
+lifex 0.1.0 (commit 00aadf724f0c)
+mirrors bayesLife 5.3-1, bayesTFR 7.4-5, MortCast 2.8-0
+built with rustc 1.100.1 (20ddd0171 2026-11-25) for aarch64-apple-darwin

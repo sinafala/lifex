@@ -1,0 +1,33 @@
+"label","engine","rng","cores","seed","iter","step","seconds","group","minutes","bayesLife.seconds","speedup"
+"bayesLife-1core-s1","bayesLife","lifex",1,1,160000,"male",126.419000000002,"bayesLife",2.11,133.794333333334,1.1
+"bayesLife-1core-s1","bayesLife","lifex",1,1,160000,"mcmc",20602.859,"bayesLife",343.38,20602.859,1
+"bayesLife-1core-s1","bayesLife","lifex",1,1,160000,"predict",676.52,"bayesLife",11.28,725.821333333333,1.1
+"bayesLife-3cores-s2","bayesLife","lifex",3,2,160000,"male",137.33,"bayesLife",2.29,133.794333333334,1
+"bayesLife-3cores-s2","bayesLife","lifex",3,2,160000,"mcmc",7408.086,"bayesLife",123.47,7401.9015,1
+"bayesLife-3cores-s2","bayesLife","lifex",3,2,160000,"predict",750.655,"bayesLife",12.51,725.821333333333,1
+"bayesLife-3cores-s3","bayesLife","lifex",3,3,160000,"male",137.634,"bayesLife",2.29,133.794333333334,1
+"bayesLife-3cores-s3","bayesLife","lifex",3,3,160000,"mcmc",7395.717,"bayesLife",123.26,7401.9015,1
+"bayesLife-3cores-s3","bayesLife","lifex",3,3,160000,"predict",750.289,"bayesLife",12.5,725.821333333333,1
+"lifex-1core-s21","lifex program","lifex",1,21,160000,"diagnose",2.939722208,"lifex program",0.05,NA,NA
+"lifex-1core-s21","lifex program","lifex",1,21,160000,"fit",778.470555292,"lifex program",12.97,20602.859,26.5
+"lifex-1core-s21","lifex program","lifex",1,21,160000,"predict",10.580927708,"lifex program",0.18,859.615666666667,81.2
+"lifex-1core-s21","lifex program","lifex",1,21,160000,"run (all steps)",792.19841003418,"lifex program",13.2,21462.4746666667,27.1
+"lifex-3cores-s22","lifex program","lifex",3,22,160000,"diagnose",2.9612825,"lifex program",0.05,NA,NA
+"lifex-3cores-s22","lifex program","lifex",3,22,160000,"fit",269.25360075,"lifex program",4.49,7401.9015,27.5
+"lifex-3cores-s22","lifex program","lifex",3,22,160000,"predict",10.577879166,"lifex program",0.18,859.615666666667,81.3
+"lifex-3cores-s22","lifex program","lifex",3,22,160000,"run (all steps)",282.879342079163,"lifex program",4.71,8261.51716666667,29.2
+"lifexR-1core-s11","lifex","lifex",1,11,160000,"male",14.5210000000001,"lifexR",0.24,133.794333333334,9.2
+"lifexR-1core-s11","lifex","lifex",1,11,160000,"mcmc",843.661,"lifexR",14.06,20602.859,24.4
+"lifexR-1core-s11","lifex","lifex",1,11,160000,"predict",43.3150000000001,"lifexR",0.72,725.821333333333,16.8
+"lifexR-3cores-s12","lifex","lifex",3,12,160000,"male",14.502,"lifexR",0.24,133.794333333334,9.2
+"lifexR-3cores-s12","lifex","lifex",3,12,160000,"mcmc",388.321,"lifexR",6.47,7401.9015,19.1
+"lifexR-3cores-s12","lifex","lifex",3,12,160000,"predict",43.292,"lifexR",0.72,725.821333333333,16.8
+"lifexR-3cores-s13","lifex","lifex",3,13,160000,"male",14.471,"lifexR",0.24,133.794333333334,9.2
+"lifexR-3cores-s13","lifex","lifex",3,13,160000,"mcmc",387.813,"lifexR",6.46,7401.9015,19.1
+"lifexR-3cores-s13","lifex","lifex",3,13,160000,"predict",43.357,"lifexR",0.72,725.821333333333,16.7
+"lifexR-3cores-s14","lifex","lifex",3,14,160000,"male",14.537,"lifexR",0.24,133.794333333334,9.2
+"lifexR-3cores-s14","lifex","lifex",3,14,160000,"mcmc",387.886,"lifexR",6.46,7401.9015,19.1
+"lifexR-3cores-s14","lifex","lifex",3,14,160000,"predict",43.241,"lifexR",0.72,725.821333333333,16.8
+"lifexR-rngR-1core-s1","lifex","R",1,1,160000,"male",15.2919999999999,"lifexR rng = R",0.25,133.794333333334,8.7
+"lifexR-rngR-1core-s1","lifex","R",1,1,160000,"mcmc",3294.104,"lifexR rng = R",54.9,20602.859,6.3
+"lifexR-rngR-1core-s1","lifex","R",1,1,160000,"predict",52.9479999999999,"lifexR rng = R",0.88,725.821333333333,13.7

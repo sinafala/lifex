@@ -1,5 +1,8 @@
-# Summarises bench/perf_report.sh's runs: writes <out>/timing.csv, <out>/same-seed.txt,
-# <out>/spread.csv and <out>/bias.csv, and prints them.
+# Summarises bench/perf_report.sh's runs (and bench/perf_more_seeds.sh's, if made): writes
+# <out>/timing.csv, <out>/same-seed.txt, <out>/spread.csv and <out>/bias.csv, and prints them.  The
+# timing table leaves out the runs labelled "-extra-" (they ran side by side); the seed-to-seed
+# comparison counts them, a "bayesLife-extra-rngR" run as bayesLife's (lifexR with rng = "R" gives
+# bayesLife's run for the same seed, file for file, as the same-seed comparison shows).
 #   Rscript --vanilla bench/perf_summarise.R <out>
 out <- commandArgs(TRUE)[1]
 runs <- list.files(out, pattern = "^(bayesLife|lifexR|lifex)-")
@@ -9,7 +12,8 @@ group <- function(r) ifelse(grepl("^bayesLife", r), "bayesLife",
                      ifelse(grepl("^lifexR", r), "lifexR", "lifex program")))
 
 # The times, and each against bayesLife's on as many cores
-tm <- do.call(rbind, lapply(runs, function(r) utils::read.csv(file.path(out, r, "time.csv"))))
+timed_runs <- runs[!grepl("-extra-", runs)]
+tm <- do.call(rbind, lapply(timed_runs, function(r) utils::read.csv(file.path(out, r, "time.csv"))))
 tm$group <- group(tm$label)
 tm$minutes <- round(tm$seconds / 60, 2)
 # Each step against bayesLife's: the MCMC on as many cores; the projections (one thread in both) against
