@@ -28,6 +28,51 @@ pub const NAMES: &[&str] = &[
     "mortcast_unreachable",
 ];
 
+/// The commands each fix acts in, besides `run` and `fit` (whose fixes stay in force for the
+/// run's later commands): what each of those commands' `--fix` takes.  MortCast's fixes act in
+/// `lifex mortcast` only, which does not read a run folder.
+pub fn commands(name: &str) -> &'static [&'static str] {
+    match name {
+        "lower_bound" | "stop_negative_e0" => &["predict"],
+        "gap_ref_year" | "gap_min_e0d75" | "gap_eq2_sigma_fallback" => {
+            &["predict", "gap estimate", "gap predict"]
+        }
+        "impute_male_beyond_projection" => &["predict", "gap predict"],
+        "extra_from_all_chains" => &["extra"],
+        "raftery_skip_constant" => &["diagnose"],
+        "mortcast_ax" | "mortcast_unreachable" => &["mortcast"],
+        _ => &[],
+    }
+}
+
+/// Checks the `--fix` arguments given to `command` (`predict`, `gap estimate`, `gap predict`,
+/// `extra`, `diagnose` or `mortcast`): a fix that does nothing there is an error that says where
+/// it acts, rather than a setting silently ignored.
+pub fn check_for(command: &str, args: &[String]) -> Result<(), FixError> {
+    for a in args {
+        let name = a.split_once('=').map_or(a.as_str(), |(n, _)| n).trim();
+        if !NAMES.contains(&name) {
+            return Err(FixError::Unknown(name.to_string()));
+        }
+        let acts = commands(name);
+        if !acts.contains(&command) {
+            let list: Vec<String> = acts.iter().map(|c| format!("`lifex {c}`")).collect();
+            let fit = if acts == ["mortcast"] {
+                ""
+            } else {
+                ", or to `lifex fit` or `lifex run`, where it stays in force for the run's later \
+                 commands"
+            };
+            return Err(FixError::NotHere {
+                name: name.to_string(),
+                command: command.to_string(),
+                acts: format!("{}{fit}", list.join(", ")),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// The year of the gap model's covariate (bayesLife issue #10).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -124,6 +169,12 @@ pub enum FixError {
     Value { name: String, msg: String },
     #[error("unknown profile '{0}' (lifex's only profile is mdmx)")]
     Profile(String),
+    #[error("the fix {name} does nothing in `lifex {command}`; give it to {acts}")]
+    NotHere {
+        name: String,
+        command: String,
+        acts: String,
+    },
 }
 
 impl Fixes {
@@ -516,6 +567,39 @@ mod tests {
             years: vec![1953, 1954],
             values: vec![vec![60.0, 61.0]],
         }
+    }
+
+    #[test]
+    fn each_command_takes_the_fixes_that_act_there() {
+        // every fix acts in some command
+        for n in NAMES {
+            assert!(!commands(n).is_empty(), "{n}");
+        }
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        check_for("predict", &args(&["lower_bound=0:5", "gap_ref_year=1960"])).unwrap();
+        check_for("gap predict", &args(&["impute_male_beyond_projection"])).unwrap();
+        check_for("extra", &args(&["extra_from_all_chains"])).unwrap();
+        check_for("diagnose", &args(&["raftery_skip_constant"])).unwrap();
+        check_for("mortcast", &args(&["mortcast_ax=last"])).unwrap();
+        let e = check_for("diagnose", &args(&["lower_bound"])).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "the fix lower_bound does nothing in `lifex diagnose`; give it to `lifex predict`, or \
+             to `lifex fit` or `lifex run`, where it stays in force for the run's later commands"
+        );
+        let e = check_for("predict", &args(&["mortcast_ax"])).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "the fix mortcast_ax does nothing in `lifex predict`; give it to `lifex mortcast`"
+        );
+        assert!(matches!(
+            check_for("gap estimate", &args(&["impute_male_beyond_projection"])),
+            Err(FixError::NotHere { .. })
+        ));
+        assert!(matches!(
+            check_for("extra", &args(&["lower_bnd"])),
+            Err(FixError::Unknown(_))
+        ));
     }
 
     #[test]

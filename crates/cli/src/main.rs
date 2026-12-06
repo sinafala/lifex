@@ -37,12 +37,49 @@ struct Cli {
     cmd: Cmd,
 }
 
-/// The fixes a command on an existing run takes.
+/// `predict`'s fixes.
 #[derive(Args, Clone, Default)]
-struct FixArgs {
-    /// A fix, NAME[=VALUE]; repeatable (lower_bound, stop_negative_e0, gap_ref_year,
-    /// gap_min_e0d75, gap_eq2_sigma_fallback, impute_male_beyond_projection,
-    /// extra_from_all_chains, raftery_skip_constant).  The run's own fixes are in force already.
+struct PredictFix {
+    /// A fix for this prediction, NAME[=VALUE]; repeatable: lower_bound, stop_negative_e0,
+    /// gap_ref_year, gap_min_e0d75, gap_eq2_sigma_fallback, impute_male_beyond_projection.  The
+    /// fixes given to fit or run are in force already (docs/guide.md, section 9).
+    #[arg(long = "fix", value_name = "NAME[=VALUE]")]
+    fixes: Vec<String>,
+}
+
+/// `gap estimate`'s fixes.
+#[derive(Args, Clone, Default)]
+struct GapEstimateFix {
+    /// A fix for this step, NAME[=VALUE]; repeatable: gap_ref_year, gap_min_e0d75,
+    /// gap_eq2_sigma_fallback.  The fixes given to fit or run are in force already.
+    #[arg(long = "fix", value_name = "NAME[=VALUE]")]
+    fixes: Vec<String>,
+}
+
+/// `gap predict`'s fixes.
+#[derive(Args, Clone, Default)]
+struct GapPredictFix {
+    /// A fix for this step, NAME[=VALUE]; repeatable: gap_ref_year, gap_min_e0d75,
+    /// gap_eq2_sigma_fallback (when gap.csv must be estimated first),
+    /// impute_male_beyond_projection.  The fixes given to fit or run are in force already.
+    #[arg(long = "fix", value_name = "NAME[=VALUE]")]
+    fixes: Vec<String>,
+}
+
+/// `diagnose`'s fixes.
+#[derive(Args, Clone, Default)]
+struct DiagnoseFix {
+    /// A fix for this diagnosis: raftery_skip_constant.  The fixes given to fit or run are in
+    /// force already.
+    #[arg(long = "fix", value_name = "NAME[=VALUE]")]
+    fixes: Vec<String>,
+}
+
+/// `extra`'s fixes.
+#[derive(Args, Clone, Default)]
+struct ExtraFix {
+    /// A fix for this step: extra_from_all_chains.  The fixes given to fit or run are in force
+    /// already.
     #[arg(long = "fix", value_name = "NAME[=VALUE]")]
     fixes: Vec<String>,
 }
@@ -65,7 +102,9 @@ struct RunArgs {
     /// A set of fixes (mdmx: the set MDMx uses; see docs/fidelity.md).
     #[arg(long)]
     profile: Option<String>,
-    /// A fix, NAME[=VALUE]; repeatable (see docs/fidelity.md).
+    /// A fix, NAME[=VALUE]; repeatable: any of lifex's fixes, in force for this command and the
+    /// run's later ones (docs/guide.md, section 9; mortcast_ax and mortcast_unreachable act in
+    /// `lifex mortcast` only).
     #[arg(long = "fix", value_name = "NAME[=VALUE]")]
     fixes: Vec<String>,
 }
@@ -107,7 +146,7 @@ enum GapCmd {
         #[arg(long)]
         run: PathBuf,
         #[command(flatten)]
-        fix: FixArgs,
+        fix: GapEstimateFix,
     },
     /// e0.jmale.predict: male e0 from the stored female trajectories (predict --trajectories).
     Predict {
@@ -118,7 +157,7 @@ enum GapCmd {
         #[arg(long)]
         seed: Option<u64>,
         #[command(flatten)]
-        fix: FixArgs,
+        fix: GapPredictFix,
     },
 }
 
@@ -170,6 +209,8 @@ enum Cmd {
         /// Threads (the results do not depend on them).
         #[arg(long)]
         threads: Option<usize>,
+        #[command(flatten)]
+        fix: ExtraFix,
     },
     /// e0.predict: female e0 trajectories and, with male data, male e0 through the gap model.
     Predict {
@@ -199,7 +240,7 @@ enum Cmd {
         #[arg(long)]
         replace: bool,
         #[command(flatten)]
-        fix: FixArgs,
+        fix: PredictFix,
     },
     /// The gap model on its own: estimate, or predict male e0 from stored female trajectories.
     #[command(subcommand)]
@@ -216,7 +257,7 @@ enum Cmd {
         #[arg(long)]
         burnin: Option<u64>,
         #[command(flatten)]
-        fix: FixArgs,
+        fix: DiagnoseFix,
     },
     /// MortCast 2.8-0's schedules for a work folder (rates.csv, e0.csv -> mx.csv).
     Mortcast(mortcast_cmd::MortcastArgs),
@@ -465,6 +506,7 @@ fn run(cli: Cli) -> Res<ExitCode> {
             country_overwrites,
             seed,
             threads,
+            fix,
         } => {
             if thin == 0 {
                 return Err("--thin must be at least 1".into());
@@ -478,7 +520,7 @@ fn run(cli: Cli) -> Res<ExitCode> {
                 country_overwrites,
                 seed,
             };
-            extra_cmd::extra(&run, &cfg, threads)?;
+            extra_cmd::extra_with_fixes(&run, &cfg, threads, &fix.fixes)?;
         }
         Cmd::Predict {
             run,

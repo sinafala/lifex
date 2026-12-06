@@ -96,19 +96,19 @@ impl StepTimer {
 /// Creates a run folder from settings: copies the inputs, writes the manifest, the populations
 /// and the prepared data.  Returns the folder, its manifest and its data.
 pub fn create_run(
-    mut settings: Settings,
+    settings: Settings,
     out: &Path,
     replace: bool,
     toml: Option<&Path>,
 ) -> Res<(RunDir, Manifest, RunData)> {
-    if settings.mcmc.seed.is_none() {
-        settings.mcmc.seed = Some(fresh_seed());
-    }
+    let seed = settings.mcmc.seed.unwrap_or_else(fresh_seed);
     // read and prepare everything before the folder is made, so that a bad input leaves nothing
     // behind
+    let (female_raw, format) = crate::input::read_e0(&settings.data.female, settings.data.format)?;
+    crate::input::check_include_codes(&female_raw, &settings.data.female)?;
+    // the manifest records the values in force
+    let settings = settings.with_defaults(seed, format)?;
     let d = &settings.data;
-    let (female_raw, _) = crate::input::read_e0(&d.female, d.format)?;
-    crate::input::check_include_codes(&female_raw, &d.female)?;
     rundata::check_inputs(&settings)?;
     let run = RunDir::create(out, replace)?;
     let mut inputs = BTreeMap::new();
@@ -319,6 +319,13 @@ pub fn fit(settings: Settings, out: &Path, replace: bool, toml: Option<&Path>) -
             data.hiv
         ));
     }
+    if let Some(f) = &s.data.country_overwrites {
+        step.note(bounds_note(
+            f,
+            &data.opts.country_overwrites,
+            &data.main.codes,
+        ));
+    }
     let model = Model::new(&data.main, &data.opts);
     let nthreads = threads(s.mcmc.threads, nc);
     let pool = pool(nthreads)?;
@@ -388,6 +395,65 @@ pub fn fit(settings: Settings, out: &Path, replace: bool, toml: Option<&Path>) -
     m.steps.push(step.finish());
     run.save(&m)?;
     Ok(run.path.clone())
+}
+
+/// The line `fit` prints when per-country bounds (`country_overwrites`) are in force: which
+/// populations of the run they change and which bounds, and how many rows are ignored because
+/// their population is not in the run (as bayesLife ignores them).
+fn bounds_note(
+    file: &Path,
+    rows: &[lifex_core::options::CountryOverwrite],
+    codes: &[i64],
+) -> String {
+    use lifex_core::options::{CountryBounds, Side};
+    let mut set: Vec<i64> = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    let mut ignored = 0;
+    for r in rows {
+        if !codes.contains(&r.code) {
+            ignored += 1;
+            continue;
+        }
+        let mut any = false;
+        for par in 0..6 {
+            for (side, v) in [(Side::Low, r.low[par]), (Side::Up, r.up[par])] {
+                if v.is_some() {
+                    any = true;
+                    let n = CountryBounds::r_name(par, side);
+                    if !names.contains(&n) {
+                        names.push(n);
+                    }
+                }
+            }
+        }
+        if any && !set.contains(&r.code) {
+            set.push(r.code);
+        }
+    }
+    let mut note = format!(
+        "per-country bounds (country_overwrites, {}): {} {} of the run ({:?}), bounds {}",
+        file.file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+        set.len(),
+        if set.len() == 1 {
+            "population"
+        } else {
+            "populations"
+        },
+        set,
+        if names.is_empty() {
+            "none".to_string()
+        } else {
+            names.join(", ")
+        }
+    );
+    if ignored > 0 {
+        note += &format!(
+            "; {ignored} {} of populations not in the run ignored, as in bayesLife",
+            if ignored == 1 { "row" } else { "rows" }
+        );
+    }
+    note
 }
 
 fn write_auto_rows(run: &RunDir, rows: &[String], append: bool) -> Res<()> {

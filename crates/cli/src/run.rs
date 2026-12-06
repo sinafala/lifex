@@ -12,8 +12,12 @@ type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// `lifex diagnose`: e0.diagnose on the run's chains (every population, as bayesLife's
 /// `get.countries.index` gives them), written to `diagnostics.csv` and `convergence.json`.
-/// Returns whether the verdict is green.
+/// Returns whether the verdict is green.  When Raftery-Lewis cannot be computed, the files and
+/// the step are written (`convergence.json` with status `error`) and an error is returned, as
+/// bayesLife's `e0.diagnose` stops with one: `lifex diagnose` then exits with status 1, while
+/// `lifex run` goes on, as bayesLife's automatic run does.
 pub fn diagnose(dir: &Path, thin: Option<u64>, burnin: Option<u64>, fixes: &[String]) -> Res<bool> {
+    crate::fixes::check_for("diagnose", fixes)?;
     let mut step = StepTimer::start("diagnose");
     let (run, mut m) = RunDir::open(dir)?;
     if m.chains.is_empty() {
@@ -60,10 +64,47 @@ pub fn diagnose(dir: &Path, thin: Option<u64>, burnin: Option<u64>, fixes: &[Str
     step.detail("fixes", fx.describe());
     m.steps.push(step.finish());
     run.save(&m)?;
-    if let Err(e) = rl
-        && e.mdmx_note().is_none()
-    {
-        return Err(format!("e0.diagnose: {e}").into());
+    if let Err(e) = rl {
+        use lifex_core::raftery::DiagnoseError;
+        let opts = lifex_core::raftery::RafteryOptions::default();
+        let why = match lifex_core::raftery::draws_available(&refs, burnin, thin, &opts) {
+            _ if matches!(
+                e,
+                DiagnoseError::NoIterations | DiagnoseError::BurninTooLarge
+            ) =>
+            {
+                format!(
+                    " The chains have run {} iterations: give a smaller --burnin, or run them \
+                     longer with `lifex continue`.",
+                    m.chains[0].iter
+                )
+            }
+            Some((n, nmin)) if n.iter().any(|&k| (k as i64) < nmin as i64) => {
+                let n: Vec<String> = n.iter().map(usize::to_string).collect();
+                format!(
+                    " Each chain has {} draws after the burn-in ({burnin} iterations) and the \
+                     thinning ({thin}), and Raftery-Lewis needs at least {nmin} per chain: lower \
+                     --thin or --burnin, or run the chains longer with `lifex continue` (with \
+                     bayesLife's thin 225 and burn-in 10,000, some 145,000 iterations per chain).",
+                    n.join(", ")
+                )
+            }
+            Some(_)
+                if matches!(
+                    e,
+                    DiagnoseError::Problem | DiagnoseError::DifferentVariables
+                ) =>
+            {
+                " A parameter is constant within a chain, or a population has a single parameter \
+                 that is not (bayesTFR issue #15): the fix raftery_skip_constant drops the \
+                 constant parameters and lists them."
+                    .to_string()
+            }
+            _ => String::new(),
+        };
+        let e = e.to_string();
+        let stop = if e.ends_with('.') { "" } else { "." };
+        return Err(format!("e0.diagnose: {e}{stop}{why} See docs/guide.md, section 13.").into());
     }
     Ok(green)
 }

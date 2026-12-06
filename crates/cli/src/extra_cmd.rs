@@ -51,8 +51,24 @@ pub fn posterior_index(total: usize, thin: u64, mcthin: u64) -> Result<Vec<usize
 /// `lifex extra`.  `cfg` gives the file (default: the run's female file), the codes asked for
 /// (checked to be in it), the burn-in and thinning, the overwrites and the seed.
 pub fn extra(dir: &Path, cfg: &ExtraConfig, threads_arg: Option<usize>) -> Res<()> {
+    extra_with_fixes(dir, cfg, threads_arg, &[])
+}
+
+/// `lifex extra` with fixes for this step (`extra_from_all_chains`; the run's own fixes are in
+/// force already).
+pub fn extra_with_fixes(
+    dir: &Path,
+    cfg: &ExtraConfig,
+    threads_arg: Option<usize>,
+    fixes_args: &[String],
+) -> Res<()> {
+    crate::fixes::check_for("extra", fixes_args)?;
     let mut step = StepTimer::start("extra");
     let (run, mut m) = RunDir::open(dir)?;
+    let mut fixes = m.settings.fixes.clone();
+    for f in fixes_args {
+        fixes.set_arg(f)?;
+    }
     if m.chains.is_empty() {
         return Err("the run has no chains (did `lifex fit` finish?)".into());
     }
@@ -151,7 +167,7 @@ pub fn extra(dir: &Path, cfg: &ExtraConfig, threads_arg: Option<usize>) -> Res<(
         .iter()
         .flat_map(|d| d.world[tb.min(d.len())..].iter().map(World::from_array))
         .collect();
-    let all = m.settings.fixes.extra_from_all_chains;
+    let all = fixes.extra_from_all_chains;
     let mut post = posterior_index(if all { after.len() } else { total }, cfg.thin, mcthin)?;
     if post.len() == 1 {
         // R's sample(x, n, replace = TRUE) with a single number x samples from 1:x
@@ -239,7 +255,7 @@ pub fn extra(dir: &Path, cfg: &ExtraConfig, threads_arg: Option<usize>) -> Res<(
     step.detail("seed", seed);
     step.detail("burnin", cfg.burnin);
     step.detail("thin", cfg.thin);
-    step.detail("fixes", m.settings.fixes.describe());
+    step.detail("fixes", fixes.describe());
     m.extra_steps.push(rec);
     let data_after = rundata::load(&run, &m)?;
     let female_raw = input::read_e0(&run.input(&m, "female")?, m.settings.data.format)?.0;
