@@ -23,8 +23,9 @@
 use crate::config::Settings;
 use crate::version::BuildInfo;
 use lifex_core::dl::DlPars;
-use lifex_core::mcmc::{COUNTRY_NAMES, ChainRunner, Draws, State, WORLD_NAMES, World};
-use lifex_core::rng::Stream;
+use lifex_core::mcmc::{
+    COUNTRY_NAMES, ChainRunner, Draws, PositionsError, State, StreamPositions, WORLD_NAMES, World,
+};
 use lifex_core::samplers::Events;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -445,6 +446,7 @@ pub fn events_from(a: &[u64; 5]) -> Events {
 
 /// Saves a chain's state.
 pub fn save_state(dir: &Path, r: &ChainRunner, codes: &[i64]) -> Res<()> {
+    let (rng_world, rng_countries) = r.positions().to_decimal();
     let s = ChainState {
         iter: r.iter,
         thin: r.thin,
@@ -452,13 +454,8 @@ pub fn save_state(dir: &Path, r: &ChainRunner, codes: &[i64]) -> Res<()> {
         world: r.state.world.to_array(),
         countries: r.state.countries.clone(),
         country_codes: codes.to_vec(),
-        rng_world: r.rng.world.get_word_pos().to_string(),
-        rng_countries: r
-            .rng
-            .countries
-            .iter()
-            .map(|s| s.get_word_pos().to_string())
-            .collect(),
+        rng_world,
+        rng_countries,
         events: events_array(&r.events),
     };
     write_state(dir, &s)
@@ -493,25 +490,19 @@ pub fn restore_runner(
         world: World::from_array(&s.world),
         countries: s.countries.clone(),
     };
-    let mut r = ChainRunner::new(model, state, s.thin, seed, chain, cfg);
-    let pos =
-        |t: &str| -> Res<u128> { Ok(t.parse::<u128>().map_err(|e| format!("state.json: {e}"))?) };
-    set_pos(&mut r.rng.world, pos(&s.rng_world)?);
-    if s.rng_countries.len() != r.rng.countries.len() {
-        return Err("state.json: the number of populations differs from the run's".into());
-    }
-    for (st, t) in r.rng.countries.iter_mut().zip(&s.rng_countries) {
-        set_pos(st, pos(t)?);
-    }
+    let positions = StreamPositions::from_decimal(&s.rng_world, &s.rng_countries)
+        .map_err(|e| format!("state.json: {e}"))?;
+    let mut r = ChainRunner::resume_at(model, state, s.iter, s.thin, seed, chain, cfg, &positions)
+        .map_err(|e| match e {
+            PositionsError::Countries { .. } => {
+                "state.json: the number of populations differs from the run's".to_string()
+            }
+            e => format!("state.json: {e}"),
+        })?;
     r.draws = draws;
-    r.iter = s.iter;
     r.events = events_from(&s.events);
     r.seconds = s.seconds;
     Ok(r)
-}
-
-fn set_pos(s: &mut Stream, pos: u128) {
-    s.set_word_pos(pos);
 }
 
 #[cfg(test)]

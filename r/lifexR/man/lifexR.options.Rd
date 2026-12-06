@@ -19,7 +19,9 @@ lifexR.options(...)
     session.}
   \item{\code{rng}}{\code{"lifex"} (the default): lifex's own random streams, seeded from R's
     generator at the start of each chain and each prediction, so that \code{set.seed()} or a
-    \code{seed} argument makes a run repeatable, whatever the number of threads.  \code{"R"}:
+    \code{seed} argument makes a run repeatable, whatever the number of threads; a continued chain
+    goes on with its streams where they stood, so a run continued in steps is one run without a
+    stop (see \code{\link{continue.e0.mcmc}}).  \code{"R"}:
     R's own generator in \pkg{bayesLife}'s order, so that a sequential run gives
     \pkg{bayesLife}'s results for the same seed (shown on Apple Silicon; the arithmetic of R on
     other systems may differ); the exact kernel and one thread, so slower, and only with

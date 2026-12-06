@@ -184,6 +184,46 @@ lifexR.options <- function(...) {
     invisible()
 }
 
+# Where each chain's lifex streams stand (rng = "lifex"): lifexR's file beside bayesLife's, which
+# bayesLife does not read.  A chain that lifexR stops keeps there its streams' positions after its
+# last stored iteration, with its seed, iteration, world parameters and country codes.
+.lx_streams_file <- function(meta) file.path(meta$output.dir, "lifexR-streams.json")
+
+# The random source of a chain that starts at `start.iter`: with rng = "lifex", a chain that
+# lifexR stopped goes on with its streams where they stood, so that a run continued in steps
+# makes the draws of one run without a stop.  Without a state that matches the chain (a run that
+# bayesLife made or advanced, an older lifexR, a step with rng = "R", an interrupted call), new
+# streams seeded from R's generator, as for a new chain, without a message (bayesLife prints none
+# there); lifexR.json records which (`streams`, and `streams.why` when a state did not match).
+.lx_chain_rng <- function(cfg, meta, mcmc, start.iter, world, codes) {
+    why <- NULL
+    if (cfg$rng == "lifex" && start.iter > 2) {
+        found <- tryCatch(lx_streams_find(.lx_streams_file(meta), as.numeric(mcmc$id),
+                                          start.iter - 1, codes, world),
+                          error = function(e) list(why = conditionMessage(e)))
+        if (is.null(found$why))
+            return(list(rng = list(mode = "lifex", seed = found$seed),
+                        positions = found$positions, continued = TRUE,
+                        record = list(streams = "continued")))
+        why <- found$why
+    }
+    rng <- .lx_rng_session(cfg)
+    list(rng = rng, positions = NULL, continued = FALSE,
+         record = if (rng$mode == "lifex") c(list(streams = "new"),
+                                             if (!is.null(why)) list(streams.why = why)))
+}
+
+# Keeps where a chain's lifex streams stand after its last iteration (rng = "lifex"), once
+# bayesLife has stored that iteration's draw.  If the file cannot be written, the chain's next
+# continuation starts new streams.
+.lx_streams_save <- function(chain, meta, id, codes) {
+    tryCatch(lx_streams_save(chain, .lx_streams_file(meta), as.numeric(id), codes),
+             error = function(e) warning("lifexR: lifexR-streams.json not written (a ",
+                                         "continuation will start new streams): ",
+                                         conditionMessage(e), call. = FALSE))
+    invisible()
+}
+
 # ------------------------------------------------------------------------------------------
 # bayesLife's objects to lifex's inputs
 

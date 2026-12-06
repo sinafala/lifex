@@ -31,8 +31,10 @@ three loops where the time goes:
 A run made with lifexR is therefore a \pkg{bayesLife} run in every respect but who did the
 arithmetic: the same files, folders and objects, written by \pkg{bayesLife}'s code, so that
 \pkg{bayesLife}'s readers, plots, maps and tables work on it, and \pkg{bayesLife} alone can read and
-continue it.  The one extra file is \file{lifexR.json}, lifexR's record of what it ran (the engine,
-the random numbers, threads, fixes, versions and times).
+continue it.  lifexR adds two files of its own, which \pkg{bayesLife} does not read:
+\file{lifexR.json}, lifexR's record of what it ran (the engine, the random numbers, threads, fixes,
+versions and times), and, with lifex's random streams, \file{lifexR-streams.json}, where each
+chain's streams stand.
 
 \strong{The annual model only.}  \code{annual = FALSE}, \pkg{bayesLife}'s default (the five-year
 model), stops with a message; so do the other six functions on a five-year simulation.  Call
@@ -41,7 +43,9 @@ model), stops with a message; so do the other six functions on a five-year simul
 
 \strong{Random numbers.}  By default lifex draws from its own streams, seeded from R's generator,
 so \code{set.seed()} or a \code{seed} argument makes a run repeatable; the results differ from
-\pkg{bayesLife}'s as one \pkg{bayesLife} run differs from another with another seed.
+\pkg{bayesLife}'s as one \pkg{bayesLife} run differs from another with another seed.  A run
+continued in steps with \code{\link{continue.e0.mcmc}} stores the draws of one run without a stop:
+each chain goes on with its streams where they stood (\file{lifexR-streams.json}).
 \code{lifexR.options(rng = "R")} uses R's own generator in \pkg{bayesLife}'s order, so that a
 sequential run gives \pkg{bayesLife}'s results for the same seed (shown on Apple Silicon only).
 

@@ -218,6 +218,78 @@ impl ChainRng {
                 .collect(),
         }
     }
+
+    /// Where each stream stands.
+    pub fn positions(&self) -> StreamPositions {
+        StreamPositions {
+            world: self.world.get_word_pos(),
+            countries: self.countries.iter().map(|s| s.get_word_pos()).collect(),
+        }
+    }
+
+    /// Puts each stream where `p` says, so that it goes on with the very draws it would have
+    /// made next.  The streams must be the same chain's, from the same seed.
+    pub fn set_positions(&mut self, p: &StreamPositions) -> Result<(), PositionsError> {
+        if p.countries.len() != self.countries.len() {
+            return Err(PositionsError::Countries {
+                positions: p.countries.len(),
+                streams: self.countries.len(),
+            });
+        }
+        self.world.set_word_pos(p.world);
+        for (s, &w) in self.countries.iter_mut().zip(&p.countries) {
+            s.set_word_pos(w);
+        }
+        Ok(())
+    }
+}
+
+/// Where a chain's random streams stand: the ChaCha20 word position of the world stream and of
+/// each country's.  With the run's seed and the chain's index they give the streams back
+/// exactly, so a chain stopped and resumed draws what it would have drawn without the stop
+/// (`lifex continue`, and lifexR's `continue.e0.mcmc` with lifex's streams).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StreamPositions {
+    pub world: u128,
+    pub countries: Vec<u128>,
+}
+
+impl StreamPositions {
+    /// Each position as a decimal string, the world's and the countries': exact, where a JSON
+    /// number (a double) could not hold 128 bits.
+    pub fn to_decimal(&self) -> (String, Vec<String>) {
+        (
+            self.world.to_string(),
+            self.countries.iter().map(u128::to_string).collect(),
+        )
+    }
+
+    /// The positions from their decimal strings ([`StreamPositions::to_decimal`]).
+    pub fn from_decimal<S: AsRef<str>>(
+        world: &str,
+        countries: &[S],
+    ) -> Result<Self, PositionsError> {
+        let one = |t: &str| {
+            t.parse::<u128>()
+                .map_err(|_| PositionsError::NotAPosition(t.to_string()))
+        };
+        Ok(StreamPositions {
+            world: one(world)?,
+            countries: countries
+                .iter()
+                .map(|t| one(t.as_ref()))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+/// Stream positions that cannot be used.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum PositionsError {
+    #[error("'{0}' is not a stream position (a whole number from 0 to 2^128 - 1)")]
+    NotAPosition(String),
+    #[error("{positions} country stream positions for {streams} countries")]
+    Countries { positions: usize, streams: usize },
 }
 
 /// Scales a Delta vector into the sum limits if it lies outside them (`scale.Triangle`).
@@ -869,6 +941,30 @@ impl ChainRunner {
         }
     }
 
+    /// As [`ChainRunner::resume`], with the chain's streams where `positions` says (where they
+    /// stood after iteration `iter`, from [`ChainRunner::positions`]): the chain then goes on
+    /// with the draws it would have made without the stop.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resume_at(
+        model: &Model,
+        state: State,
+        iter: u64,
+        thin: u64,
+        seed: u64,
+        chain: usize,
+        cfg: SweepConfig,
+        positions: &StreamPositions,
+    ) -> Result<Self, PositionsError> {
+        let mut r = ChainRunner::resume(model, state, iter, thin, seed, chain, cfg);
+        r.rng.set_positions(positions)?;
+        Ok(r)
+    }
+
+    /// Where the chain's random streams stand.
+    pub fn positions(&self) -> StreamPositions {
+        self.rng.positions()
+    }
+
     /// The iterations up to `end`, storing a draw where bayesLife's `store.sample.to.disk` does:
     /// at every multiple of `thin` and at `last`, the chain's final iteration.  Unlike
     /// [`ChainRunner::advance`], a call may end between stored draws, so a chain can be run in
@@ -1054,4 +1150,75 @@ pub mod conditionals {
 /// bayesLife's truncated-normal density, exposed for tests.
 pub fn truncated_normal_density(x: f64, mean: f64, sd: f64, low: f64, high: f64) -> f64 {
     dnorm_trunc(x, mean, sd, low, high)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::Rng;
+
+    #[test]
+    fn stream_positions_round_trip_through_their_decimal_form() {
+        let p = StreamPositions {
+            world: u128::MAX,
+            countries: vec![0, 1, 1 << 64, (1 << 100) + 7, u128::MAX - 1],
+        };
+        let (w, c) = p.to_decimal();
+        assert_eq!(w, "340282366920938463463374607431768211455");
+        assert_eq!(StreamPositions::from_decimal(&w, &c), Ok(p));
+        // not positions: negative, fractional, empty, text, beyond 128 bits
+        for bad in [
+            "-1",
+            "1.5",
+            "",
+            "a12",
+            "340282366920938463463374607431768211456",
+        ] {
+            assert_eq!(
+                StreamPositions::from_decimal(bad, &["0"]),
+                Err(PositionsError::NotAPosition(bad.to_string()))
+            );
+            assert!(StreamPositions::from_decimal("0", &["1", bad]).is_err());
+        }
+    }
+
+    #[test]
+    fn streams_set_to_their_positions_draw_what_they_would_have_drawn() {
+        let mut a = ChainRng::new(42, 2, 3);
+        // the streams some way in, at positions that are not block boundaries
+        let _: u64 = a.world.random();
+        let _: u32 = a.world.random();
+        for (i, s) in a.countries.iter_mut().enumerate() {
+            for _ in 0..(5 + 17 * i) {
+                let _: u32 = s.random();
+            }
+        }
+        let p = a.positions();
+        let mut b = ChainRng::new(42, 2, 3);
+        b.set_positions(&p).unwrap();
+        assert_eq!(b.positions(), p);
+        let next = |r: &mut ChainRng| -> Vec<u64> {
+            let mut v: Vec<u64> = (0..40).map(|_| r.world.random()).collect();
+            for s in &mut r.countries {
+                v.extend((0..40).map(|_| s.random::<u64>()));
+            }
+            v
+        };
+        let want = next(&mut a);
+        assert_eq!(next(&mut b), want);
+        // the streams of a fresh chain do not
+        let mut c = ChainRng::new(42, 2, 3);
+        assert_ne!(next(&mut c), want);
+        // positions for another number of countries are refused, and change nothing
+        let mut d = ChainRng::new(42, 2, 4);
+        let before = d.positions();
+        assert_eq!(
+            d.set_positions(&p),
+            Err(PositionsError::Countries {
+                positions: 3,
+                streams: 4
+            })
+        );
+        assert_eq!(d.positions(), before);
+    }
 }

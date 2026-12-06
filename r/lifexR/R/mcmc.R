@@ -149,11 +149,17 @@ lifexR.e0.mcmc.sampling <- function(mcmc, thin = 1, start.iter = 2, verbose = FA
     inp <- .lx_model_inputs(meta, seq_len(C))
     world <- c(mcmc$Triangle, mcmc$k, mcmc$z, mcmc$lambda, mcmc$lambda.k, mcmc$lambda.z, mcmc$omega)
     countries <- rbind(matrix(mcmc$Triangle.c, nrow = 4), mcmc$k.c, mcmc$z.c)
-    rng <- .lx_rng_session(cfg)
+    codes <- meta$regions$country_code[seq_len(C)]
+    streams <- .lx_chain_rng(cfg, meta, mcmc, start.iter, world, codes)
+    rng <- streams$rng
+    # R's generator as each draw stores it: lifex's streams do not use it, so a chain that goes on
+    # with its streams keeps the one stored with them (where R's generator stood when they were
+    # seeded), as one run without a stop does
+    kept.rng.state <- if (streams$continued) mcmc$rng.state
     chain <- lx_chain_new(inp$e0, inp$dct, inp$loess, inp$n, inp$low, inp$up, inp$opt.names,
                           inp$opt.values, world, countries, start.iter - 1, thin, niter,
                           rng$mode, rng$seed, .lx_rng_in(rng), cfg$threads, cfg$kernel,
-                          as.numeric(mcmc$id))
+                          as.numeric(mcmc$id), streams$positions)
     # as bayesLife: the chain in an environment, so that storing a draw does not copy it
     mcenv <- as.environment(mcmc)
     chunk <- .lx_buffer_size(meta)
@@ -183,7 +189,9 @@ lifexR.e0.mcmc.sampling <- function(mcmc, thin = 1, start.iter = 2, verbose = FA
             mcenv$z.c <- cs[6, , d]
             # bayesLife's store.sample.to.disk: the iteration, R's generator, one more draw
             mcenv$finished.iter <- it
-            mcenv$rng.state <- if (is.null(seeds)) .Random.seed else seeds[, d]
+            mcenv$rng.state <- if (!is.null(seeds)) seeds[, d]
+                               else if (!is.null(kept.rng.state)) kept.rng.state
+                               else .Random.seed
             mcenv$length <- mcenv$length + 1
             bayesLife:::store.e0.mcmc(mcenv, append = TRUE, flush.buffer = (it + 1 > niter),
                                       verbose = verbose)
@@ -196,9 +204,12 @@ lifexR.e0.mcmc.sampling <- function(mcmc, thin = 1, start.iter = 2, verbose = FA
         events <- res$events
         iter <- end
     }
-    cfg$stats$chains <- c(cfg$stats$chains, list(list(
+    # after bayesLife has stored the last draw (and the chain): a call stopped before this leaves
+    # the state of an earlier iteration, which no longer matches the chain and is not used
+    if (rng$mode == "lifex") .lx_streams_save(chain, meta, mcmc$id, codes)
+    cfg$stats$chains <- c(cfg$stats$chains, list(c(list(
         chain = mcmc$id, from = start.iter, to = niter, lifex.seconds = lifex.seconds,
-        seconds = proc.time()[["elapsed"]] - t0)))
+        seconds = proc.time()[["elapsed"]] - t0), streams$record)))
     resmc <- as.list(mcenv)
     class(resmc) <- class(mcmc)
     resmc

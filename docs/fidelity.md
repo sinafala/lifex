@@ -31,6 +31,7 @@ BLAS), where R's C code fuses multiply-adds; lifex fuses them in the same places
 | MortCast's `lileecarter.estimate`, `mortcast`, life tables | exact | tests; 33 million rates of MDMx's runs |
 | MDMx's final forecast from R's chains (`forecast-from-r`) | to R's 15 digits | all of MDMx's 65 distinct runs |
 | A run continued in steps (`lifex continue`) against one run without a stop | identical, bit for bit (lifex's own streams) | the repository's tests (120 iterations against 60 + 60 on wpp2019); 30,000 against 20,000 + 10,000 on wpp2019, 3 chains, every stored draw |
+| A lifexR run continued in steps (`continue.e0.mcmc`, lifex's streams) against one run without a stop | identical: every trace file byte for byte, the chains, the meta and the streams' file | lifexR's `test-continuation.R` on wpp2019, 2 chains: 30 iterations against 12 + 9 + 9 (two R sessions, 1 and 3 threads) and against 12 + 18 chain by chain (`chain.ids`); lifex-core's `a_chain_resumed_at_its_stream_positions_is_one_run_without_a_stop` |
 
 **On Intel Macs, Linux and Windows** the same tests run in CI. A few functions take `exp`, `log`
 and `pow` from the system's mathematical library, whose results can differ from Apple's in the

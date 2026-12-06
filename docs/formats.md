@@ -143,6 +143,12 @@ values per population), `country_codes`, the positions of the chain's random str
 truncated draw that reached its 10 tries, `rnorm.trunc` and `rgamma.ltrunc`; a world and a
 country D sweep repeated; a D sweep that failed 50 times).
 
+The R package lifexR keeps the same stream positions, in the same decimal form, for its own
+continuations: `lifexR-streams.json` in a bayesLife run folder, one entry per chain id with
+`iter`, `seed` (decimal), `world` (the 13 world parameters as the 16 hexadecimal digits of their
+doubles' bits), `country_codes`, `rng_world` and `rng_countries` (lifexR's README, "Random
+numbers"). The chain's state itself stays in bayesLife's own files.
+
 ### 2.5 Diagnostics
 
 `diagnostics.csv` (`lifex diagnose`, and `lifex run`): one row per parameter, world parameters

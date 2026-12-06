@@ -38,8 +38,20 @@ given to them as \code{mcmc.options$estimation.function}.  \pkg{bayesLife}'s cod
 builds the run's \code{meta}, draws the starting values and stores every draw; lifex runs the
 iterations in chunks of \code{buffer.size} stored draws.  When the call ends (also after an error
 or an interrupt), lifexR puts \pkg{bayesLife}'s default sampler back into the run's saved
-\code{meta}, so that the folder is a plain \pkg{bayesLife} run.  lifexR adds one file,
-\file{lifexR.json}.
+\code{meta}, so that the folder is a plain \pkg{bayesLife} run.  lifexR adds \file{lifexR.json},
+its record of the calls, and, with lifex's random streams, \file{lifexR-streams.json}.
+
+\strong{Continuing.}  With lifex's random streams (\code{lifexR.options(rng = "lifex")}, the
+default), lifexR writes where each chain's streams stand at the end of the chain to
+\file{lifexR-streams.json}, with the chain's seed, iteration, world parameters and country codes.
+\code{continue.e0.mcmc} goes on with those streams when they match the chain as \pkg{bayesLife}
+stored it, so a run continued in steps stores the draws of one run without a stop (in any R
+session, on any number of threads, with \code{chain.ids} too; steps that end at multiples of
+\code{thin}).  Otherwise (a run that \pkg{bayesLife} made or advanced, an older lifexR's run, a step
+with \code{rng = "R"}, a call stopped part way, populations added by
+\code{\link{run.e0.mcmc.extra}}) the chain starts new streams seeded from R's generator, a valid
+continuation but other draws; nothing is printed, and \file{lifexR.json} records it.  With
+\code{rng = "R"}, R's generator is taken as it is found, as \pkg{bayesLife} does.
 
 What may differ from \pkg{bayesLife}: the speed; the random numbers (unless
 \code{lifexR.options(rng = "R")}); the progress lines, printed after each chunk; and

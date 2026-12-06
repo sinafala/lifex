@@ -97,6 +97,16 @@ record, `docs/phase-3.md`, for developers.
   another with a message that says where it acts; `run` and `fit` take every fix, which stays in
   force for the run's later commands. `lifex extra` takes `--fix extra_from_all_chains`, which
   before could only be given to `fit` or `run`. Each command's `--help` lists its fixes.
+* **lifexR: a run continued in steps with lifex's streams is one run without a stop.** At the end
+  of each chain lifexR writes where its streams stand to `lifexR-streams.json`, beside bayesLife's
+  files (which do not change), and `continue.e0.mcmc` goes on with them when they match the chain
+  as bayesLife stored it: every stored draw is the unbroken run's, in any R session, on any number
+  of threads and with `chain.ids`. Without a matching state (a run that bayesLife made or
+  advanced, an older lifexR's run, a step with `rng = "R"`, a call stopped part way) a
+  continuation starts new streams from R's generator, as before, and `lifexR.json` records it.
+  With `rng = "R"` nothing changes. In the library, `StreamPositions`, `ChainRng::positions` and
+  `set_positions`, and `ChainRunner::resume_at` and `positions`; `lifex continue` uses them for
+  its `state.json`, whose format does not change. Runs without a stop do not change.
 * `lifex fit` says when per-country bounds are in force: the populations and bounds they change,
   and the rows it ignores because their population is not in the run.
 * An unknown name in `[mcmc_options]` is refused with a pointer to the 59 names in
