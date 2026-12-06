@@ -1,20 +1,29 @@
 name: lifexR
 
-# lifexR, the R package in r/lifexR, on Apple Silicon with the R and bayesLife versions it is
-# tested with: its source package built as tools/build-source.sh builds it (lifex-core and the
-# vendored crates inside, an offline build), then R CMD check, which runs the tests (bayesLife's
-# examples and annual tests through lifexR, the readers on lifexR's runs, and the same-seed
-# comparison with bayesLife in rng = "R" mode).
+# lifexR, the R package in r/lifexR, on Apple Silicon with bayesLife 5.3-1: its source package built
+# as tools/build-source.sh builds it (lifex-core and the vendored crates inside, an offline build),
+# then R CMD check, which runs the tests (bayesLife's examples and annual tests through lifexR, the
+# readers on lifexR's runs, and the same-seed comparison with bayesLife in rng = "R" mode), then the
+# binary package for that R (lifexR_<version>_R-<x.y>_arm64.tgz, which installs without Rust),
+# installed in a new library and run once.  The source and binary packages are kept as the run's
+# artifacts, for a release.
 
 #
 # Runs by hand (Actions, "Run workflow") and on a release tag only: it is a macOS job, billed at ten
 # times Linux's rate on this private repository, and the same check runs on the developer's Mac
 # before every merge.
 
+# On a tag: R 4.5.3 (the version lifexR is developed with) and R's current release.  By hand: the
+# one R version given.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      r_version:
+        description: "R version: 4.5.3, release, or another that r-lib/actions/setup-r knows"
+        type: string
+        default: "4.5.3"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,16 +35,20 @@ env:
 
 jobs:
   check:
-    name: lifexR, macOS arm64, R 4.5.3
+    name: lifexR, macOS arm64, R ${{ matrix.r }}
     runs-on: macos-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.r_version) || '["4.5.3", "release"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust (pinned by rust-toolchain.toml)
         run: rustup show
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: '4.5.3'
+          r-version: ${{ matrix.r }}
           use-public-rspm: true
       - uses: r-lib/actions/setup-pandoc@v2
       - name: R packages
@@ -69,3 +82,33 @@ jobs:
         run: |
           cat lifexR.Rcheck/00check.log || true
           tail -50 lifexR.Rcheck/tests/testthat.Rout* || true
+      - name: Binary package
+        run: |
+          rv=$(Rscript -e 'cat(R.version$major, sub("[.].*", "", R.version$minor), sep = ".")')
+          echo "R_MINOR=$rv" >> "$GITHUB_ENV"
+          mkdir -p bin
+          cd bin
+          CARGO_HOME="$RUNNER_TEMP/cargo-home" R CMD INSTALL --build ../dist/lifexR_*.tar.gz
+          f=$(ls lifexR_*.tgz)
+          mv "$f" "${f%.tgz}_R-${rv}_arm64.tgz"
+          shasum -a 256 lifexR_*.tgz
+      - name: The binary package installs in a new library and runs
+        run: |
+          Rscript -e '
+            lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
+            install.packages(Sys.glob("bin/lifexR_*_arm64.tgz"), lib = lib, repos = NULL, type = "binary")
+            .libPaths(c(lib, .libPaths()))
+            suppressPackageStartupMessages(library(lifexR))
+            stopifnot(dirname(find.package("lifexR")) == normalizePath(lib))
+            d <- tempfile()
+            m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 40, thin = 4, output.dir = d,
+                             seed = 1, verbose.iter = 0)
+            p <- e0.predict(m, burnin = 20, nr.traj = 10, end.year = 2030, verbose = FALSE)
+            print(summary(p, country = "Japan"))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifexR-R-${{ env.R_MINOR }}-arm64
+          path: |
+            bin/lifexR_*_arm64.tgz
+            dist/lifexR_*.tar.gz
+          retention-days: 30
