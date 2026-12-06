@@ -77,11 +77,26 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   others its files' copyright lines name) and the reference BLAS routines R ships, whose licence
   (LAPACK's modified BSD licence) `NOTICE` and `COPYRIGHTS` reproduce. `crates/cli/tests/metadata.rs`
   checks that they agree.
+* **Merged into `main` and pushed (5 December 2026, `0a7f5f7`):** branch `female-nan-call-roles`,
+  three small fixes. (1) `32f5300`, faithful by default: at a NaN female year lifexR's male
+  projection now raises bayesLife's own error, message and call (`if (ftraj[time] <= maxe0)
+  ...`, from bayesLife's `predict.one.trajectory`), with R's generator where bayesLife leaves it
+  (`lx_male_trajectories` stops where bayesLife stops and returns the year and trajectory);
+  `test-negative.R` compares the condition objects and R's generator after the stop, and failed
+  on both before the change (the call, and `.Random.seed` at position 43 against bayesLife's 89).
+  (2) `7646669`: Sam is lifexR's author, maintainer and copyright holder (`role = c("aut", "cre",
+  "cph")`; lifexR's README and vignette too), checked by `crates/cli/tests/metadata.rs` (the
+  `person()` and the row of both READMEs). (3) `8dd68c1`: the negative run-folder test removes
+  its temporary folder; no `lifex-test-*` folder was left in TMPDIR to delete. No estimate moved:
+  lifex's source is unchanged but for two test files; a lifexR run on wpp2019 (two chains, the
+  extra step, predictions with the male projection) gives the same 296,478 summary values in
+  both random modes before and after, and 2,030 of its 2,033 files byte for byte (the other three
+  differ only in the run folder's path and a stored function's environment). On `main` at
+  `0a7f5f7`: CI green on macOS, Linux and Windows (run 47593900355); lifexR's workflow green (run
+  47593900449: `R CMD check` 1 NOTE, the `:::` calls; tests 2,246 passed, 0 failed, 1 skipped).
+  Locally the same: `cargo test --workspace` 126 passed, 1 ignored, clippy and fmt clean (lifexR's
+  crate too); lifexR's `R CMD check` from an offline source build 1 NOTE, the same test counts.
 * **For Sam:**
-  * lifexR's error for the female NaN case (`test-negative.R`) has bayesLife's message but not its
-    call (lifexR's call is `lx_male_trajectories(...)`, bayesLife's `if (ftraj[time] <= maxe0)
-    ...`); the male stop above has both. Making the female case's call bayesLife's too is a small
-    change, left for your word.
   * lifexR's source package also ships its 47 crates.io dependencies, vendored (MIT or Apache-2.0
     for most; one Zlib, one with Unicode-3.0, all compatible with GPL-3); CRAN would want their
     authors and licences listed (for example in `inst/AUTHORS`) before a submission.
@@ -94,7 +109,7 @@ after the verdict was written and is in section 9.4's table; it confirms the ver
   3. Phase 2, MDMx on lifex (in MDMx; `docs/plan-packaging.md` section 4.7).
   4. Phase 4, for Hana (the performance report, the packages, the one-page note).
 * The development library is `~/Library/R/lifexR-dev/4.5` (R 4.5.3; bayesLife 5.3-1, bayesTFR 7.4-5, wpp2019
-  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `main` on 5 December); build lifexR with
+  1.1-1 from CRAN's tarballs, and lifexR, reinstalled from `0a7f5f7`'s tree on 5 December); build lifexR with
   `bash r/lifexR/tools/build-source.sh <out> --binary`. R fixtures: `fixtures/make_fixtures_*.R`, run with
   `R_LIBS` set to that library.
 * Not yet shown (section 10): lifex's own runs of the other eight distinct WPP runs; the WPP book's HIV batch and
