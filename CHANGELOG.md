@@ -5,7 +5,7 @@ All notable changes to lifex are recorded here, in the style of
 a change to the command line, the settings file's keys or an output file raises the minor
 version. Each release says what changed, its parity with R and the systems it was tested on.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-06
 
 The first release for users other than the MDMx project.
 
