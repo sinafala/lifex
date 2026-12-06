@@ -55,11 +55,15 @@ By default lifex does what bayesLife does, including:
   counts the NaN years (`nan_trajectory_years` in the manifest), writes them as `NA`, and leaves
   them out of the quantiles, means and standard deviations as bayesLife's `na.rm = TRUE` does.
   The male projection then stops at the first population with a NaN year, as bayesLife's
-  `.do.jmale.predict` stops ("missing value where TRUE/FALSE needed"). Checked against R with
-  R's generator (`fixtures/make_fixtures_negative.R`): 60 streams of `generate.e0.trajectory`
-  (488 values, 19 NaN last years, 45 streams stopped where R stops) and an `e0.predict` with 17
-  NaN years (1,050 trajectory values and every summary bit-identical; the male projection stops
-  at the same population). The fix `stop_negative_e0` stops in that year too.
+  `.do.jmale.predict` stops ("missing value where TRUE/FALSE needed", in its `if` on the female
+  year); lifexR lets bayesLife's own step raise that error, message and call, with R's
+  generator where bayesLife leaves it. Checked against R with R's generator
+  (`fixtures/make_fixtures_negative.R`): 60 streams of `generate.e0.trajectory` (488 values, 19
+  NaN last years, 45 streams stopped where R stops) and an `e0.predict` with 17 NaN years (1,050
+  trajectory values and every summary bit-identical; the male projection stops at the same
+  population); lifexR's error `identical()` to bayesLife's, and with `rng = "R"` R's generator
+  after it too (`r/lifexR/tests/testthat/test-negative.R`). The fix `stop_negative_e0` stops in
+  that year too.
 * The male projection fills the male years between a population's last male observation and
   the present year with the gap model's deterministic part, as bayesLife's `.do.jmale.predict`
   does, and stops, as bayesLife stops, at a population with more such years than the prediction

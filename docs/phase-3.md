@@ -136,7 +136,8 @@ What stays in R (the plan's R-overhead risk), from lifexR.json's split of each c
   lifexR now leave the last year NaN with R's warning, and the male projection stops where
   bayesLife's does; the error is the fix `stop_negative_e0` (`docs/fidelity.md`, section 2;
   `tests/testthat/test-negative.R`: with `rng = "R"` every trajectory, summary, warning and the
-  male step's error are bayesLife's).
+  male step's error are bayesLife's; since the same day the error's call too, and R's generator
+  after it, as for the male stop below).
 * **A country whose male e0 ends more years before the present year than projected.**
   bayesLife's `.do.jmale.predict` weights the male years it fills by a vector with one value per
   projected year, so it stops at such a country ("missing value where TRUE/FALSE needed"); lifexR

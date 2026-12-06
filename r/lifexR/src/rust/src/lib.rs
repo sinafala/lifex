@@ -747,6 +747,12 @@ fn lx_tlm(x: Robj, y: Robj, start_dof: Robj) -> Result<Robj> {
 /// column order, the present year's row excluded), from the present year's gap `g1`:
 /// `.do.jmale.predict`'s loop over trajectories.  `coef` is equation 1's (intercept, e0.1953,
 /// Gprev, e0, e0d75); `dof2` NaN means equation 2's errors are normal (bayesLife's constant gap).
+///
+/// Where a female year is NaN, bayesLife stops (its `if` on a missing value) after drawing the
+/// trajectories before it and the years before it in its own trajectory, and draws nothing in
+/// that year.  This function stops there too and returns `nan_at`, the year and the trajectory
+/// (1-based), with R's generator where bayesLife leaves it, so that the R side lets bayesLife's
+/// own step raise R's error, message and call; otherwise `nan_at` is `NULL`.
 #[extendr]
 #[allow(clippy::too_many_arguments)]
 fn lx_male_trajectories(
@@ -801,12 +807,21 @@ fn lx_male_trajectories(
     };
     let (g1, e53) = (real(&g1, "G1")?, real(&e53, "e0.1953")?);
     type Path<'a> = dyn FnMut(&[f64]) -> std::result::Result<Vec<f64>, GapError> + 'a;
+    // the trajectories in bayesLife's order, to the first NaN female year (male_path stops at a
+    // trajectory's first NaN year, before drawing in it)
     let all = |one: &mut Path| {
         let mut out = Vec::with_capacity(f.len());
-        for col in f.chunks(ny) {
-            out.extend(one(col)?);
+        for (j, col) in f.chunks(ny).enumerate() {
+            match one(col) {
+                Ok(m) => out.extend(m),
+                Err(GapError::FemaleNaN(_)) => {
+                    let i = col.iter().position(|v| v.is_nan()).unwrap_or(0);
+                    return Ok((out, Some([i + 1, j + 1])));
+                }
+                Err(e) => return Err(e),
+            }
         }
-        Ok::<_, GapError>(out)
+        Ok::<_, GapError>((out, None))
     };
     let (m, seed_end): (_, Robj) = match source(&rng, &seed, &r_seed)? {
         Source::Lifex(s) => {
@@ -819,13 +834,12 @@ fn lx_male_trajectories(
             (m, r.to_r_seed().into())
         }
     };
-    // bayesLife's own words, without lifexR's prefix, where bayesLife stops at a NaN female year
-    // (its `if` on a missing value), so that a script sees the same error
-    let m = m.map_err(|e| match e {
-        GapError::FemaleNaN(_) => Error::Other("missing value where TRUE/FALSE needed".to_string()),
-        e => fail(format!("the male projection: {e}")),
-    })?;
-    Ok(list!(traj = m, rseed_end = seed_end).into())
+    let (m, nan_at) = m.map_err(|e| fail(format!("the male projection: {e}")))?;
+    let nan_at: Robj = match nan_at {
+        Some(at) => at.iter().map(|&k| k as i32).collect::<Vec<_>>().into(),
+        None => ().into(),
+    };
+    Ok(list!(traj = m, nan_at = nan_at, rseed_end = seed_end).into())
 }
 
 // ------------------------------------------------------------------------------------------
