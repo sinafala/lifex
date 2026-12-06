@@ -169,6 +169,48 @@ fn the_extra_step_adds_and_reprocesses_populations() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+#[test]
+fn a_continued_wpp2019_run_equals_one_run_bit_for_bit() {
+    // wpp2019's 180 populations: a state read back one unit in the last place away from the one
+    // saved (as serde_json's default parser reads about one double in ten) changes later draws
+    // here within 60 iterations, which the synthetic file of a_continued_chain_equals_one_run
+    // may not show
+    let d = scratch("continue-wpp");
+    let toml = |iter: u64| {
+        format!(
+            "[data]\nfemale = '{}'\nstart_year = 1950\npresent_year = 2020\n\
+             [mcmc]\nnr_chains = 2\niter = {iter}\nthin = 10\nseed = 4711\nthreads = 2\n",
+            root().join("examples/wpp2019/e0F.txt").display()
+        )
+    };
+    let one = fit(settings(&d, &toml(120), &[]), &d.join("one"), false, None).unwrap();
+    let two = fit(settings(&d, &toml(60), &[]), &d.join("two"), false, None).unwrap();
+    continue_run(&two, ContinueIter::N(60), None).unwrap();
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for k in 1..=2 {
+        for f in ["world.csv", "countries.csv"] {
+            let a = read(&one.join(format!("chains/{k}/{f}")));
+            let b = read(&two.join(format!("chains/{k}/{f}")));
+            assert!(a == b, "chain {k}, {f}: the continued run differs");
+        }
+        // the final states too, bit for bit
+        let a = lifex_cli::runfolder::read_state(&one.join(format!("chains/{k}"))).unwrap();
+        let b = lifex_cli::runfolder::read_state(&two.join(format!("chains/{k}"))).unwrap();
+        assert_eq!(a.iter, 120);
+        assert_eq!(b.iter, 120);
+        assert_eq!(bits(&a.world), bits(&b.world));
+        assert!(
+            a.countries
+                .iter()
+                .zip(&b.countries)
+                .all(|(x, y)| bits(x) == bits(y))
+        );
+        assert_eq!(a.rng_world, b.rng_world);
+        assert_eq!(a.rng_countries, b.rng_countries);
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 fn wpp_toml(extra: &str) -> String {
     let ex = root().join("examples/wpp2019");
     format!(
