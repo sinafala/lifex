@@ -68,10 +68,11 @@ result changed from 0.1.0.
 * **The one-page overview** for Hana and other bayesLife users: `docs/overview.md`.
 * **CI minutes, 6 December:** about 90 billed for the R 4.6 check by hand, 15 for CI on `main` and
   367 for the v0.1.1 tag (Release 177, of which the Intel Mac 130; lifexR 190).
-* **On the M4:** `~/Data/lifex-perf-20261206` (36 GB of run folders, summarised in the report) waits
-  for Sam's word before it is deleted.
-* **Next:** Sam's review of `docs/overview.md`, `docs/performance.md` and the cover email (drafted
-  for him, not in the repository); he invites Hana. Then phase 2 (MDMx on lifex).
+* **On the M4:** `~/Data/lifex-perf-20261206` (35 GB of run folders, summarised in the report) was
+  deleted on 7 December (Sam); `docs/performance/` keeps the summaries and the scripts that remake it.
+* **Next:** Sam sent Hana and Patrick the emails and invited them (7 December); we wait for their
+  replies. Then phase 2 (MDMx on lifex).
+* **Branches:** every merged branch on GitHub deleted on 7 December (Sam); only `main` is left.
 
 ## Done
 
