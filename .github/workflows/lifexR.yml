@@ -5,8 +5,10 @@ name: lifexR
 # and lints lifexR's crate; then, from that one source package, a job per system and R version runs
 # R CMD check (bayesLife's examples and annual tests through lifexR, the readers on lifexR's runs,
 # and on Apple Silicon the same-seed comparison with bayesLife in rng = "R" mode), builds the binary
-# package for that R (lifexR_<version>_R-<x.y>_arm64.tgz on macOS,
-# lifexR_<version>_R-<x.y>_windows-x86_64.zip on Windows, each installing without Rust), installs it
+# package for that R (lifexR_<version>-R<x.y>-macos-arm64.tgz on macOS,
+# lifexR_<version>-R<x.y>-windows-x64.zip on Windows, each installing without Rust: one underscore
+# only, because R on Windows takes the package's name from a file name up to its last underscore,
+# R on macOS up to its first), installs it
 # in a new library and runs it once.  The source and binary packages are kept as the run's
 # artifacts, for a release.
 #
@@ -31,7 +33,8 @@ on:
         default: "both"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # by hand, one run per R version and systems, so that two versions can run side by side
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.r_version }}-${{ inputs.systems }}
   cancel-in-progress: true
 
 env:
@@ -141,13 +144,13 @@ jobs:
           cd bin
           CARGO_HOME="$RUNNER_TEMP/cargo-home" R CMD INSTALL --build ../dist/lifexR_*.tar.gz
           f=$(ls lifexR_*.tgz)
-          mv "$f" "${f%.tgz}_R-${rv}_arm64.tgz"
+          mv "$f" "${f%.tgz}-R${rv}-macos-arm64.tgz"
           shasum -a 256 lifexR_*.tgz
       - name: The binary package installs in a new library and runs
         run: |
           Rscript -e '
             lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
-            install.packages(Sys.glob("bin/lifexR_*_arm64.tgz"), lib = lib, repos = NULL, type = "binary")
+            install.packages(Sys.glob("bin/lifexR_*-macos-arm64.tgz"), lib = lib, repos = NULL, type = "binary")
             .libPaths(c(lib, .libPaths()))
             suppressPackageStartupMessages(library(lifexR))
             stopifnot(dirname(find.package("lifexR")) == normalizePath(lib))
@@ -159,7 +162,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: lifexR-R-${{ env.R_MINOR }}-arm64
-          path: bin/lifexR_*_arm64.tgz
+          path: bin/lifexR_*-macos-arm64.tgz
           retention-days: 30
 
   windows:
@@ -217,7 +220,7 @@ jobs:
           # built into a library of its own, so that the test below can only load the binary package
           R CMD INSTALL --build -l "$RUNNER_TEMP/buildlib" ../dist/lifexR_*.tar.gz
           f=$(ls lifexR_*.zip)
-          mv "$f" "${f%.zip}_R-${rv}_windows-x86_64.zip"
+          mv "$f" "${f%.zip}-R${rv}-windows-x64.zip"
           sha256sum lifexR_*.zip
       - name: The binary package installs in a new library and runs
         run: |
@@ -247,7 +250,7 @@ jobs:
           cat > "$RUNNER_TEMP/install.R" <<'RSCRIPT'
           lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib")
           dir.create(lib)
-          install.packages(Sys.glob("bin/lifexR_*_windows-x86_64.zip"), lib = lib, repos = NULL, type = "binary")
+          install.packages(Sys.glob("bin/lifexR_*-windows-x64.zip"), lib = lib, repos = NULL, type = "binary")
           stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
           cat("installed in", lib, "\n", file = stderr())
           RSCRIPT
@@ -259,6 +262,6 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: lifexR-R-${{ env.R_MINOR }}-windows-x86_64
-          path: bin/lifexR_*_windows-x86_64.zip
+          name: lifexR-R-${{ env.R_MINOR }}-windows-x64
+          path: bin/lifexR_*-windows-x64.zip
           retention-days: 30

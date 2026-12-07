@@ -57,9 +57,12 @@ times faster than bayesLife.
 * Not a reproduction of bayesLife's parallel runs: with `parallel = TRUE` bayesLife's chains draw from
   snowFT's streams, which lifexR does not reproduce; `rng = "R"` is for runs whose chains go one after
   another.
-* Not on CRAN, and not yet built for Linux or Windows: lifexR comes as a binary package for macOS on
-  Apple silicon (R 4.5 and R 4.6) and as a source package that builds with Rust installed. The program
-  lifex runs on all four systems.
+* Not on CRAN, and not built for Linux: lifexR comes as binary packages for macOS on Apple silicon
+  and for Windows (R 4.5 and R 4.6), and as a source package that builds with Rust installed. The
+  program lifex runs on macOS, Linux and Windows. lifexR's same-seed reproduction of bayesLife is
+  shown on Apple silicon only: R on Windows rounds slightly differently from the Apple-silicon
+  arithmetic lifex reproduces (the gap model's estimates there agree with bayesLife's to about
+  seven significant digits).
 * Not a replacement for bayesLife: lifexR needs bayesLife installed and uses its plots, maps and
   tables as they are, while the program lifex has none of them and no WPP data packages (it reads e0
   from a file in bayesLife's `my.e0.file` layout or a long CSV, and writes CSV files).
@@ -69,10 +72,10 @@ times faster than bayesLife.
 and lifexR copies (role `cph`), with the authors of bayesTFR, MortCast, hett, coda and R for theirs,
 and each is marked as not involved in lifex. `NOTICE` and lifexR's `inst/COPYRIGHTS` list every source.
 
-**Installing lifexR** (Apple silicon; the release page has the files):
+**Installing lifexR** (the release page has the files; on Windows, the `.zip` for your R):
 
 ```r
 install.packages("bayesLife")                                                    # 5.3-1, from CRAN
-install.packages("lifexR_0.1.1_R-4.6_arm64.tgz", repos = NULL, type = "binary")  # for R 4.6
+install.packages("lifexR_0.1.2-R4.6-macos-arm64.tgz", repos = NULL, type = "binary")  # R 4.6
 library(lifexR)   # then the bayesLife script as it was, with annual = TRUE
 ```
