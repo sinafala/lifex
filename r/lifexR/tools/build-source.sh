@@ -9,7 +9,8 @@
 # is written to src/rust/LIFEX_COMMIT.
 #
 # Usage (from anywhere):  bash r/lifexR/tools/build-source.sh <output folder> [--binary]
-# Needs cargo (~/.cargo/bin is added to PATH), R and xz.  R_LIBS must name a library with
+# Runs on macOS and Linux.  Needs cargo (~/.cargo/bin is added to PATH), R, rsync, perl, python3
+# and xz.  R_LIBS must name a library with
 # bayesLife 5.3-1 for --binary.  Writes only to the output folder and target/ folders.
 set -euo pipefail
 export PATH="$PATH:$HOME/.cargo/bin"
@@ -43,7 +44,7 @@ s = re.sub(r'\n\[\[test\]\]\nname = "[^"]*"\npath = "[^"]*"\n', "\n", s)
 s = re.sub(r'\n\[dev-dependencies(\.[^\]]*)?\][^\[]*', "\n", s)
 open(p, "w").write(s)
 PY
-sed -i '' 's|^lifex-core = { path = "../../../../crates/core" }|lifex-core = { path = "lifex-core" }|' "$rust/Cargo.toml"
+perl -pi -e 's|^lifex-core = \{ path = "../../../../crates/core" \}|lifex-core = { path = "lifex-core" }|' "$rust/Cargo.toml"
 grep -q '^lifex-core = { path = "lifex-core" }' "$rust/Cargo.toml"
 (cd "$repo" && git describe --always --dirty --abbrev=12) > "$rust/LIFEX_COMMIT"
 

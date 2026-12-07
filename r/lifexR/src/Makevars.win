@@ -1,0 +1,40 @@
+# lifexR's Rust code on Windows (R 4.2 and later, with Rtools): cargo builds a static library for the
+# GNU target, whose code Rtools' compiler links, as extendr's own template for Windows does.
+# Makevars has the rest of the story; this file differs only where Windows does.
+#
+# rustc asks the linker for libgcc_eh, which Rtools' compiler does not have: an empty one in the
+# build folder satisfies it (extendr's template does the same).  cargo must be on the PATH, as the
+# Rust installer (rustup) leaves it, with the target added: rustup target add x86_64-pc-windows-gnu.
+
+TARGET = x86_64-pc-windows-gnu
+TARGET_DIR = $(CURDIR)/rust/target
+LIBDIR = $(TARGET_DIR)/$(TARGET)/release
+STATLIB = $(LIBDIR)/liblifexr.a
+PKG_LIBS = -L$(LIBDIR) -llifexr -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll
+
+all: $(SHLIB) rust_clean
+
+$(SHLIB): $(STATLIB)
+
+# cargo decides what to rebuild
+.PHONY: $(STATLIB)
+
+$(STATLIB):
+	mkdir -p $(TARGET_DIR)/libgcc_mock
+	touch $(TARGET_DIR)/libgcc_mock/libgcc_eh.a
+	if [ -f rust/vendor-config.toml ]; then \
+	  if [ ! -d rust/vendor ]; then (cd rust && tar -xJf vendor.tar.xz); fi && \
+	  mkdir -p rust/.cargo && cp rust/vendor-config.toml rust/.cargo/config.toml && \
+	  OFFLINE=--offline; \
+	else OFFLINE=; fi && \
+	cargo --version && rustc --version && \
+	export LIBRARY_PATH="$${LIBRARY_PATH};$(TARGET_DIR)/libgcc_mock" && \
+	cd rust && cargo build --lib --release --locked $$OFFLINE -j 2 --target=$(TARGET) --target-dir=$(TARGET_DIR)
+
+# From the source package (vendored crates), the unpacked crates and cargo's build folder are
+# removed once the library is linked, as the source package's own files are all that should stay.
+rust_clean: $(SHLIB)
+	if [ -f rust/vendor-config.toml ]; then rm -Rf rust/vendor rust/.cargo $(TARGET_DIR); fi
+
+clean:
+	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) $(TARGET_DIR) rust/vendor rust/.cargo
