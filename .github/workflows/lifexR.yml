@@ -220,17 +220,30 @@ jobs:
           sha256sum lifexR_*.zip
       - name: The binary package installs in a new library and runs
         run: |
-          Rscript -e '
-            lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
+          # each step in its own R process, reporting on stderr (unbuffered), so that a crash shows
+          # where it happened; first the same run with the package R CMD check installed
+          cat > "$RUNNER_TEMP/smoke.R" <<'RSCRIPT'
+          lib <- commandArgs(TRUE)[1]
+          .libPaths(c(lib, .libPaths()))
+          say <- function(...) cat(..., "\n", file = stderr())
+          suppressPackageStartupMessages(library(lifexR))
+          say("loaded lifexR", as.character(packageVersion("lifexR")), "from", find.package("lifexR"))
+          d <- tempfile()
+          m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 40, thin = 4, output.dir = d,
+                           seed = 1, verbose.iter = 0)
+          say("run.e0.mcmc done")
+          p <- e0.predict(m, burnin = 20, nr.traj = 10, end.year = 2030, verbose = FALSE)
+          say("e0.predict done")
+          print(summary(p, country = "Japan"))
+          say("summary done")
+          RSCRIPT
+          Rscript "$RUNNER_TEMP/smoke.R" "$(pwd -W)/lifexR.Rcheck" && echo "the checked package: ok" ||
+            echo "the checked package: exit $?"
+          Rscript -e 'lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
             install.packages(Sys.glob("bin/lifexR_*_windows-x86_64.zip"), lib = lib, repos = NULL, type = "binary")
-            .libPaths(c(lib, .libPaths()))
-            suppressPackageStartupMessages(library(lifexR))
-            stopifnot(normalizePath(dirname(find.package("lifexR"))) == normalizePath(lib))
-            d <- tempfile()
-            m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 40, thin = 4, output.dir = d,
-                             seed = 1, verbose.iter = 0)
-            p <- e0.predict(m, burnin = 20, nr.traj = 10, end.year = 2030, verbose = FALSE)
-            print(summary(p, country = "Japan"))'
+            stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
+            cat("installed\n", file = stderr())'
+          Rscript "$RUNNER_TEMP/smoke.R" "$RUNNER_TEMP/binlib"
       - uses: actions/upload-artifact@v4
         with:
           name: lifexR-R-${{ env.R_MINOR }}-windows-x86_64
