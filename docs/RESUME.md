@@ -8,6 +8,35 @@ without a match in R's own runs; three findings beyond a single R rerun are each
 Nothing runs for lifex on the M1 or the M4. R's last rerun (seed + 4 of US `full-1990`, four loops) finished
 after the verdict was written and is in section 9.4's table; it confirms the verdict.
 
+## lifexR on Windows: lifexR 0.1.2 (7 December 2026)
+
+For Patrick Gerland, who works on Windows (Sam). **Released as "lifexR 0.1.2"** (tag `lifexR-v0.1.2`,
+not marked latest; the program is unchanged, its archives in lifex 0.1.1): binary packages for macOS
+on Apple Silicon and Windows x86_64, each for R 4.5 and R 4.6 (`lifexR_0.1.2-<R version>.tgz` and
+`.zip`), the source package and `SHA256SUMS`.
+
+* **How:** `r/lifexR/src/Makevars.win` builds the crate for `x86_64-pc-windows-gnu`, which Rtools
+  links (an empty `libgcc_eh` as extendr's template has; Rust's standard library needs
+  `-lsynchronization` and `-ldbghelp`). `lifexR.yml` now builds the source package once on Linux
+  (`build-source.sh` runs there: `perl -pi` in place of BSD `sed -i ''`), then checks and packages it
+  on macOS and Windows; by hand, R version and systems are inputs, and runs of different versions do
+  not cancel each other.
+* **On the tag (run 47884492622):** macOS R 4.5.3 and 4.6.2, 2,828 tests passed each; Windows R 4.5.3
+  and 4.6.2, 783 passed each (5 skipped: the same-seed tests, Apple Silicon only), the binary
+  installed in a new library and run three times.
+* **What differs on Windows** (lifexR's README): R there rounds without the fused multiply-adds lifex
+  reproduces from R on Apple Silicon, so the gap model's estimates agree with bayesLife's to about
+  7e-7 relatively (the test's tolerance off Apple Silicon is 1e-5) and `rng = "R"` does not reproduce
+  bayesLife file for file.
+* **Found on the way:** R on Windows takes a binary package's name from the file's name less a final
+  `_` and version (utils' `sub("_[0-9.-]+$", "")`), hence the names `lifexR_<version>-<R version>`;
+  a multi-line `Rscript -e` does not reach R whole on Windows (in one run it crashed R before any
+  output), so the workflow's R steps are script files; `.libPaths()` drops a path written with
+  backslashes.
+* **CI minutes:** about 690 billed for this work (ten Windows rounds by hand while developing, then
+  the tag: the macOS jobs about 190).
+* **Next:** Sam invites Patrick and sends the email (drafted in the session).
+
 ## Phase 4, "For Hana" (6 December 2026): released as 0.1.1, waiting for Sam's review
 
 Sam: assume Hana has an Apple-silicon Mac and current R (4.6.2); he invites her to the repository
