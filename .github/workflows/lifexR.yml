@@ -212,9 +212,10 @@ jobs:
         run: |
           rv=$(Rscript -e 'cat(R.version$major, sub("[.].*", "", R.version$minor), sep = ".")')
           echo "R_MINOR=$rv" >> "$GITHUB_ENV"
-          mkdir -p bin
+          mkdir -p bin "$RUNNER_TEMP/buildlib"
           cd bin
-          R CMD INSTALL --build ../dist/lifexR_*.tar.gz
+          # built into a library of its own, so that the test below can only load the binary package
+          R CMD INSTALL --build -l "$RUNNER_TEMP/buildlib" ../dist/lifexR_*.tar.gz
           f=$(ls lifexR_*.zip)
           mv "$f" "${f%.zip}_R-${rv}_windows-x86_64.zip"
           sha256sum lifexR_*.zip
@@ -223,11 +224,13 @@ jobs:
           # each step in its own R process, reporting on stderr (unbuffered), so that a crash shows
           # where it happened; first the same run with the package R CMD check installed
           cat > "$RUNNER_TEMP/smoke.R" <<'RSCRIPT'
-          lib <- commandArgs(TRUE)[1]
+          lib <- normalizePath(commandArgs(TRUE)[1], winslash = "/", mustWork = TRUE)
           .libPaths(c(lib, .libPaths()))
           say <- function(...) cat(..., "\n", file = stderr())
           suppressPackageStartupMessages(library(lifexR))
-          say("loaded lifexR", as.character(packageVersion("lifexR")), "from", find.package("lifexR"))
+          from <- normalizePath(dirname(find.package("lifexR")), winslash = "/")
+          say("loaded lifexR", as.character(packageVersion("lifexR")), "from", from)
+          stopifnot(identical(from, lib))
           d <- tempfile()
           m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 40, thin = 4, output.dir = d,
                            seed = 1, verbose.iter = 0)
@@ -243,7 +246,11 @@ jobs:
             install.packages(Sys.glob("bin/lifexR_*_windows-x86_64.zip"), lib = lib, repos = NULL, type = "binary")
             stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
             cat("installed\n", file = stderr())'
-          Rscript "$RUNNER_TEMP/smoke.R" "$RUNNER_TEMP/binlib"
+          # three times, to catch a crash that comes and goes (one run crashed before any output)
+          for i in 1 2 3; do
+            echo "== the binary package, run $i"
+            Rscript "$RUNNER_TEMP/smoke.R" "$RUNNER_TEMP/binlib"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: lifexR-R-${{ env.R_MINOR }}-windows-x86_64
