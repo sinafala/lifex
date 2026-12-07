@@ -10,7 +10,9 @@ TARGET = x86_64-pc-windows-gnu
 TARGET_DIR = $(CURDIR)/rust/target
 LIBDIR = $(TARGET_DIR)/$(TARGET)/release
 STATLIB = $(LIBDIR)/liblifexr.a
-PKG_LIBS = -L$(LIBDIR) -llifexr -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll
+# The Windows libraries Rust's standard library calls (rustc --print native-static-libs): among
+# them synchronization (WaitOnAddress and WakeByAddress*, behind its locks) and dbghelp.
+PKG_LIBS = -L$(LIBDIR) -llifexr -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll -lsynchronization -ldbghelp
 
 all: $(SHLIB) rust_clean
 
