@@ -242,10 +242,16 @@ jobs:
           RSCRIPT
           Rscript "$RUNNER_TEMP/smoke.R" "$(pwd -W)/lifexR.Rcheck" && echo "the checked package: ok" ||
             echo "the checked package: exit $?"
-          Rscript -e 'lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
-            install.packages(Sys.glob("bin/lifexR_*_windows-x86_64.zip"), lib = lib, repos = NULL, type = "binary")
-            stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
-            cat("installed\n", file = stderr())'
+          # R scripts in files: on Windows an Rscript -e expression of several lines does not reach R
+          # whole (in one run it crashed R before any output; in another only its first line ran)
+          cat > "$RUNNER_TEMP/install.R" <<'RSCRIPT'
+          lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib")
+          dir.create(lib)
+          install.packages(Sys.glob("bin/lifexR_*_windows-x86_64.zip"), lib = lib, repos = NULL, type = "binary")
+          stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
+          cat("installed in", lib, "\n", file = stderr())
+          RSCRIPT
+          Rscript "$RUNNER_TEMP/install.R"
           # three times, to catch a crash that comes and goes (one run crashed before any output)
           for i in 1 2 3; do
             echo "== the binary package, run $i"
