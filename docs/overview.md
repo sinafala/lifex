@@ -76,6 +76,6 @@ and each is marked as not involved in lifex. `NOTICE` and lifexR's `inst/COPYRIG
 
 ```r
 install.packages("bayesLife")                                                    # 5.3-1, from CRAN
-install.packages("lifexR_0.1.2-R4.6-macos-arm64.tgz", repos = NULL, type = "binary")  # R 4.6
+install.packages("lifexR_0.1.2-4.6.tgz", repos = NULL, type = "binary")  # Windows: the .zip
 library(lifexR)   # then the bayesLife script as it was, with annual = TRUE
 ```

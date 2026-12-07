@@ -137,12 +137,15 @@ binary package for each R version it is built for, which installs without Rust
 
 | System | R 4.6 | R 4.5 |
 |---|---|---|
-| macOS, Apple Silicon | `lifexR_0.1.2-R4.6-macos-arm64.tgz` | `lifexR_0.1.2-R4.5-macos-arm64.tgz` |
-| Windows, x86_64 | `lifexR_0.1.2-R4.6-windows-x64.zip` | `lifexR_0.1.2-R4.5-windows-x64.zip` |
+| macOS, Apple Silicon | `lifexR_0.1.2-4.6.tgz` | `lifexR_0.1.2-4.5.tgz` |
+| Windows, x86_64 | `lifexR_0.1.2-4.6.zip` | `lifexR_0.1.2-4.5.zip` |
+
+The number after the dash is the R version; keep the file's name as it is, because R reads the
+package's name from it.
 
 ```r
 install.packages("bayesLife")                       # 5.3-1, with bayesTFR and wpp2019
-install.packages("lifexR_0.1.2-R4.6-macos-arm64.tgz", repos = NULL, type = "binary")  # or the .zip on Windows
+install.packages("lifexR_0.1.2-4.6.tgz", repos = NULL, type = "binary")   # Windows: lifexR_0.1.2-4.6.zip
 library(lifexR)
 ```
 

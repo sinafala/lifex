@@ -38,7 +38,7 @@ bayesLife's readers, plots and tables work on its runs, and `library(lifexR)` in
 it). The releases page has its packages (with the program's archives up to 0.1.1; since then in
 releases of their own, tagged `lifexR-v<version>`): a binary package for macOS on Apple Silicon and
 for Windows (x86_64), for each R version it is built for
-(`lifexR_<version>-R4.6-macos-arm64.tgz` and `lifexR_<version>-R4.6-windows-x64.zip` for R 4.6),
+(`lifexR_<version>-4.6.tgz` and `lifexR_<version>-4.6.zip` for R 4.6),
 which installs without Rust, and the source package (`lifexR_<version>.tar.gz`), which builds
 with Rust installed. `r/lifexR/README.md` has the details; `docs/overview.md` says in one page
 what lifex and lifexR are and are not.
