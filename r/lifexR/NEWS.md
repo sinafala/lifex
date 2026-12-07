@@ -1,3 +1,15 @@
+# lifexR 0.1.2
+
+* Windows: lifexR builds on Windows (x86_64) with Rtools and Rust, and its releases have a binary
+  package for each R version it is built for (`lifexR_0.1.2-4.x.zip`), which installs without
+  Rust. The binary packages are now named `lifexR_<version>-<R version>` (`.tgz` for macOS on
+  Apple Silicon, `.zip` for Windows), because R on Windows reads the package's name from the file's
+  name less a final "_" and version. Checked on Windows under R 4.5.3 and R 4.6.2. lifexR with R's random
+  numbers (`rng = "R"`) reproduces bayesLife's runs file for file on Apple Silicon only (lifex
+  reproduces the fused arithmetic of R on Apple Silicon); on Windows use lifex's streams, the
+  default.
+* No computed result changes; lifex-core is 0.1.1's.
+
 # lifexR 0.1.1
 
 * The packages are on lifex's releases page: binary packages for macOS on Apple Silicon for R 4.5

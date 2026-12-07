@@ -11,8 +11,9 @@ the computing. Please report problems with lifexR to lifex
 (<https://github.com/sinafala/lifex/issues>), not to bayesLife's authors, and say that the run was
 made with lifexR (below, "Telling a lifexR run apart").
 
-**Status: version 0.1.1, a private preview.** Built and tested on Apple Silicon with R 4.5.3 and
-R 4.6.2, bayesLife 5.3-1 and bayesTFR 7.4-5. CRAN, Linux and Windows are later work.
+**Status: version 0.1.2, a private preview.** Built and tested on macOS (Apple Silicon) and Windows
+(x86_64) with R 4.5.3 and R 4.6.2, bayesLife 5.3-1 and bayesTFR 7.4-5. The same-seed reproduction
+of bayesLife (`rng = "R"`) is shown on Apple Silicon only. CRAN and Linux binaries are later work.
 
 ## How it works
 
@@ -64,6 +65,14 @@ ran, and, with lifex's random streams, `lifexR-streams.json`, where each chain's
   bayesLife does; it gives the draws of one run only for one chain continued in its R session.
   One caveat in either mode: bayesLife also stores the last iteration of each step, so a step
   that ends between multiples of `thin` stores one draw more than one run does.
+* **On Windows (and other systems than Apple Silicon).** lifex reproduces R's arithmetic on Apple
+  Silicon, fused multiply-adds included. R on Windows rounds without them, and a few functions of
+  a system's maths library can differ in the last bit, so on Windows the gap model's estimates by
+  lifexR and by bayesLife agree to about seven significant digits rather than to the last bit (nlm
+  stops, within its tolerances, at slightly different points), and `rng = "R"` does not reproduce
+  bayesLife's runs file for file. Use lifex's own random streams there, the default: their results
+  differ from bayesLife's as one bayesLife seed differs from another (lifex's
+  `docs/performance.md`, measured on Apple Silicon; the sampler is the same on every system).
 * **Threads, not workers.** `parallel = TRUE` and `nr.nodes` update the countries of each
   iteration on `nr.nodes` threads in the R process; no snowFT cluster is started.
 * **Progress and warnings.** Progress lines are printed after each chunk of iterations, and
@@ -122,25 +131,35 @@ lifexR runs bayesLife's own R code, so it meets bayesLife's known problems as ba
 ## Installing
 
 The packages are on the releases page of <https://github.com/sinafala/lifex>, with their
-SHA-256 checksums in `SHA256SUMS`. For macOS on Apple Silicon there is a binary package for each R
-version it is built for, which installs without Rust: `lifexR_0.1.1_R-4.6_arm64.tgz` for R 4.6
-and `lifexR_0.1.1_R-4.5_arm64.tgz` for R 4.5 (`R.version.string` says which R you have).
+SHA-256 checksums in `SHA256SUMS`. For macOS on Apple Silicon and for Windows (x86_64) there is a
+binary package for each R version it is built for, which installs without Rust
+(`R.version.string` says which R you have):
+
+| System | R 4.6 | R 4.5 |
+|---|---|---|
+| macOS, Apple Silicon | `lifexR_0.1.2-4.6.tgz` | `lifexR_0.1.2-4.5.tgz` |
+| Windows, x86_64 | `lifexR_0.1.2-4.6.zip` | `lifexR_0.1.2-4.5.zip` |
+
+The number after the dash is the R version; keep the file's name as it is, because R reads the
+package's name from it.
 
 ```r
 install.packages("bayesLife")                       # 5.3-1, with bayesTFR and wpp2019
-install.packages("lifexR_0.1.1_R-4.6_arm64.tgz", repos = NULL, type = "binary")
+install.packages("lifexR_0.1.2-4.6.tgz", repos = NULL, type = "binary")   # Windows: lifexR_0.1.2-4.6.zip
 library(lifexR)
 ```
 
-The source package (`lifexR_0.1.1.tar.gz`, self-contained: lifex and every Rust crate it uses are
+The source package (`lifexR_0.1.2.tar.gz`, self-contained: lifex and every Rust crate it uses are
 inside, and it builds offline) installs on other systems and R versions with Rust installed by
 <https://rustup.rs>:
 
 ```r
-install.packages("lifexR_0.1.1.tar.gz", repos = NULL, type = "source")
+install.packages("lifexR_0.1.2.tar.gz", repos = NULL, type = "source")
 ```
 
-The build finds `cargo` in `~/.cargo/bin` even when R does not have it on its `PATH`.
+On macOS and Linux the build finds `cargo` in `~/.cargo/bin` even when R does not have it on its
+`PATH`. On Windows it needs Rtools (the version for your R), `cargo` on the `PATH` (as the Rust
+installer leaves it) and the target Rtools links: `rustup target add x86_64-pc-windows-gnu`.
 
 ## Building the packages (in the lifex repository)
 

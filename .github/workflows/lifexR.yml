@@ -1,51 +1,108 @@
 name: lifexR
 
-# lifexR, the R package in r/lifexR, on Apple Silicon with bayesLife 5.3-1: its source package built
-# as tools/build-source.sh builds it (lifex-core and the vendored crates inside, an offline build),
-# then R CMD check, which runs the tests (bayesLife's examples and annual tests through lifexR, the
-# readers on lifexR's runs, and the same-seed comparison with bayesLife in rng = "R" mode), then the
-# binary package for that R (lifexR_<version>_R-<x.y>_arm64.tgz, which installs without Rust),
-# installed in a new library and run once.  The source and binary packages are kept as the run's
+# lifexR, the R package in r/lifexR, with bayesLife 5.3-1.  One Linux job builds the source package
+# as tools/build-source.sh builds it (lifex-core and the vendored crates inside, an offline build)
+# and lints lifexR's crate; then, from that one source package, a job per system and R version runs
+# R CMD check (bayesLife's examples and annual tests through lifexR, the readers on lifexR's runs,
+# and on Apple Silicon the same-seed comparison with bayesLife in rng = "R" mode), builds the binary
+# package for that R (lifexR_<version>-<x.y>.tgz on macOS, lifexR_<version>-<x.y>.zip on Windows,
+# each installing without Rust; R on Windows takes the package's name from the file's name less a
+# final "_" and version, utils' sub("_[0-9.-]+$", ""), so the R version is added as "-<x.y>"),
+# installs it
+# in a new library and runs it once.  The source and binary packages are kept as the run's
 # artifacts, for a release.
-
 #
-# Runs by hand (Actions, "Run workflow") and on a release tag only: it is a macOS job, billed at ten
-# times Linux's rate on this private repository, and the same check runs on the developer's Mac
-# before every merge.
-
-# On a tag: R 4.5.3 (the version lifexR is developed with) and R's current release.  By hand: the
-# one R version given.
+# Runs by hand (Actions, "Run workflow") and on a release tag only: the macOS jobs are billed at ten
+# times Linux's rate on this private repository and the Windows jobs at twice, and the same check
+# runs on the developer's Mac before every merge.  On a tag (v* for lifex, lifexR-v* for lifexR
+# alone): R 4.5.3 (the version lifexR is developed with) and R's current release, on macOS and
+# Windows.  By hand: the one R version given, on the systems chosen.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "lifexR-v*"]
   workflow_dispatch:
     inputs:
       r_version:
         description: "R version: 4.5.3, release, or another that r-lib/actions/setup-r knows"
         type: string
         default: "4.5.3"
+      systems:
+        description: "Systems to check and build on"
+        type: choice
+        options: ["both", "macos", "windows"]
+        default: "both"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # by hand, one run per R version and systems, so that two versions can run side by side
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.r_version }}-${{ inputs.systems }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
-  R_LIBS_USER: ${{ github.workspace }}/Rlib
 
 jobs:
-  check:
+  source:
+    name: lifexR source package (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      R_LIBS_USER: ${{ github.workspace }}/Rlib
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (pinned by rust-toolchain.toml, for every later step)
+        run: |
+          rustup show
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.5.3"
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-pandoc@v2
+      - name: R packages
+        run: |
+          mkdir -p "$R_LIBS_USER"
+          Rscript -e 'install.packages(c("mvtnorm", "MASS", "lifecycle", "hett", "coda", "data.table", "car", "wpp2019", "testthat", "withr", "callr", "ggplot2", "maps", "knitr", "rmarkdown"), lib = Sys.getenv("R_LIBS_USER"))'
+          # bayesTFR 7.4-5 and bayesLife 5.3-1 from CRAN's sources, checked against CRAN's MD5
+          cd "$RUNNER_TEMP"
+          for p in "bayesTFR_7.4-5 f0a72eadcde898254e60542c3c331086" "bayesLife_5.3-1 5cb95e72216e7b4e7d71f9e65f7d66fe"; do
+            set -- $p
+            curl -sSfLO "https://cloud.r-project.org/src/contrib/$1.tar.gz" ||
+              curl -sSfLO "https://cloud.r-project.org/src/contrib/Archive/${1%_*}/$1.tar.gz"
+            echo "$2  $1.tar.gz" | md5sum -c -
+            R CMD INSTALL -l "$R_LIBS_USER" "$1.tar.gz"
+          done
+          Rscript -e 'stopifnot(packageVersion("bayesLife") == "5.3.1", packageVersion("bayesTFR") == "7.4.5")'
+      - name: Format and lint lifexR's crate (not in the workspace, whose CI has no R)
+        working-directory: r/lifexR/src/rust
+        run: |
+          cargo fmt --check
+          cargo clippy --release -- -D warnings
+      - name: Source package
+        run: bash r/lifexR/tools/build-source.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifexR-source
+          path: dist/lifexR_*.tar.gz
+          retention-days: 30
+
+  macos:
     name: lifexR, macOS arm64, R ${{ matrix.r }}
+    needs: source
+    if: github.event_name != 'workflow_dispatch' || inputs.systems != 'windows'
     runs-on: macos-latest
     timeout-minutes: 90
+    env:
+      R_LIBS_USER: ${{ github.workspace }}/Rlib
     strategy:
       fail-fast: false
       matrix:
         r: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.r_version) || '["4.5.3", "release"]') }}
     steps:
       - uses: actions/checkout@v4
-      - name: Rust (pinned by rust-toolchain.toml)
-        run: rustup show
+      - name: Rust (pinned by rust-toolchain.toml, for every later step)
+        run: |
+          rustup show
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: ${{ matrix.r }}
@@ -61,17 +118,14 @@ jobs:
             set -- $p
             curl -sSfLO "https://cloud.r-project.org/src/contrib/$1.tar.gz" ||
               curl -sSfLO "https://cloud.r-project.org/src/contrib/Archive/${1%_*}/$1.tar.gz"
-            echo "$2  $1.tar.gz" | md5sum -c - 2>/dev/null || [ "$(md5 -q $1.tar.gz)" = "$2" ]
+            [ "$(md5 -q $1.tar.gz)" = "$2" ]
             R CMD INSTALL -l "$R_LIBS_USER" "$1.tar.gz"
           done
           Rscript -e 'stopifnot(packageVersion("bayesLife") == "5.3.1", packageVersion("bayesTFR") == "7.4.5")'
-      - name: Format and lint lifexR's crate (not in the workspace, whose CI has no R)
-        working-directory: r/lifexR/src/rust
-        run: |
-          cargo fmt --check
-          cargo clippy --release -- -D warnings
-      - name: Source package
-        run: bash r/lifexR/tools/build-source.sh dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: lifexR-source
+          path: dist
       - name: R CMD check
         env:
           _R_CHECK_FORCE_SUGGESTS_: "false"
@@ -90,13 +144,13 @@ jobs:
           cd bin
           CARGO_HOME="$RUNNER_TEMP/cargo-home" R CMD INSTALL --build ../dist/lifexR_*.tar.gz
           f=$(ls lifexR_*.tgz)
-          mv "$f" "${f%.tgz}_R-${rv}_arm64.tgz"
+          mv "$f" "${f%.tgz}-${rv}.tgz"
           shasum -a 256 lifexR_*.tgz
       - name: The binary package installs in a new library and runs
         run: |
           Rscript -e '
             lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib"); dir.create(lib)
-            install.packages(Sys.glob("bin/lifexR_*_arm64.tgz"), lib = lib, repos = NULL, type = "binary")
+            install.packages(Sys.glob("bin/lifexR_*.tgz"), lib = lib, repos = NULL, type = "binary")
             .libPaths(c(lib, .libPaths()))
             suppressPackageStartupMessages(library(lifexR))
             stopifnot(dirname(find.package("lifexR")) == normalizePath(lib))
@@ -108,7 +162,106 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: lifexR-R-${{ env.R_MINOR }}-arm64
-          path: |
-            bin/lifexR_*_arm64.tgz
-            dist/lifexR_*.tar.gz
+          path: bin/lifexR_*.tgz
+          retention-days: 30
+
+  windows:
+    name: lifexR, Windows x86_64, R ${{ matrix.r }}
+    needs: source
+    if: github.event_name != 'workflow_dispatch' || inputs.systems != 'macos'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      R_LIBS_USER: ${{ github.workspace }}\Rlib
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.r_version) || '["4.5.3", "release"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (pinned by rust-toolchain.toml) and the GNU target that Rtools links
+        run: |
+          rustup show
+          rustup target add x86_64-pc-windows-gnu
+          echo "RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_ENV"
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+      - uses: r-lib/actions/setup-pandoc@v2
+      - name: R packages (CRAN's Windows binaries; bayesLife 5.3-1 and bayesTFR 7.4-5 are CRAN's current)
+        run: |
+          Rscript -e 'dir.create(Sys.getenv("R_LIBS_USER"), recursive = TRUE, showWarnings = FALSE)'
+          Rscript -e 'install.packages(c("mvtnorm", "MASS", "lifecycle", "hett", "coda", "data.table", "car", "wpp2019", "testthat", "withr", "callr", "ggplot2", "maps", "knitr", "rmarkdown", "bayesTFR", "bayesLife"), lib = Sys.getenv("R_LIBS_USER"), repos = "https://cloud.r-project.org")'
+          Rscript -e 'stopifnot(packageVersion("bayesLife") == "5.3.1", packageVersion("bayesTFR") == "7.4.5")'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lifexR-source
+          path: dist
+      - name: R CMD check
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: "false"
+        run: |
+          R CMD check --no-manual dist/lifexR_*.tar.gz
+      - name: Check log
+        if: always()
+        run: |
+          cat lifexR.Rcheck/00check.log || true
+          cat lifexR.Rcheck/00install.out || true
+          tail -50 lifexR.Rcheck/tests/testthat.Rout* || true
+      - name: Binary package
+        run: |
+          rv=$(Rscript -e 'cat(R.version$major, sub("[.].*", "", R.version$minor), sep = ".")')
+          echo "R_MINOR=$rv" >> "$GITHUB_ENV"
+          mkdir -p bin "$RUNNER_TEMP/buildlib"
+          cd bin
+          # built into a library of its own, so that the test below can only load the binary package
+          R CMD INSTALL --build -l "$RUNNER_TEMP/buildlib" ../dist/lifexR_*.tar.gz
+          f=$(ls lifexR_*.zip)
+          mv "$f" "${f%.zip}-${rv}.zip"
+          sha256sum lifexR_*.zip
+      - name: The binary package installs in a new library and runs
+        run: |
+          # each step in its own R process, reporting on stderr (unbuffered), so that a crash shows
+          # where it happened; first the same run with the package R CMD check installed
+          cat > "$RUNNER_TEMP/smoke.R" <<'RSCRIPT'
+          lib <- normalizePath(commandArgs(TRUE)[1], winslash = "/", mustWork = TRUE)
+          .libPaths(c(lib, .libPaths()))
+          say <- function(...) cat(..., "\n", file = stderr())
+          suppressPackageStartupMessages(library(lifexR))
+          from <- normalizePath(dirname(find.package("lifexR")), winslash = "/")
+          say("loaded lifexR", as.character(packageVersion("lifexR")), "from", from)
+          stopifnot(identical(from, lib))
+          d <- tempfile()
+          m <- run.e0.mcmc(annual = TRUE, nr.chains = 2, iter = 40, thin = 4, output.dir = d,
+                           seed = 1, verbose.iter = 0)
+          say("run.e0.mcmc done")
+          p <- e0.predict(m, burnin = 20, nr.traj = 10, end.year = 2030, verbose = FALSE)
+          say("e0.predict done")
+          print(summary(p, country = "Japan"))
+          say("summary done")
+          RSCRIPT
+          Rscript "$RUNNER_TEMP/smoke.R" "$(pwd -W)/lifexR.Rcheck" && echo "the checked package: ok" ||
+            echo "the checked package: exit $?"
+          # R scripts in files: on Windows an Rscript -e expression of several lines does not reach R
+          # whole (in one run it crashed R before any output; in another only its first line ran)
+          cat > "$RUNNER_TEMP/install.R" <<'RSCRIPT'
+          lib <- file.path(Sys.getenv("RUNNER_TEMP"), "binlib")
+          dir.create(lib)
+          install.packages(Sys.glob("bin/lifexR_*.zip"), lib = lib, repos = NULL, type = "binary")
+          stopifnot(file.exists(file.path(lib, "lifexR", "libs", "x64", "lifexR.dll")))
+          cat("installed in", lib, "\n", file = stderr())
+          RSCRIPT
+          Rscript "$RUNNER_TEMP/install.R"
+          # three times, to catch a crash that comes and goes (one run crashed before any output)
+          for i in 1 2 3; do
+            echo "== the binary package, run $i"
+            Rscript "$RUNNER_TEMP/smoke.R" "$RUNNER_TEMP/binlib"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifexR-R-${{ env.R_MINOR }}-windows-x64
+          path: bin/lifexR_*.zip
           retention-days: 30

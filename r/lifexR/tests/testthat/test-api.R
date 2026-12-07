@@ -93,7 +93,11 @@ test_that("the gap model's estimates are bayesLife's", {
     r <- lx_test_run()
     ours <- e0.jmale.estimate(r$m)
     theirs <- bayesLife::e0.jmale.estimate(r$m)
-    if (apple_silicon()) expect_identical(ours, theirs) else expect_equal(ours, theirs, tolerance = 1e-12)
+    # lifex reproduces R's arithmetic on Apple Silicon, fused multiply-adds included; R on other
+    # systems (Windows, built by Rtools' gcc) rounds without them, so its nlm takes slightly
+    # different steps and stops at a point that differs within nlm's own tolerances (1e-6).
+    # Measured on Windows with R 4.6.2: the estimates agree to about 7e-7, relatively.
+    if (apple_silicon()) expect_identical(ours, theirs) else expect_equal(ours, theirs, tolerance = 1e-5)
 })
 
 test_that("settings lifex has not ported run bayesLife's own code, with a message", {

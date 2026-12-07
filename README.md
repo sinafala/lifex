@@ -35,8 +35,10 @@ lifexR is an R package, in `r/lifexR/`, that runs R scripts written for bayesLif
 with lifex doing the computing: bayesLife's own R code reads the data and writes every file, so
 bayesLife's readers, plots and tables work on its runs, and `library(lifexR)` in place of
 `library(bayesLife)` is the only change a script needs (with `annual = TRUE` if it did not have
-it). Each release has its packages beside the program's archives: a binary package for macOS on
-Apple Silicon for each R version it is built for (`lifexR_<version>_R-4.6_arm64.tgz` for R 4.6),
+it). The releases page has its packages (with the program's archives up to 0.1.1; since then in
+releases of their own, tagged `lifexR-v<version>`): a binary package for macOS on Apple Silicon and
+for Windows (x86_64), for each R version it is built for
+(`lifexR_<version>-4.6.tgz` and `lifexR_<version>-4.6.zip` for R 4.6),
 which installs without Rust, and the source package (`lifexR_<version>.tar.gz`), which builds
 with Rust installed. `r/lifexR/README.md` has the details; `docs/overview.md` says in one page
 what lifex and lifexR are and are not.
