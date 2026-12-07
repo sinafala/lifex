@@ -65,6 +65,12 @@ ran, and, with lifex's random streams, `lifexR-streams.json`, where each chain's
   bayesLife does; it gives the draws of one run only for one chain continued in its R session.
   One caveat in either mode: bayesLife also stores the last iteration of each step, so a step
   that ends between multiples of `thin` stores one draw more than one run does.
+* **On Windows (and other systems than Apple Silicon).** lifex computes as R does on Apple Silicon,
+  fused multiply-adds included, on every system. R on Windows rounds without them, so there the
+  gap model's estimates by lifexR and by bayesLife agree to about seven significant digits rather
+  than to the last bit (nlm stops within its tolerances at slightly different points), and
+  `rng = "R"` does not reproduce bayesLife's runs file for file. lifex's own random streams (the
+  default) give the same results on every system.
 * **Threads, not workers.** `parallel = TRUE` and `nr.nodes` update the countries of each
   iteration on `nr.nodes` threads in the R process; no snowFT cluster is started.
 * **Progress and warnings.** Progress lines are printed after each chunk of iterations, and
