@@ -76,7 +76,8 @@ result changed from 0.1.0.
   example worked on his machine (57 s); every number printed equals the released macOS binary's run
   (Raftery-Lewis 79,116; the gap model's sigma 0.0728001292823674). The Windows paths print with
   the `\\?\` prefix of `fs::canonicalize` (`crates/cli/src/config.rs`, `runfolder.rs`): cosmetic,
-  to fix in the next release.
+  to fix in the next release. Also for then: `lifex check ... | head` panics on the closed pipe
+  ("failed printing to stdout: Broken pipe"); exit quietly instead, as Unix tools do.
 * **Branches:** every merged branch on GitHub deleted on 7 December (Sam); only `main` is left.
 
 ## Done
