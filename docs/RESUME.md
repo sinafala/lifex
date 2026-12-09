@@ -72,6 +72,11 @@ result changed from 0.1.0.
   deleted on 7 December (Sam); `docs/performance/` keeps the summaries and the scripts that remake it.
 * **Next:** Sam sent Hana and Patrick the emails and invited them (7 December); we wait for their
   replies. Then phase 2 (MDMx on lifex).
+* **Patrick on Windows (9 December):** the 0.1.1 zip's `lifex check` and `lifex run` on the wpp2019
+  example worked on his machine (57 s); every number printed equals the released macOS binary's run
+  (Raftery-Lewis 79,116; the gap model's sigma 0.0728001292823674). The Windows paths print with
+  the `\\?\` prefix of `fs::canonicalize` (`crates/cli/src/config.rs`, `runfolder.rs`): cosmetic,
+  to fix in the next release.
 * **Branches:** every merged branch on GitHub deleted on 7 December (Sam); only `main` is left.
 
 ## Done
