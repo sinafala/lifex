@@ -11,7 +11,7 @@ the computing. Please report problems with lifexR to lifex
 (<https://github.com/sinafala/lifex/issues>), not to bayesLife's authors, and say that the run was
 made with lifexR (below, "Telling a lifexR run apart").
 
-**Status: version 0.1.2, a private preview.** Built and tested on macOS (Apple Silicon) and Windows
+**Status: version 0.1.2, an early release.** Built and tested on macOS (Apple Silicon) and Windows
 (x86_64) with R 4.5.3 and R 4.6.2, bayesLife 5.3-1 and bayesTFR 7.4-5. The same-seed reproduction
 of bayesLife (`rng = "R"`) is shown on Apple Silicon only. CRAN and Linux binaries are later work.
 

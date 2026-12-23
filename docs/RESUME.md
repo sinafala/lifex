@@ -1,6 +1,6 @@
 # Where to resume (6 December 2026)
 
-Everything is committed on `main` and pushed to `sinafala/lifex` (private). The parity testing is finished:
+Everything is committed on `main` and pushed to `sinafala/lifex` (public since 23 December 2026, Sam). The parity testing is finished:
 `docs/parity-report.md` section 9 gives the evaluation's scores from lifex's forecasts and the stop rule's verdict.
 **Verdict: lifex passes.** Nothing in its forecasts or scores differs from R by more than R differs from itself
 without a match in R's own runs; three findings beyond a single R rerun are each matched (section 9.6).

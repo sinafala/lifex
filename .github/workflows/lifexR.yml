@@ -12,9 +12,8 @@ name: lifexR
 # in a new library and runs it once.  The source and binary packages are kept as the run's
 # artifacts, for a release.
 #
-# Runs by hand (Actions, "Run workflow") and on a release tag only: the macOS jobs are billed at ten
-# times Linux's rate on this private repository and the Windows jobs at twice, and the same check
-# runs on the developer's Mac before every merge.  On a tag (v* for lifex, lifexR-v* for lifexR
+# Runs by hand (Actions, "Run workflow") and on a release tag only: the same check runs on the
+# developer's Mac before every merge.  On a tag (v* for lifex, lifexR-v* for lifexR
 # alone): R 4.5.3 (the version lifexR is developed with) and R's current release, on macOS and
 # Windows.  By hand: the one R version given, on the systems chosen.
 on:

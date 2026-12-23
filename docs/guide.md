@@ -88,7 +88,7 @@ Put the program on your `PATH` (for example `cp lifex /usr/local/bin/`) or call 
 
 ### With Rust
 
-With Rust installed (<https://rustup.rs>) and access to the repository:
+With Rust installed (<https://rustup.rs>):
 
 ```sh
 cargo install --git https://github.com/sinafala/lifex --tag v0.1.1 lifex-cli

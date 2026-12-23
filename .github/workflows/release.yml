@@ -6,7 +6,7 @@ name: Release
 #   SHA256SUMS; the maintainer reads it and publishes it by hand.
 # * Started by hand (Actions, "Run workflow"), it rehearses the whole release without a draft: the
 #   archives are kept as the run's artifacts.  Rehearse once, just before a release: it builds on
-#   four systems, macOS among them (ten times Linux's minutes on this private repository).
+#   four systems.
 
 on:
   push:

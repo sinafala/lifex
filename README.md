@@ -22,8 +22,8 @@ authors, and its errors are its own. Please report problems with lifex to lifex
 authors of bayesLife or MortCast.
 
 **Status.** Version 0.1 is the first release for users other than the MDMx project, for which
-lifex was written. Its parity with R is documented (`docs/parity-report.md`); versions stay below
-1.0 until bayesLife's maintainer has seen lifex and the repository is public.
+lifex was written. Its parity with R is documented (`docs/parity-report.md`). The repository has been
+public since 23 December 2026; versions stay below 1.0 while lifex gathers its first users.
 
 **What it does not do:** the five-year model; the WPP data packages (you give lifex your own e0
 file, in bayesLife's `my.e0.file` layout or a long CSV); bayesLife's plots and `.rda` files.

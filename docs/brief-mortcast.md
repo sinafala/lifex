@@ -9,7 +9,7 @@ report. Your work is independent of that and merges into `main` when your CI is 
 lifex is a faithful Rust port of what the MDMx project uses of R's bayesLife 5.3-1 (the annual e0
 model), its joint female–male gap model, and MortCast 2.8-0's `mortcast()`. Licence GPL-3 (a
 derivative of GPL code). Repository `~/Documents/GitHub/lifex`, remote `sinafala/lifex`,
-**private until its first release: never make it public, never change its visibility**.
+**private until its first release: never make it public, never change its visibility** (it is public since 23 December 2026).
 
 Read first: `README.md`, `docs/phase-1.md`, `docs/phase-2.md`, `docs/upstream-issues.md`, and the
 scoping study in MDMx, `~/Documents/GitHub/MDMx/work/rust-scoping/report.md` (§3.7 MortCast,
